@@ -407,3 +407,11 @@ Phase와 항목은 계획서에 적힌 순서대로 진행한다. (번호 순서
 - 남은 완료 기준과 확인 방법. 화면 검증이 필요하면 `/workflow:workflow-usecase-plan @<계획서 경로>` 실행을 안내한다.
 - 로드맵 업무 계획서면 로드맵 README에 반영한 상태(또는 반영하지 못한 이유). 업무가 `완료`가 됐으면 `/workflow:workflow-roadmap @<README>`로 다음 업무를 확인하라고 안내하고, 다음 업무 전에 `/clear`로 대화를 비우면 컨텍스트가 가볍게 유지된다고 한 줄 적는다.
 - 중단했으면 중단 사유와, `/workflow:workflow-do @<계획서 경로>`로 이어서 진행할 수 있다는 점
+- **마지막 줄**: 완료 보고는 `` 다음: `<커맨드>` `` 한 줄로 끝낸다. 위에서부터 처음 해당하는 것 하나다. (`workflow-status`의 `다음 커맨드 정하기`와 같은 순서다. 같은 상태에서 다른 안내를 내지 않게 한다)
+  - 선행 업무 때문에 중단했다: `/workflow:workflow-roadmap @<README>`
+  - 중단했거나 `[~]`·`[ ]` 작업항목이나 `(미결)`이 남았다: `/workflow:workflow-do @<계획서 경로>`
+  - 작업항목은 모두 `[V]`인데 완료 기준이 남았다: 남은 기준이 `(확인: usecase)`이면 `/workflow:workflow-usecase-plan @<계획서 경로>`(이 계획서의 usecase 계획서가 이미 있으면 `/workflow:workflow-usecase-do @<usecase 경로>`), 아니면 `/workflow:workflow-do @<계획서 경로>`
+  - 모두 완료했고 로드맵 업무 계획서다: `/workflow:workflow-roadmap @<README>` (`/clear` 권유는 이 줄 위 본문에 둔다. 받아 실행하면 제안의 근거인 대화가 지워진다)
+  - 모두 완료했다: 이 줄을 쓰지 않는다.
+  - 대상 계획서가 없어 중단했거나 브랜치 전환이 먼저 필요하면 이 줄을 쓰지 않는다. (본문에 할 일을 적는다)
+  - 커맨드는 하나만 쓰고, 실제 경로를 넣어 그대로 실행할 수 있게 쓴다. 뒤에 설명을 붙이지 않고, 이 줄 뒤에는 아무것도 쓰지 않는다. (Claude Code의 prompt suggestion이 이 줄을 다음 프롬프트로 제안하게 한다. 보장되지는 않는다)
