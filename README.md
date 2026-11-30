@@ -178,7 +178,7 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
   ```
 - **언제 실행하나**: 프로젝트에 처음 도입할 때 한 번, 플러그인을 업데이트한 뒤(규칙이 바뀌었을 수 있다), 스택이 바뀐 뒤(MyBatis 도입, eGovFrame 3.x → 4.x 등). 바뀐 것이 없으면 묻지 않고 `변경 없음`으로 끝난다.
 - **기록 파일** `.claude/workflow-init.yaml`: 켠 스택과 끈 스택만 남긴다. 끈 스택을 다시 켜려면 `off`에서 지우고 다시 실행한다.
-- **승인 창 한 번**: Claude Code는 `.claude/`를 보호 경로로 다뤄, 도구를 허용했거나 `acceptEdits` 모드여도 쓰기마다 승인을 묻는다. 그래서 커맨드는 `.claude/` 아래 쓰기(폴더, 복사, 삭제, 기록 파일)를 셸 명령 하나로 묶어 승인 창이 한 번만 뜨게 한다. 비대화형 실행(`claude -p`)이나 거부하면 아무것도 쓰지 않고 멈춘다.
+- **승인 창은 많아야 한 번**: 커맨드는 `.claude/` 아래 쓰기(폴더, 복사, 삭제, 기록 파일)를 셸 명령 하나로 묶는다. 권한 설정이 셸 명령마다 승인을 묻더라도 창은 한 번만 뜨고, 거부하면 아무것도 쓰지 않고 멈춘다. (일부만 쓰이지 않는다)
 - **커밋되지 않은 규칙 파일**: 앞선 실행이 커밋하지 못했거나 사람이 깔아 두고 커밋하지 않은 규칙 파일·기록 파일은 내용이 같아도 이번 커밋에 넣는다. (빼면 규칙이 다른 사람에게 가지 않는다)
 - **다루지 않는 것**: eGovFrame 2.x 이하·5.x(알림만), iBATIS 전용 규칙, 멀티모듈의 모듈별 규칙(루트 기준으로만 깐다), Spring Boot·JPA·TypeScript 템플릿, 포맷 규칙(포매터 설정의 몫). 다음 단계는 `ai-work/requirements/workflow-init-mvp.md` 8장.
 - 템플릿을 고치면 그 파일의 `tv`를 올리고 `bash tools/init-test/test-templates.sh`로 형식(100줄 이내, 규칙 ID 중복·접두어, 표시 줄 위치, egov3·egov4 번호 일치)을 확인한다. 한 번 쓴 규칙 ID는 다른 규칙에 다시 쓰지 않고, 없앤 ID는 파일 끝 `없앤 규칙:` 줄에 남긴다.
@@ -209,9 +209,13 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
 | `.java` 파일을 Read | 경로가 맞는 `java.md`·`egov3.md`·`mybatis.md`(`*Mapper.java`)가 그때 들어온다 |
 | Write로 **새 파일**을 만듦 | 규칙이 **Write가 끝난 뒤** 들어온다. 그래서 만들기 전에 규칙 파일을 읽게 하는 `COMMON-002`가 필요하다 |
 | `item-implementer` agent | 시작할 때 `common.md`와 CLAUDE.md를 받고, `.java`를 읽으면 `java.md`·`egov3.md`가 붙는다. agent 프롬프트에 규칙을 따로 넣을 필요가 없다 |
-| `.claude/` 쓰기 | 도구를 허용하고 `acceptEdits`여도 승인을 따로 묻는다. (위 `승인 창 한 번`) |
+| `.claude/` 쓰기 | 일반 저장소에서 `acceptEdits` 모드·셸 도구 허용이면 묶은 명령 하나가 승인 없이 통과했다. (세션 scratchpad 안 저장소에서는 거부됐다. 아래 참고) |
+| 다시 실행 | 바뀐 것이 없으면 질문·파일 변경·커밋 없이 `변경 없음`으로 끝난다 |
+| 커밋되지 않은 규칙 파일 | 템플릿과 같아도 커밋에 넣는다 (1.10.1) |
+| 이 저장소만의 커밋 형식 | 최근 커밋 12개가 `[board] …`이면 `[<모듈>] <설명>`으로 짐작해 묻고, 커밋 제목을 `[docs] workflow-init 규칙 적용`으로 쓴다 |
 
-- 세션의 scratchpad 폴더 안에 있는 저장소는 Claude Code가 CLAUDE.md와 `.claude/rules`를 일부러 읽지 않는다. 이 동작을 시험할 때는 저장소를 scratchpad 밖에 둔다.
+- 세션의 scratchpad 폴더 안에 있는 저장소는 Claude Code가 CLAUDE.md와 `.claude/rules`를 일부러 읽지 않고, 하위 세션의 `.claude/` 쓰기도 거부됐다. 이 커맨드를 시험할 때는 저장소를 scratchpad 밖에 둔다.
+- 시험 방법: 샘플 저장소에서 `claude -p "/workflow:workflow-init" --permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep"`로 실행하면 질문 도구가 없어 미리보기까지 하고 멈춘다. 같은 폴더에서 `claude -p --continue "추천안대로 적용하고 커밋"`으로 이어 간다.
 
 ## 로드맵 (큰 작업)
 
