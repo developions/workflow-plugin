@@ -68,9 +68,9 @@ $ARGUMENTS
 - 프로젝트 자신의 패키지가 `egovframework.`으로 시작하는 것(예: `egovframework.example.sample`)은 eGovFrame 근거가 아니다. 버전과 상관없이 그 관례를 쓴다. 실행환경(`rte`) import와 의존성만 근거다.
 - **eGovFrame 2.x 이하**: groupId `egovframework.rte`이고 버전이 `2.` 이하이면 `egov3`·`egov4`를 감지하지 않고 `eGovFrame 2.x는 다루지 않는다`를 알림에 넣는다.
 - **eGovFrame 5.x 이상**: groupId `org.egovframe.rte`이고 버전이 `5.` 이상이거나 artifactId가 하이픈 표기(`egovframe-rte-*`)이면 `egov4`를 감지하지 않고 `eGovFrame 5.x 전용 규칙은 아직 없다 (4.x와 패키지는 같지만 Java 17·jakarta 기반)`를 알림에 넣는다.
-- **3.x·4.x가 함께 보이면**(이관 중) 3단계에서 어느 쪽인지 묻는다. 추천은 빌드 파일의 실행환경 의존성 버전 쪽이다. 하나만 깐다.
+- **3.x·4.x가 함께 보이면**(이관 중) 3단계에서 어느 쪽인지 묻는다. 추천은 빌드 파일(또는 `WEB-INF/lib` jar)의 실행환경 의존성 버전 쪽이다. 둘 다 빌드 파일 근거면(멀티모듈 등) 4.x를 추천한다. (이관 대상) 하나만 깐다.
 - **iBATIS**: `ibatis` 의존성이나 `sql-map-2.dtd`·`sqlMap` XML만 있고 MyBatis 근거가 없으면 `mybatis`를 감지하지 않고 `iBATIS 규칙 템플릿은 없다`를 알림에 넣는다.
-- **모노레포·멀티모듈**: 루트가 아닌 하위 디렉토리 두 곳 이상에 빌드 파일(`pom.xml`, `build.gradle(.kts)`, `package.json`)이 있으면 3단계에서 `루트 기준으로 진행 (Recommended)` / `중단`을 묻는다. 질문 본문에 빌드 파일 위치를 적는다. 루트 `pom.xml`의 `<modules>`나 `settings.gradle`의 `include`로 묶인 하위 모듈도 같다. (M-05)
+- **모노레포·멀티모듈**: 루트가 아닌 하위 디렉토리 두 곳 이상에 빌드 파일(`pom.xml`, `build.gradle(.kts)`, `package.json`)이 있으면 3단계에서 `루트 기준으로 진행 (Recommended)` / `중단`을 묻는다. 질문 본문에 빌드 파일 위치를 적는다. 루트 `pom.xml`의 `<modules>`나 `settings.gradle`의 `include`로 묶인 하위 모듈도 같다. 기록 파일이 이미 있으면(앞서 루트 기준으로 진행함) 묻지 않고 알림에만 넣는다. (M-05)
 
 **명령** (M-14) — 값은 아래 표에서만 정한다. 해당 없거나 찾지 못하면 `(미정)`이다.
 
@@ -83,12 +83,15 @@ $ARGUMENTS
 | lint | 플러그인이 있으면 그것: `maven-checkstyle-plugin` → `checkstyle:check`, `spotless-maven-plugin` → `spotless:check`, `maven-pmd-plugin` → `pmd:check` (여럿이면 한 줄에 공백으로 이어 쓴다) | `checkstyle` → `checkstyleMain`, `com.diffplug.spotless` → `spotlessCheck`, `pmd` → `pmdMain` |
 | 로컬 실행 | `spring-boot-maven-plugin` → `spring-boot:run`, `tomcat7-maven-plugin` → `tomcat7:run`, `jetty-maven-plugin` → `jetty:run` | `org.springframework.boot` → `bootRun`, `org.gretty` → `appRun` |
 
-- 루트에 `package.json`이 있으면 `scripts`의 `build`·`test`·`lint`·`start`(없으면 `dev`) 키만 읽어 `프론트 빌드`·`프론트 테스트`·`프론트 lint`·`프론트 실행` 줄로 더한다. 실행 도구는 lock 파일로 정한다. (`pnpm-lock.yaml` → `pnpm`, `yarn.lock` → `yarn`, 그 밖 → `npm run`) Java 빌드 파일이 없으면 `프론트` 없이 `빌드`·`테스트`… 줄로 쓴다.
+- 루트에 `package.json`이 있으면 `scripts`의 `build`·`test`·`lint`·`start`(없으면 `dev`) 키만 읽어 `프론트 빌드`·`프론트 테스트`·`프론트 lint`·`프론트 실행` 줄로 더한다. 키가 없는 `프론트 …` 줄은 쓰지 않는다. (`(미정)`으로 쓰지 않는다) 실행 도구는 lock 파일로 정한다. (`pnpm-lock.yaml` → `pnpm`, `yarn.lock` → `yarn`, 그 밖 → `npm run`) Java 빌드 파일이 없으면 `프론트` 없이 `빌드`·`테스트`·`단일 테스트`·`lint`·`로컬 실행` 다섯 줄로 쓰고, 키가 없는 줄과 `단일 테스트`는 `(미정)`이다.
 - 외부 WAS에 배포하는 프로젝트(로컬 실행 플러그인이 없음)는 `로컬 실행: (미정)`이다. 추측해 쓰지 않는다.
 
 **git 형식** (M-15)
 - 커밋: `git log --no-merges --format=%s -30`의 제목 중 70% 이상이 Conventional Commits(`^[a-z]+(\([^)]+\))?!?: `)면 `conventional`이다. 70% 이상이 다른 한 가지 모양(`[<값>] `, `<KEY-번호> `, `#<번호> ` 등으로 시작)이면 `project`이고, 그 모양을 `<자리> 설명` 형식 문자열로 정리한다. (예: `[<모듈>] <설명>`) 커밋이 10개 미만이거나 어느 쪽도 아니면 `conventional`이다.
-- 브랜치: `git for-each-ref --format='%(refname:short)' refs/heads refs/remotes`에서 기본 브랜치·`HEAD`를 뺀 이름 중 70% 이상이 `<접두어>/<이름>`이고 접두어가 `feature`·`fix`·`hotfix`·`refactor`·`docs`·`chore`·`release` 중 하나면 `default`다. 70% 이상이 다른 한 가지 모양(예: `feature/<KEY-번호>-<이름>`)이면 `project`다. 브랜치가 5개 미만이거나 어느 쪽도 아니면 `default`다.
+- 브랜치: `git for-each-ref --format='%(refname:short)' refs/heads refs/remotes`에서 기본 브랜치·`HEAD`를 뺀 이름(`origin/` 같은 원격 이름은 떼고 같은 이름은 하나로 센다)을 아래 순서로 본다. 브랜치가 5개 미만이면 `default`다.
+  1. 70% 이상이 같은 접두어 뒤에 같은 키 모양(`<KEY-번호>-`, `#<번호>-`, `<번호>-`)으로 시작하면 `project`다. (예: `feature/<KEY-번호>-<이름>`) 접두어가 아래 목록 안이어도 `project`다.
+  2. 아니고 70% 이상이 `<접두어>/<이름>`이고 접두어가 `feature`·`fix`·`hotfix`·`refactor`·`docs`·`chore`·`release` 중 하나면 `default`다.
+  3. 아니고 70% 이상이 다른 한 가지 모양이면 `project`, 어느 쪽도 아니면 `default`다.
 - `project`로 짐작한 것만 3단계에서 묻는다. (추천: 짐작한 형식 / 다른 선택지: 기본 형식)
 
 **CLAUDE.md** (M-20, M-21)
@@ -103,9 +106,9 @@ $ARGUMENTS
 2. **스택** (M-13): `common`은 묻지 않고 항상 깐다. 감지된 스택 중 `stacks.off`에 없는 것만 묻는다.
    - 2개 이상이면 multiSelect. 선택지는 스택마다 `<표시 이름> 규칙` (설명에 근거 `path:line` 한두 개). 질문 본문에 `모두 고르는 것을 추천합니다`를 적는다. 표시 이름: `java` Java, `mybatis` MyBatis, `jsp` JSP, `egov3` eGovFrame 3.x, `egov4` eGovFrame 4.x.
    - 1개면 `<표시 이름> 규칙 깔기 (Recommended)` / `깔지 않음`.
-   - `stacks.on`에 있거나 이미 파일이 깔린 스택은 이번에도 감지되면 묻지 않고 켠다. 감지되지 않게 된 것은 켜지 않고 4단계 `꺼진 스택`이 다룬다.
+   - `stacks.on`에 있거나 이미 파일이 깔린 스택은 이번에도 감지되면 묻지 않고 켠다. 감지되지 않게 된 것은 켜지 않고 4단계 `꺼진 스택`이 다룬다. 다만 `stacks.keep`에 있는 스택(앞서 `꺼진 스택`에서 `유지`를 고름)은 감지되지 않아도 묻지 않고 켠다.
    - 물을 스택이 하나도 없으면 묻지 않는다.
-   - **켠 스택** = `common` + 이 질문에서 고른 것 + 위에서 묻지 않고 켠 것 + 4단계 `꺼진 스택`에서 `유지`를 고른 것.
+   - **켠 스택** = `common` + 이 질문에서 고른 것 + 위에서 묻지 않고 켠 것(`stacks.keep` 포함) + 4단계 `꺼진 스택`에서 `유지`를 고른 것.
    - 3.x·4.x가 함께 보이면 이 질문 대신 따로 묻는다: `eGovFrame <빌드 파일 버전> (Recommended)` / `eGovFrame <다른 버전>` / `eGovFrame 규칙 깔지 않음`. 질문 본문에 두 근거를 적는다.
 3. **git 형식** (`project`로 짐작한 것만): 커밋·브랜치 각각 `이 저장소 형식: <형식> (Recommended)` / `기본 형식: <Conventional Commits | <type>/<summary>>`. 질문 본문에 근거로 최근 제목·브랜치 3개를 적는다.
 4. **AGENTS.md**: `CLAUDE.md를 만들면 Claude Code가 AGENTS.md를 더 이상 읽지 않습니다`를 본문에 적고 `CLAUDE.md 맨 위에 @AGENTS.md 넣기 (Recommended)` / `넣지 않음`.
@@ -129,11 +132,11 @@ $ARGUMENTS
 | 표시 줄이 없음 | 사람이 만든 파일로 보고 고치지 않는다. 알림: `<이름>.md는 workflow-init이 만든 파일이 아니다 — 고치지 않음` |
 
 - 묻는 파일마다 질문 본문에 `git diff --no-index <설치된 파일> <템플릿>`의 바뀐 줄(길면 앞 30줄과 줄 수)을 적는다. 파일이 여럿이면 한 번에 묶어 묻는다.
-- **꺼진 스택** (M-18): `.claude/rules/workflow/`에 켠 스택이 아닌 `<이름>.md`(위 이름 목록 안의 것)가 있으면 묻는다. (감지되지 않게 된 스택, 3단계에서 고르지 않은 스택) 선택지: `유지 (Recommended)` / `삭제`. 다만 eGovFrame 버전이 바뀌어 새 버전 파일을 까는 경우의 옛 버전 파일은 `삭제 (Recommended)` / `유지`다. (두 파일이 함께 있으면 같은 번호의 규칙이 다른 클래스를 가리킨다) `유지`를 고른 스택은 `stacks.on`에 남긴다.
+- **꺼진 스택** (M-18): `.claude/rules/workflow/`에 켠 스택이 아닌 `<이름>.md`(위 이름 목록 안의 것)가 있으면 묻는다. (감지되지 않게 된 스택, 3단계에서 고르지 않은 스택) 선택지: `유지 (Recommended)` / `삭제`. 다만 `egov3`·`egov4` 중 하나가 켠 스택이면 다른 쪽 파일은 `삭제 (Recommended)` / `유지`다. (두 파일이 함께 있으면 같은 번호의 규칙이 다른 클래스를 가리킨다. 켠 쪽 파일을 이번에 새로 까는지와 상관없다) `유지`를 고른 스택은 `stacks.on`과 `stacks.keep`에 넣어 다음 실행에서 다시 묻지 않는다. `삭제`를 고른 스택은 `stacks.off`에 넣는다.
 - 이름 목록 밖의 파일이 `.claude/rules/workflow/`에 있으면 고치지 않고 알린다.
 - **CLAUDE.md**: 2단계에서 더하기로 한 섹션을 정한다. 내용은 아래 `CLAUDE.md 섹션 형식`이다.
 - **기록 파일**: 아래 `기록 파일 형식`으로 새로 쓸 내용을 만들어 지금 파일과 비교한다. 같으면 쓰지 않는다.
-- **커밋되지 않은 대상 파일**: `.claude/rules/workflow/`의 이름 목록 파일과 기록 파일 중 git이 추적하지 않거나 미커밋 변경이 있는 것(`git status --short -- .claude/rules/workflow .claude/workflow-init.yaml`)은 `그대로`여도 이번 커밋에 넣는다. 앞선 실행이 커밋하지 못했거나 사람이 깔아 두고 커밋하지 않은 것이라, 빼면 규칙이 다른 사람에게 가지 않는다. 미리보기에 `커밋되지 않은 대상 파일 포함: <파일>`로 적는다. (CLAUDE.md는 사람이 쓰는 파일이라 이번에 섹션을 더한 경우에만 넣는다)
+- **커밋되지 않은 대상 파일**: `.claude/rules/workflow/`의 이름 목록 파일과 기록 파일 중 git이 추적하지 않거나 미커밋 변경이 있는 것(`git status --short -- .claude/rules/workflow .claude/workflow-init.yaml`)은 `그대로`여도 이번 커밋에 넣는다. 앞선 실행이 커밋하지 못했거나 사람이 깔아 두고 커밋하지 않은 것이라, 빼면 규칙이 다른 사람에게 가지 않는다. 미리보기에 `커밋되지 않은 대상 파일 포함: <파일>`로 적는다. CLAUDE.md는 사람이 쓰는 파일이라 이번에 섹션을 더했거나, git이 추적하지 않는 파일(`??`)이면서 `## 명령`이나 `## git` 제목이 있을 때만 넣는다. (앞선 실행이 만들고 커밋하지 못한 경우. 추적 중인 CLAUDE.md의 미커밋 변경은 넣지 않는다)
 - 위에서 바꿀 것(`복사`, 업데이트, 되돌림, 삭제, CLAUDE.md 섹션, 기록 파일)과 커밋되지 않은 대상 파일이 하나도 없으면 `변경 없음`을 알리고 끝낸다. 질문·커밋을 하지 않는다. 바꿀 것은 없고 커밋되지 않은 대상 파일만 있으면 5단계 선택지를 `커밋 (Recommended)` / `커밋하지 않음`으로 바꿔 묻는다.
 
 ### 5. 미리보기와 확인 (M-22)
@@ -164,8 +167,9 @@ CLAUDE.md (<경로>, 새로 만듦 | 섹션 추가)
 
 - 규칙 수는 `경로`의 방법으로 템플릿에서 센다.
 - 대상 파일에 실행 전부터 미커밋 변경이 있었으면 `실행 전 변경 포함: <파일>`을 적는다. (함께 커밋한다)
-- `.claude/`가 git에서 무시되면(`git check-ignore -q .claude/rules/workflow/common.md`) `커밋할 수 없음 — .claude/가 무시됨`을 적는다.
-- 선택지: `적용하고 커밋 (Recommended)` / `적용만 (커밋하지 않음)` / `중단`. 커밋할 수 없으면 첫 번째를 빼고 `적용 (Recommended)` / `중단`이다.
+- `.claude/`가 git에서 무시되면(`git check-ignore -q .claude/rules/workflow/common.md`) 무시되는 대상 파일(규칙 파일, 기록 파일)은 커밋에서 뺀다. 미리보기에 `규칙 파일은 커밋할 수 없음 — .claude/가 무시됨`을 적는다.
+- `커밋 제목: <7단계 제목>` 줄을 적는다.
+- 선택지: `적용하고 커밋 (Recommended)` / `적용만 (커밋하지 않음)` / `중단`. 무시되는 파일을 빼고 나면 커밋할 파일이 없으면 첫 번째를 빼고 `적용 (Recommended)` / `중단`이다. CLAUDE.md만 커밋할 수 있으면 첫 번째를 `적용하고 CLAUDE.md만 커밋 (Recommended)`로 쓴다.
 - 질문 본문 끝에 `적용하면 .claude/ 쓰기 명령의 승인 창이 한 번 뜰 수 있습니다`를 적는다. (6단계 2번)
 
 ### 6. 쓰기
@@ -192,6 +196,7 @@ CLAUDE.md (<경로>, 새로 만듦 | 섹션 추가)
 
 - 이번에 만들거나 고치거나 지운 파일(규칙 파일, CLAUDE.md, 기록 파일)과 4단계의 커밋되지 않은 대상 파일만 `git add -A -- <경로...>`(지운 파일도 반영되게 경로를 지정한다) 후 `git commit -- <경로...>`로 커밋한다. 경로 없는 `git add -A`·`git add .`는 쓰지 않는다.
 - 제목은 정한 `git` 형식을 따른다. 분류 자리는 문서 변경 값(정해진 값이 없으면 `docs`), 설명은 처음이면 `workflow-init 규칙 적용`, 이미 깔린 것을 바꾸면 `workflow-init 규칙 갱신`이다. (예: `docs: workflow-init 규칙 적용`, `[docs] workflow-init 규칙 갱신`) 본문은 쓰지 않는다. 계획서가 없으므로 `Plan:` 줄도 없다.
+  - 형식의 자리가 분류가 아니라 이슈 키(`<KEY-번호>`, `#<번호>`)면 현재 브랜치 이름에서 같은 모양의 키를 찾아 쓴다. (예: 브랜치 `feature/PROJ-106-rules` → `PROJ-106 workflow-init 규칙 적용`) 브랜치에 키가 없으면 5단계 적용 질문에 `커밋 이슈 키` 질문을 함께 넣는다: `키 없이 'workflow-init 규칙 적용' (Recommended)` / `커밋하지 않음` (키는 Other로 입력받는다). 최근 커밋의 키를 짐작해 쓰지 않는다.
 - 커밋하면 `커밋 <해시> <제목>` 한 줄로 알린다. 실행 전 변경이 함께 들어갔으면 `(실행 전 변경 포함: <파일>)`을 붙인다. (다른 workflow 커맨드와 같은 알리는 줄)
 - 훅이 실패하면 `--no-verify`로 우회하지 않는다. 규칙 파일은 고치지 않는다. `git restore --staged -- <경로...>`로 스테이징을 되돌리고, 완료 보고에 원인과 직접 커밋하는 명령(`git add -A -- <경로...> && git commit -m "<제목>" -- <경로...>`)을 적는다.
 - 커밋한 뒤 규칙 파일을 템플릿과 다시 비교한다. (4단계 비교) 훅(포매터 등)이 바꿨으면 완료 보고에 `커밋 훅이 <파일>을 바꿨다 — .claude/rules/workflow/를 포매터 제외 목록(.prettierignore, lint-staged 설정 등)에 넣으세요`를 적는다.
@@ -228,7 +233,8 @@ stacks:
   off: [jsp]
 ```
 
-- `on`·`off`는 위 이름 목록 순서(`common`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`)로 쓴다. 비었으면 `[]`이다.
+- `on`·`off`·`keep`은 위 이름 목록 순서(`common`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`)로 쓴다. 비었으면 `[]`이다.
+- `keep`은 감지되지 않지만 `꺼진 스택`에서 `유지`를 고른 스택이다. 있으면 `off` 다음 줄에 `  keep: [egov3]`처럼 쓰고, 비었으면 줄을 쓰지 않는다. (줄이 없으면 비어 있는 것으로 읽는다) 다시 감지되면 `keep`에서 뺀다. (`on`에는 남는다)
 - `version`은 다른 값이 바뀌어 파일을 쓸 때만 지금 플러그인 버전으로 바꾼다. (버전만 다르면 파일을 쓰지 않는다)
 - 이 밖의 값(명령, git 형식)은 남기지 않는다. 그 값은 CLAUDE.md에 있다.
 
