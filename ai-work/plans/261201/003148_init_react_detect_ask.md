@@ -6,13 +6,13 @@
 | 작업 브랜치 | `feat/workflow-init-react` |
 | 커밋 방식 | 자동 |
 | 이슈 | - |
-| 작업상태 | 대기 |
-| 전체진행률 | 0% (0/13) |
-| 최종 갱신 | 2026-12-01 00:31:48 |
+| 작업상태 | 진행 |
+| 전체진행률 | 38% (5/13) |
+| 최종 갱신 | 2026-12-01 00:37:24 |
 
 ## 진행률
 
-`[□□□□□□□□□□] 0%`
+`[■■■□□□□□□□] 38%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -124,20 +124,20 @@
 
 ## 5. 작업 항목
 
-### Phase 1. 커맨드 문서·시험 스크립트 — 대기 (0%)
-- [ ] 1.1 `workflow-init.md` 이름 목록을 9개로(`…, egov4, react, typescript`), ID 형식에 `REACT-001`·`TYPESCRIPT-001`, 표시 이름 `react` React·`typescript` TypeScript, 기록 파일 순서 문장(:240) 갱신. frontmatter 설명에 React·TypeScript, 요구사항 줄에 `ai-work/requirements/workflow-init-react.md` (FE-번호) 추가 (FE-06)
-- [ ] 1.2 `workflow-init.md` 2단계 감지 (FE-05)
+### Phase 1. 커맨드 문서·시험 스크립트 — 완료 (100%)
+- [V] 1.1 `workflow-init.md` 이름 목록을 9개로(`…, egov4, react, typescript`), ID 형식에 `REACT-001`·`TYPESCRIPT-001`, 표시 이름 `react` React·`typescript` TypeScript, 기록 파일 순서 문장(:240) 갱신. frontmatter 설명에 React·TypeScript, 요구사항 줄에 `ai-work/requirements/workflow-init-react.md` (FE-번호) 추가 (FE-06)
+- [V] 1.2 `workflow-init.md` 2단계 감지 (FE-05)
   - 감지 표에 `react`·`typescript` 행. `react`는 `dependencies`·`devDependencies`·`peerDependencies`의 키가 정확히 `react`인 것(`react-dom` 등은 근거 아님). `typescript`는 `tsconfig.json`·`tsconfig.*.json`이 있는 디렉토리 아래(제외 디렉토리 빼고)에 `*.d.ts`와 `*.config.{ts,mts,cts}`(결정 #2)가 아닌 `*.ts`·`*.tsx`가 하나라도 있을 때. 근거 `path:line`은 tsconfig와 소스 파일 하나
   - `next` 알림: 같은 세 의존성 절에 `next`가 있으면 `Next.js·Server Components 전용 규칙은 없다` (근거 path:line) — 알림 줄로 (결정 #1)
   - 명령 절(:86) 아래: 루트가 아닌 `package.json`에 `scripts`의 `build`·`test`·`lint`·`typecheck` 중 하나라도 있으면 파일마다 `<경로>/package.json의 프론트 명령(<있는 키>)은 CLAUDE.md에 넣지 않았다 — 하위 디렉토리 명령 감지는 다음 릴리스에서 다룬다` 알림 (결정 #1, 문서 2장 J)
   - 모노레포 줄(:73)에 "루트 빌드 파일 + 하위 `package.json` 하나(예: `frontend/`)는 하위 한 곳이라 이 질문에 걸리지 않는다" 문장
   - 완료 보고 알림 목록(:250)에 `Next.js 감지`, `하위 package.json 프론트 명령` 추가
-- [ ] 1.3 `workflow-init.md` 3단계 스택 질문을 백엔드·프론트엔드 두 질문으로 (FE-07)
+- [V] 1.3 `workflow-init.md` 3단계 스택 질문을 백엔드·프론트엔드 두 질문으로 (FE-07)
   - 백엔드: `java`·`mybatis`·`jsp`·`egov3`/`egov4` 중 감지된 것, 프론트엔드: `react`·`typescript` 중 감지된 것. 질문마다 지금 M-13 규칙(2개 이상 multiSelect·본문 `모두 고르는 것을 추천합니다` / 1개면 `<표시 이름> 규칙 깔기 (Recommended)` / `깔지 않음` / 물을 것이 없으면 그 질문을 뺌). `stacks.off`·이미 켠 스택 처리, `stacks.off`에 넣는 규칙, "Other" 처리는 두 질문 모두에 그대로
   - eGov 3.x·4.x 혼재면 버전 질문이 백엔드 질문의 eGov 선택지를 대신하고, 나머지 백엔드 스택과 프론트엔드 질문은 그대로 묻는다
   - 스택 질문(버전 질문·백엔드·프론트엔드)은 한 호출에 함께 넣는다. 묻는 순서(모노레포 → 스택 질문들 → git 형식 → AGENTS.md)로 4개씩 나눠도 모노레포 1 + 스택 최대 3이라 스택 질문이 갈라지지 않는다는 것을 적는다
-- [ ] 1.4 `workflow-plan.md:200` 문장 고침: `paths` 규칙은 맞는 파일을 Read·Write·Edit할 때 읽히고 새 파일은 Write가 끝난 뒤 읽히므로 계획 단계에서 직접 읽는다. `react.md`는 `paths`가 넓으므로(`**/*.{js,jsx,ts,tsx}`) 본문 첫머리의 적용 범위 문장(React를 의존성으로 선언한 앱 패키지의 소스, JSP 화면용 스크립트·빌드·도구 설정 파일 제외. 문서 2장 B, 로드맵 업무 02 배정 FE-01)으로 영향 범위 파일에 걸리는지 판단한다 (FE-08) (전제: 문서 5장)
-- [ ] 1.5 `test-templates.sh` `names`에 `react typescript` 추가하고 `bash tools/init-test/test-templates.sh` 실행: 02가 끝나지 않았으면 FAIL이 `FAIL react.md 없음`·`FAIL typescript.md 없음` 두 줄뿐인지, 끝났으면 실패 0인지 확인 (FE-09, 결정 #3)
+- [V] 1.4 `workflow-plan.md:200` 문장 고침: `paths` 규칙은 맞는 파일을 Read·Write·Edit할 때 읽히고 새 파일은 Write가 끝난 뒤 읽히므로 계획 단계에서 직접 읽는다. `react.md`는 `paths`가 넓으므로(`**/*.{js,jsx,ts,tsx}`) 본문 첫머리의 적용 범위 문장(React를 의존성으로 선언한 앱 패키지의 소스, JSP 화면용 스크립트·빌드·도구 설정 파일 제외. 문서 2장 B, 로드맵 업무 02 배정 FE-01)으로 영향 범위 파일에 걸리는지 판단한다 (FE-08) (전제: 문서 5장)
+- [V] 1.5 `test-templates.sh` `names`에 `react typescript` 추가하고 `bash tools/init-test/test-templates.sh` 실행: 02가 끝나지 않았으면 FAIL이 `FAIL react.md 없음`·`FAIL typescript.md 없음` 두 줄뿐인지, 끝났으면 실패 0인지 확인 (FE-09, 결정 #3)
 
 ### Phase 2. 샘플 저장소 확인 — 대기 (0%)
 - [ ] 2.1 `C:\intellij\wf-init-test\fe\build-fixtures.sh`로 샘플 7개를 `fixtures\`에 만든다 (저장소마다 `git init` + Conventional Commits 커밋 몇 개, 이전 시험의 `wf-init-test` 방식)
@@ -179,3 +179,10 @@
 | 일시 | 구분 | 내용 |
 |------|------|------|
 | 2026-12-01 00:31:48 | 계획 | 작업계획서 생성 (Phase 2개, 작업항목 7개, 완료 기준 6개) · 리뷰 권장: 없음 |
+| 2026-12-01 00:34:56 | do 시작 | 범위: 전체 / 브랜치: feat/workflow-init-react / 기준 커밋: a1fde5d / 진행률 0% (0/13) / 미결 없음 / 기준 상태: test-templates.sh 통과 70, 실패 0 |
+| 2026-12-01 00:35:55 | 항목 | 1.1 완료 — workflow-init.md 이름 목록·ID 형식·표시 이름·기록 파일 순서 9개, frontmatter·요구사항 줄 (검증: grep 이름 순서 2건) |
+| 2026-12-01 00:36:25 | 항목 | 1.2 완료 — 감지 표 react·typescript 행, Next.js 알림, 하위 package.json 프론트 명령 알림, 모노레포 문장, 완료 보고 알림 목록 (검증: grep 5곳) |
+| 2026-12-01 00:36:54 | 항목 | 1.3 완료 — 스택 질문을 백엔드·프론트엔드로 나눔, eGovFrame 버전 질문은 백엔드 eGov 선택지만 대신, 스택 질문들 한 호출 (검증: 문서 대조) |
+| 2026-12-01 00:37:10 | 항목 | 1.4 완료 — workflow-plan.md:200 규칙 읽히는 시점(Read·Write·Edit, 새 파일은 Write 뒤)과 react.md 적용 범위 문장으로 판단 (검증: grep 2건) |
+| 2026-12-01 00:37:24 | 항목 | 1.5 완료 — test-templates.sh names에 react typescript (검증: 통과 70, 실패 2 — react.md 없음·typescript.md 없음, 02 미완료라 결정 #3대로 허용) |
+| 2026-12-01 00:37:25 | Phase | Phase 1 완료 (5/5) |

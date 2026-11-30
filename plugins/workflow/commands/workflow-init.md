@@ -1,5 +1,5 @@
 ---
-description: 프로젝트의 기술 스택(Java·MyBatis·JSP·eGovFrame 3.x/4.x)을 감지해 플러그인의 공통 코드·git 규칙 파일을 .claude/rules/workflow/에 깔고, CLAUDE.md에 workflow 커맨드가 읽는 명령·git 섹션을 갖춘다
+description: 프로젝트의 기술 스택(Java·MyBatis·JSP·eGovFrame 3.x/4.x·React·TypeScript)을 감지해 플러그인의 공통 코드·git 규칙 파일을 .claude/rules/workflow/에 깔고, CLAUDE.md에 workflow 커맨드가 읽는 명령·git 섹션을 갖춘다
 argument-hint: "(인자 없음)"
 disable-model-invocation: true
 ---
@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 여러 프로젝트의 코드 규칙을 **같은 문장**으로 통일한다. 플러그인의 규칙 템플릿을 프로젝트에 그대로 복사하고, `workflow-plan`·`workflow-do`가 읽는 CLAUDE.md의 `## 명령`·`## git` 섹션을 갖춘다.
 
-요구사항: 플러그인 저장소의 `ai-work/requirements/workflow-init-mvp.md` (M-번호)
+요구사항: 플러그인 저장소의 `ai-work/requirements/workflow-init-mvp.md` (M-번호), `ai-work/requirements/workflow-init-react.md` (FE-번호)
 
 ## 입력
 
@@ -37,8 +37,8 @@ $ARGUMENTS
 | 기록 파일 | `<저장소 루트>/.claude/workflow-init.yaml` |
 | 대상 CLAUDE.md | 루트 `CLAUDE.md`. 없고 `.claude/CLAUDE.md`가 있으면 그 파일. 둘 다 있으면 루트 파일을 쓰고 완료 보고에 알린다. 둘 다 없으면 루트에 새로 만든다 (M-03) |
 
-- 이름(스택 토큰): `common`, `git`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`. `common`(공통 코드 규칙)과 `git`(커밋 규칙)은 스택과 상관없이 항상 깐다.
-- 템플릿의 규칙 한 개는 `- **<ID>** <규칙 문장>`으로 시작하는 목록 줄이다. ID는 `COMMON-001`, `GIT-001`, `JAVA-001`, `MYBATIS-001`, `JSP-001`, `EGOV3-001`, `EGOV4-001` 형식이다. 규칙 수는 `grep -cE '^- \*\*[A-Z0-9]+-[0-9]{3}\*\*'`로 센다.
+- 이름(스택 토큰): `common`, `git`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`, `react`, `typescript`. `common`(공통 코드 규칙)과 `git`(커밋 규칙)은 스택과 상관없이 항상 깐다. (FE-06)
+- 템플릿의 규칙 한 개는 `- **<ID>** <규칙 문장>`으로 시작하는 목록 줄이다. ID는 `COMMON-001`, `GIT-001`, `JAVA-001`, `MYBATIS-001`, `JSP-001`, `EGOV3-001`, `EGOV4-001`, `REACT-001`, `TYPESCRIPT-001` 형식이다. 규칙 수는 `grep -cE '^- \*\*[A-Z0-9]+-[0-9]{3}\*\*'`로 센다.
 - 템플릿 파일의 표시 줄: `<!-- workflow-init: <이름> tv=<숫자> -->`. frontmatter(`paths`) 바로 다음 줄(frontmatter가 없는 `common.md`·`git.md`는 첫 줄)에 있다. `tv`는 템플릿 내용을 바꿀 때마다 오른다. 설치된 파일의 `tv`는 같은 줄에서 읽는다. (`grep -m1 -o 'workflow-init: [a-z0-9]* tv=[0-9]*'`)
 
 ## 처리 절차
@@ -51,7 +51,7 @@ $ARGUMENTS
 ### 2. 감지
 감지는 아래 규칙으로만 한다. 같은 저장소에서 두 번 실행하면 같은 결과가 나와야 한다. 근거마다 `path:line`을 남겨 미리보기에 쓴다.
 
-**스택** (M-12)
+**스택** (M-12, FE-05)
 
 | 스택 | 근거 (하나라도 있으면 감지) |
 |------|-----------------------------|
@@ -60,6 +60,8 @@ $ARGUMENTS
 | `jsp` | `**/*.jsp`, 또는 `tomcat-embed-jasper`·`jstl` 의존성 |
 | `egov3` | eGovFrame 실행환경 의존성 groupId `egovframework.rte`이고 버전이 `3.`으로 시작, 또는 (의존성 버전을 알 수 없을 때) 소스의 `import egovframework.rte.` |
 | `egov4` | eGovFrame 실행환경 의존성 groupId `org.egovframe.rte`, artifactId가 점 표기(`org.egovframe.rte.ptl.mvc` 등)이고 버전이 `4.`으로 시작, 또는 (의존성 버전을 알 수 없을 때) 소스의 `import org.egovframe.rte.` |
+| `react` | 루트나 하위 `package.json`의 `dependencies`·`devDependencies`·`peerDependencies`에 키가 정확히 `react`인 의존성 (`react-dom`, `@types/react` 등 다른 이름은 근거가 아니다) |
+| `typescript` | `tsconfig.json`(또는 `tsconfig.*.json`)이 있는 디렉토리 아래에 앱 소스 `*.ts`·`*.tsx`가 하나라도 있음. 앱 소스는 `*.d.ts`와 빌드 설정 파일 `*.config.ts`·`*.config.mts`·`*.config.cts`(`vite.config.ts` 등)를 뺀 것이다. 이 둘만 있으면 감지하지 않는다. 근거는 tsconfig 파일과 앱 소스 파일 하나 |
 
 - 탐색에서 `.git/`, `node_modules/`, `target/`, `build/`, `out/`, `.gradle/`, `.idea/`는 뺀다.
 - 의존성 버전이 프로퍼티면(4.x 공식 샘플은 `${org.egovframe.rte.version}`, 3.x는 흔히 `${egovframework.rte.version}`) 같은 빌드 파일(부모 POM이 저장소 안에 있으면 그것도)에서 값을 찾는다.
@@ -69,8 +71,9 @@ $ARGUMENTS
 - **eGovFrame 2.x 이하**: groupId `egovframework.rte`이고 버전이 `2.` 이하이면 `egov3`·`egov4`를 감지하지 않고 `eGovFrame 2.x는 다루지 않는다`를 알림에 넣는다.
 - **eGovFrame 5.x 이상**: groupId `org.egovframe.rte`이고 버전이 `5.` 이상이거나 artifactId가 하이픈 표기(`egovframe-rte-*`)이면 `egov4`를 감지하지 않고 `eGovFrame 5.x 전용 규칙은 아직 없다 (4.x와 패키지는 같지만 Java 17·jakarta 기반)`를 알림에 넣는다.
 - **3.x·4.x가 함께 보이면**(이관 중) 3단계에서 어느 쪽인지 묻는다. 추천은 빌드 파일(또는 `WEB-INF/lib` jar)의 실행환경 의존성 버전 쪽이다. 둘 다 빌드 파일 근거면(멀티모듈 등) 4.x를 추천한다. (이관 대상) 하나만 깐다.
+- **Next.js**: 어느 `package.json`이든 `react`와 같은 세 의존성 절에 키가 `next`인 의존성이 있으면 `Next.js·Server Components 전용 규칙은 없다 (<package.json path:line>)`를 알림에 넣는다. `react` 감지와 질문은 그대로다. React 질문에서 `깔지 않음`을 골라도 감지 사실이라 알린다. (eGovFrame 5.x 알림과 같은 방식, FE-05)
 - **iBATIS**: `ibatis` 의존성이나 `sql-map-2.dtd`·`sqlMap` XML만 있고 MyBatis 근거가 없으면 `mybatis`를 감지하지 않고 `iBATIS 규칙 템플릿은 없다`를 알림에 넣는다.
-- **모노레포·멀티모듈**: 루트가 아닌 하위 디렉토리 두 곳 이상에 빌드 파일(`pom.xml`, `build.gradle(.kts)`, `package.json`)이 있으면 3단계에서 `루트 기준으로 진행 (Recommended)` / `중단`을 묻는다. 질문 본문에 빌드 파일 위치를 적는다. 루트 `pom.xml`의 `<modules>`나 `settings.gradle`의 `include`로 묶인 하위 모듈도 같다. 기록 파일이 이미 있으면(앞서 루트 기준으로 진행함) 묻지 않고 알림에만 넣는다. (M-05)
+- **모노레포·멀티모듈**: 루트가 아닌 하위 디렉토리 두 곳 이상에 빌드 파일(`pom.xml`, `build.gradle(.kts)`, `package.json`)이 있으면 3단계에서 `루트 기준으로 진행 (Recommended)` / `중단`을 묻는다. 질문 본문에 빌드 파일 위치를 적는다. 루트 `pom.xml`의 `<modules>`나 `settings.gradle`의 `include`로 묶인 하위 모듈도 같다. 기록 파일이 이미 있으면(앞서 루트 기준으로 진행함) 묻지 않고 알림에만 넣는다. (M-05) 루트 빌드 파일(`pom.xml`·`build.gradle(.kts)`)과 하위 `package.json` 하나(예: Spring Boot + `frontend/`)뿐인 구조는 하위 한 곳이라 이 질문에 걸리지 않는다. (FE-05)
 
 **명령** (M-14) — 값은 아래 표에서만 정한다. 해당 없거나 찾지 못하면 `(미정)`이다.
 
@@ -84,6 +87,7 @@ $ARGUMENTS
 | 로컬 실행 | `spring-boot-maven-plugin` → `spring-boot:run`, `tomcat7-maven-plugin` → `tomcat7:run`, `jetty-maven-plugin` → `jetty:run` | `org.springframework.boot` → `bootRun`, `org.gretty` → `appRun` |
 
 - 루트에 `package.json`이 있으면 `scripts`의 `build`·`test`·`lint`·`start`(없으면 `dev`) 키만 읽어 `프론트 빌드`·`프론트 테스트`·`프론트 lint`·`프론트 실행` 줄로 더한다. 키가 없는 `프론트 …` 줄은 쓰지 않는다. (`(미정)`으로 쓰지 않는다) 실행 도구는 lock 파일로 정한다. (`pnpm-lock.yaml` → `pnpm`, `yarn.lock` → `yarn`, 그 밖 → `npm run`) Java 빌드 파일이 없으면 `프론트` 없이 `빌드`·`테스트`·`단일 테스트`·`lint`·`로컬 실행` 다섯 줄로 쓰고, 키가 없는 줄과 `단일 테스트`는 `(미정)`이다.
+- 루트가 아닌 `package.json`(`frontend/package.json` 등)의 명령은 읽지 않는다. 그 파일의 `scripts`에 `build`·`test`·`lint`·`typecheck` 중 하나라도 있으면 파일마다 `<경로>/package.json의 프론트 명령(<있는 키>)은 CLAUDE.md에 넣지 않았다 — 하위 디렉토리 명령 감지는 다음 릴리스에서 다룬다`를 알림에 넣는다. (`start`·`dev`만 있으면 알리지 않는다. FE-05, 요구사항 문서 2장 J)
 - 외부 WAS에 배포하는 프로젝트(로컬 실행 플러그인이 없음)는 `로컬 실행: (미정)`이다. 추측해 쓰지 않는다.
 
 **git 형식** (M-15)
@@ -103,18 +107,19 @@ $ARGUMENTS
 아래 중 해당하는 것만 한 번에 묻는다. (4개를 넘으면 위에서부터 4개씩 나눠 묻는다)
 
 1. **모노레포** (2단계에서 해당하면): `루트 기준으로 진행 (Recommended)` / `중단`
-2. **스택** (M-13): `common`·`git`은 묻지 않고 항상 깐다. 감지된 스택 중 `stacks.off`에 없는 것만 묻는다.
-   - 2개 이상이면 multiSelect. 선택지는 스택마다 `<표시 이름> 규칙` (설명에 근거 `path:line` 한두 개). 질문 본문에 `모두 고르는 것을 추천합니다`를 적는다. 표시 이름: `java` Java, `mybatis` MyBatis, `jsp` JSP, `egov3` eGovFrame 3.x, `egov4` eGovFrame 4.x.
+2. **스택** (M-13, FE-07): `common`·`git`은 묻지 않고 항상 깐다. 감지된 스택 중 `stacks.off`에 없는 것만 묻는다. 물을 스택을 **백엔드 질문**(`java`·`mybatis`·`jsp`·`egov3`/`egov4`)과 **프론트엔드 질문**(`react`·`typescript`) 둘로 나눈다. (질문당 선택지가 4개까지라 감지 스택이 최대 6개면 한 질문에 담을 수 없다)
+   - 질문마다 같은 규칙으로 묻는다. 2개 이상이면 multiSelect. 선택지는 스택마다 `<표시 이름> 규칙` (설명에 근거 `path:line` 한두 개). 질문 본문에 `모두 고르는 것을 추천합니다`를 적는다. 표시 이름: `java` Java, `mybatis` MyBatis, `jsp` JSP, `egov3` eGovFrame 3.x, `egov4` eGovFrame 4.x, `react` React, `typescript` TypeScript.
    - 1개면 `<표시 이름> 규칙 깔기 (Recommended)` / `깔지 않음`.
    - `stacks.on`에 있거나 이미 파일이 깔린 스택은 이번에도 감지되면 묻지 않고 켠다. 감지되지 않게 된 것은 켜지 않고 4단계 `꺼진 스택`이 다룬다. 다만 `stacks.keep`에 있는 스택(앞서 `꺼진 스택`에서 `유지`를 고름)은 감지되지 않아도 묻지 않고 켠다.
-   - 물을 스택이 하나도 없으면 묻지 않는다.
-   - **켠 스택** = `common` + `git` + 이 질문에서 고른 것 + 위에서 묻지 않고 켠 것(`stacks.keep` 포함) + 4단계 `꺼진 스택`에서 `유지`를 고른 것.
-   - 3.x·4.x가 함께 보이면 이 질문 대신 따로 묻는다: `eGovFrame <빌드 파일 버전> (Recommended)` / `eGovFrame <다른 버전>` / `eGovFrame 규칙 깔지 않음`. 질문 본문에 두 근거를 적는다.
+   - 물을 스택이 없는 질문은 뺀다. 두 질문 모두 물을 스택이 없으면 묻지 않는다.
+   - **켠 스택** = `common` + `git` + 스택 질문들(아래 eGovFrame 버전 질문 포함)에서 고른 것 + 위에서 묻지 않고 켠 것(`stacks.keep` 포함) + 4단계 `꺼진 스택`에서 `유지`를 고른 것.
+   - 3.x·4.x가 함께 보이면 **eGovFrame 버전 질문**을 따로 묻는다: `eGovFrame <빌드 파일 버전> (Recommended)` / `eGovFrame <다른 버전>` / `eGovFrame 규칙 깔지 않음`. 질문 본문에 두 근거를 적는다. 이 질문이 백엔드 질문의 eGovFrame 선택지를 대신한다. 백엔드 질문은 남은 백엔드 스택(`java`·`mybatis`·`jsp` 중 물을 것)으로 위 규칙대로 묻고, 프론트엔드 질문은 그대로 묻는다.
+   - 스택 질문들(eGovFrame 버전·백엔드·프론트엔드, 많아야 3개)은 한 번의 AskUserQuestion 호출에 함께 넣는다. 위 순서로 4개씩 나눠도 첫 호출은 모노레포 1개 + 스택 질문 많아야 3개라 스택 질문이 다른 호출로 갈라지지 않는다.
 3. **git 형식** (`project`로 짐작한 것만): 커밋·브랜치 각각 `이 저장소 형식: <형식> (Recommended)` / `기본 형식: <Conventional Commits | <type>/<summary>>`. 질문 본문에 근거로 최근 제목·브랜치 3개를 적는다.
 4. **AGENTS.md**: `CLAUDE.md를 만들면 Claude Code가 AGENTS.md를 더 이상 읽지 않습니다`를 본문에 적고 `CLAUDE.md 맨 위에 @AGENTS.md 넣기 (Recommended)` / `넣지 않음`.
 
-- 고르지 않은 감지 스택은 `stacks.off`에 넣는다. (다음 실행에서 다시 묻지 않는다)
-- 스택 질문에서 "Other"로 감지되지 않은 스택을 넣어 달라고 하면 그 스택도 켠다. 근거는 `사용자 지정`이다.
+- 스택 질문들에서 고르지 않은 감지 스택은 `stacks.off`에 넣는다. (다음 실행에서 다시 묻지 않는다)
+- 백엔드·프론트엔드 질문에서 "Other"로 감지되지 않은 스택을 넣어 달라고 하면 그 스택도 켠다. 근거는 `사용자 지정`이다.
 
 ### 4. 바꿀 것 정하기
 켠 스택마다(`common`·`git` 포함) 템플릿과 설치된 파일을 비교한다. (M-17)
@@ -237,7 +242,7 @@ stacks:
   off: [jsp]
 ```
 
-- `on`·`off`·`keep`은 위 이름 목록 순서(`common`, `git`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`)로 쓴다. 비었으면 `[]`이다. `common`·`git`은 늘 `on`에 있다. (`git`이 없는 1.11.x 이하 기록 파일은 다음 실행에서 `git`을 더해 다시 쓴다)
+- `on`·`off`·`keep`은 위 이름 목록 순서(`common`, `git`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`, `react`, `typescript`)로 쓴다. 비었으면 `[]`이다. `common`·`git`은 늘 `on`에 있다. (`git`이 없는 1.11.x 이하 기록 파일은 다음 실행에서 `git`을 더해 다시 쓴다)
 - `keep`은 감지되지 않지만 `꺼진 스택`에서 `유지`를 고른 스택이다. 있으면 `off` 다음 줄에 `  keep: [egov3]`처럼 쓰고, 비었으면 줄을 쓰지 않는다. (줄이 없으면 비어 있는 것으로 읽는다) 다시 감지되면 `keep`에서 뺀다. (`on`에는 남는다)
 - `version`은 다른 값이 바뀌어 파일을 쓸 때만 지금 플러그인 버전으로 바꾼다. (버전만 다르면 파일을 쓰지 않는다)
 - 이 밖의 값(명령, git 형식)은 남기지 않는다. 그 값은 CLAUDE.md에 있다.
@@ -247,6 +252,6 @@ stacks:
 - 규칙 파일: 파일마다 `복사` / `업데이트 tv a → b` / `되돌림` / `그대로` / `삭제` / `그대로 둠 (사용자 선택)`과 규칙 수
 - CLAUDE.md: 경로, 더한 섹션(없으면 `더하지 않음 — <이유>`), `(미정)`으로 둔 명령
 - 켠 스택 / 끈 스택
-- 알림: 모노레포 루트 기준, eGovFrame 2.x 이하·5.x 이상·버전 확인 못함, iBATIS만 사용, 사람이 고친 파일을 그대로 둠, 사람이 만든 같은 이름 파일, 더 새 플러그인으로 깔린 파일, 같은 내용의 다른 제목 섹션, CLAUDE.md가 두 곳, 비밀 값 가림, `.claude/` 무시, 포매터 변경 중 해당하는 것
+- 알림: 모노레포 루트 기준, eGovFrame 2.x 이하·5.x 이상·버전 확인 못함, Next.js 감지, 하위 package.json 프론트 명령, iBATIS만 사용, 사람이 고친 파일을 그대로 둠, 사람이 만든 같은 이름 파일, 더 새 플러그인으로 깔린 파일, 같은 내용의 다른 제목 섹션, CLAUDE.md가 두 곳, 비밀 값 가림, `.claude/` 무시, 포매터 변경 중 해당하는 것
 - 커밋 결과 (커밋 줄 / `커밋 안 함 — <사유>` / 훅 실패 안내). push는 하지 않았다는 것.
 - 마지막에 한 줄: `프로젝트만의 규칙이나 기준 규칙의 예외는 .claude/rules/project.md 같은 파일에 규칙 ID를 들어 씁니다. (예: - JAVA-005는 legacy/** 아래 파일에 적용하지 않는다 — 이유) .claude/rules/workflow/ 파일은 고치지 않습니다.`
