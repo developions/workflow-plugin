@@ -67,7 +67,7 @@ Windows에서 Git Bash가 없을 때 달라지는 것:
 /workflow:workflow-init
 ```
 
-- 프로젝트의 스택(Java, MyBatis, JSP, eGovFrame 3.x/4.x)을 감지해 팀 공통 코드 규칙 파일을 `.claude/rules/workflow/`에 깔고, CLAUDE.md에 빌드·테스트 명령과 git 형식 섹션을 더한다. 쓰기 전에 미리보기를 보여 주고 묻는다.
+- 프로젝트의 스택(Java, MyBatis, JSP, eGovFrame 3.x/4.x)을 감지해 팀 공통 코드 규칙 파일을 `.claude/rules/workflow/`에 깔고, CLAUDE.md에 빌드·테스트 명령과 git 형식 섹션을 더한다. 쓰기 전에 미리보기를 보여 주고 묻는다. 적용하면 `.claude/` 쓰기 승인 창이 한 번 뜬다. (Claude Code가 `.claude/`를 보호 경로로 다룬다) 허용한다.
 - 같은 플러그인 버전이면 모든 프로젝트에 같은 규칙이 깔린다. 깔린 파일은 고치지 않는다. 이 프로젝트만의 규칙이나 예외는 `.claude/rules/project.md`에 규칙 ID를 들어 쓴다. (예: `- JAVA-005는 legacy/** 아래에 적용하지 않는다`)
 - 플러그인을 업데이트한 뒤 다시 실행하면 바뀐 규칙만 업데이트를 묻는다.
 
