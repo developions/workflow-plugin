@@ -4,7 +4,7 @@ paths:
   - "**/egovframework/**/*.xml"
   - "**/WEB-INF/config/**/*.xml"
 ---
-<!-- workflow-init: egov4 tv=2 -->
+<!-- workflow-init: egov4 tv=3 -->
 # 전자정부 표준프레임워크 4.x 규칙
 
 출처: eGovFrame 실행환경 소스 v4.3.2-Final(github.com/eGovFramework/egovframe-runtime), 공식 웹 샘플 v4.3.0(github.com/eGovFramework/egovframe-web-sample), workflow 기준
@@ -16,7 +16,7 @@ paths:
 - **EGOV4-001** 업무 기능은 `<기능>.web`(Controller), `<기능>.service`(Service 인터페이스, VO), `<기능>.service.impl`(ServiceImpl, Mapper·DAO) 패키지로 나눈다. (새 파일) (공식 샘플 `egovframework.example.sample`)
 - **EGOV4-002** 새 클래스 이름은 프로젝트에 이미 있는 관례(`Egov` 접두어 여부 등)를 따른다. 관례가 없으면 `<기능>Controller`, `<기능>Service`, `<기능>ServiceImpl`, `<기능>Mapper`, `<기능>VO`로 짓는다. (새 파일) (공식 샘플, workflow 기준)
 - **EGOV4-003** ServiceImpl은 `org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl`을 상속하고 Service 인터페이스를 구현한다. (새 파일) (실행환경 소스, 공식 샘플)
-- **EGOV4-004** ServiceImpl 클래스 이름은 `Impl`로 끝내고 `service.impl` 패키지에 둔다. 트랜잭션이 AOP pointcut(`context-transaction.xml`의 `execution(* <패키지>..impl.*Impl.*(..))` 같은 식)으로 걸리기 때문이다. 새 Service를 만들면 그 pointcut에 걸리는지 확인한다. (공식 샘플 context-transaction.xml, COMMON-032)
+- **EGOV4-004** 새 Service를 만들기 전에 프로젝트가 트랜잭션을 거는 방식을 확인한다. `context-transaction.xml` 같은 설정의 이름·패키지 기반 pointcut(`execution(* <패키지>..impl.*Impl.*(..))` 같은 식)으로 걸면, ServiceImpl 클래스 이름은 `Impl`로 끝내고 `service.impl` 패키지처럼 그 pointcut에 걸리는 곳에 둔다. `@Transactional`이나 다른 pointcut으로 걸면 그 방식에 맞추고, 이름과 패키지는 EGOV4-001·002를 따른다. (공식 샘플 context-transaction.xml, COMMON-032)
 
 ## 데이터 접근
 

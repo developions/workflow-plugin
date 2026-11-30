@@ -1,4 +1,4 @@
-<!-- workflow-init: common tv=2 -->
+<!-- workflow-init: common tv=3 -->
 # 공통 코드 규칙
 
 출처: OWASP Cheat Sheet Series(SQL Injection Prevention, Cross Site Scripting Prevention, Authorization, Cross-Site Request Forgery Prevention, Mass Assignment, Password Storage, Input Validation, File Upload, Unvalidated Redirects and Forwards, Error Handling, Logging, Secrets Management), OWASP Top 10 2025, Spring Framework Reference(Using @Transactional, Rollback Rules, @InitBinder), workflow 기준
@@ -44,5 +44,6 @@
 - **COMMON-040** 요청 값은 서버에서 검증한다. (필수, 형식, 길이, 범위, 허용값 중 해당하는 것) 화면 JavaScript 검증만으로 끝내지 않고, 검증 오류가 있으면 Service를 부르지 않는다.
 - **COMMON-041** 업로드 파일은 서버에서 허용한 확장자와 크기만 받고, 서버가 만든 이름으로 웹에서 바로 열리지 않는 경로에 저장한다. 원본 파일명은 표시용으로만 쓰고 저장·다운로드 경로를 만드는 데 쓰지 않는다. 다운로드는 권한을 확인한 첨부 ID로 저장 정보를 찾고, 요청 값으로 파일 경로를 받지 않는다.
 - **COMMON-042** 요청 값(`returnUrl` 등)을 그대로 redirect 주소로 쓰지 않는다. 내부 경로이거나 코드에 정한 허용 목록에 있을 때만 이동한다.
+- **COMMON-043** 업로드 요청의 `Content-Type`은 클라이언트가 정하는 값이므로 파일 형식 판단의 근거로 삼지 않는다. 서버가 파일 내용을 읽어 처리하면(이미지 변환·썸네일·미리보기, 엑셀·문서 파싱) 처리하기 전에 파일 시그니처와 내용이 허용한 확장자의 형식과 맞는지 확인하고, 맞지 않으면 거부한다.
 
 없앤 규칙: 없음
