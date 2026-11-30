@@ -20,6 +20,18 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 
 ---
 
+## [1.10.0] - 2026-11-30
+
+### 추가
+- `workflow-init`: 프로젝트의 스택(Java, MyBatis, JSP, eGovFrame 3.x/4.x)을 감지해 공통 코드 규칙 파일(`common`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`)을 `.claude/rules/workflow/`에 그대로 복사한다. CLAUDE.md에 `## 명령`·`## git` 섹션이 없으면 감지한 빌드·테스트 명령과 git 형식으로 더한다. 다시 실행하면 플러그인이 고친 규칙은 업데이트를, 사람이 고친 규칙은 되돌림을 추천한다. 규칙마다 ID(`JAVA-005` 등)가 있어 예외는 `.claude/rules/project.md`에 ID를 들어 쓴다.
+- `tools/init-test/test-templates.sh`: 규칙 템플릿 형식과 복사·비교 판정 시험.
+
+### 변경
+- `workflow-plan`: 계획 단계에서 `.claude/rules/`를 읽고, Plan agent 프롬프트에 해당 규칙을 규칙 ID와 함께 넣는다.
+- `workflow-do`·`item-implementer`: `.claude/rules/workflow/`를 고치지 않는다. CLAUDE.md의 `(미정)` 명령은 찾지 못한 것으로 보고 다시 찾거나 묻는다.
+
+`egov3.md`의 클래스 이름은 4.x 소스에서 패키지 이름만 바꿔 쓴 것이라 실제 3.x 프로젝트로 확인이 필요하다. (README `규칙 출처`)
+
 ## [1.9.0] - 2026-11-30
 
 ### 추가

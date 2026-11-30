@@ -1,2 +1,4 @@
 # 셸 스크립트는 OS·core.autocrlf 설정과 상관없이 LF로 둔다. (CRLF면 bash에서 깨진다)
 *.sh text eol=lf
+# workflow-init 템플릿은 프로젝트에 그대로 복사되므로 OS·core.autocrlf와 상관없이 LF로 둔다.
+plugins/workflow/templates/init/** text eol=lf
