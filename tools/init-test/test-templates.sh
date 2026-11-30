@@ -4,7 +4,7 @@
 set -u
 root=$(cd "$(dirname "$0")/../.." && pwd)
 tpl="$root/plugins/workflow/templates/init/rules"
-names="common java mybatis jsp egov3 egov4"
+names="common git java mybatis jsp egov3 egov4"
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/init-test.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 

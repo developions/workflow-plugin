@@ -1,5 +1,5 @@
 ---
-description: 프로젝트의 기술 스택(Java·MyBatis·JSP·eGovFrame 3.x/4.x)을 감지해 플러그인의 공통 코드 규칙 파일을 .claude/rules/workflow/에 깔고, CLAUDE.md에 workflow 커맨드가 읽는 명령·git 섹션을 갖춘다
+description: 프로젝트의 기술 스택(Java·MyBatis·JSP·eGovFrame 3.x/4.x)을 감지해 플러그인의 공통 코드·git 규칙 파일을 .claude/rules/workflow/에 깔고, CLAUDE.md에 workflow 커맨드가 읽는 명령·git 섹션을 갖춘다
 argument-hint: "(인자 없음)"
 disable-model-invocation: true
 ---
@@ -37,9 +37,9 @@ $ARGUMENTS
 | 기록 파일 | `<저장소 루트>/.claude/workflow-init.yaml` |
 | 대상 CLAUDE.md | 루트 `CLAUDE.md`. 없고 `.claude/CLAUDE.md`가 있으면 그 파일. 둘 다 있으면 루트 파일을 쓰고 완료 보고에 알린다. 둘 다 없으면 루트에 새로 만든다 (M-03) |
 
-- 이름(스택 토큰): `common`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`
-- 템플릿의 규칙 한 개는 `- **<ID>** <규칙 문장>`으로 시작하는 목록 줄이다. ID는 `COMMON-001`, `JAVA-001`, `MYBATIS-001`, `JSP-001`, `EGOV3-001`, `EGOV4-001` 형식이다. 규칙 수는 `grep -cE '^- \*\*[A-Z0-9]+-[0-9]{3}\*\*'`로 센다.
-- 템플릿 파일의 표시 줄: `<!-- workflow-init: <이름> tv=<숫자> -->`. frontmatter(`paths`) 바로 다음 줄(frontmatter가 없는 `common.md`는 첫 줄)에 있다. `tv`는 템플릿 내용을 바꿀 때마다 오른다. 설치된 파일의 `tv`는 같은 줄에서 읽는다. (`grep -m1 -o 'workflow-init: [a-z0-9]* tv=[0-9]*'`)
+- 이름(스택 토큰): `common`, `git`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`. `common`(공통 코드 규칙)과 `git`(커밋 규칙)은 스택과 상관없이 항상 깐다.
+- 템플릿의 규칙 한 개는 `- **<ID>** <규칙 문장>`으로 시작하는 목록 줄이다. ID는 `COMMON-001`, `GIT-001`, `JAVA-001`, `MYBATIS-001`, `JSP-001`, `EGOV3-001`, `EGOV4-001` 형식이다. 규칙 수는 `grep -cE '^- \*\*[A-Z0-9]+-[0-9]{3}\*\*'`로 센다.
+- 템플릿 파일의 표시 줄: `<!-- workflow-init: <이름> tv=<숫자> -->`. frontmatter(`paths`) 바로 다음 줄(frontmatter가 없는 `common.md`·`git.md`는 첫 줄)에 있다. `tv`는 템플릿 내용을 바꿀 때마다 오른다. 설치된 파일의 `tv`는 같은 줄에서 읽는다. (`grep -m1 -o 'workflow-init: [a-z0-9]* tv=[0-9]*'`)
 
 ## 처리 절차
 
@@ -103,12 +103,12 @@ $ARGUMENTS
 아래 중 해당하는 것만 한 번에 묻는다. (4개를 넘으면 위에서부터 4개씩 나눠 묻는다)
 
 1. **모노레포** (2단계에서 해당하면): `루트 기준으로 진행 (Recommended)` / `중단`
-2. **스택** (M-13): `common`은 묻지 않고 항상 깐다. 감지된 스택 중 `stacks.off`에 없는 것만 묻는다.
+2. **스택** (M-13): `common`·`git`은 묻지 않고 항상 깐다. 감지된 스택 중 `stacks.off`에 없는 것만 묻는다.
    - 2개 이상이면 multiSelect. 선택지는 스택마다 `<표시 이름> 규칙` (설명에 근거 `path:line` 한두 개). 질문 본문에 `모두 고르는 것을 추천합니다`를 적는다. 표시 이름: `java` Java, `mybatis` MyBatis, `jsp` JSP, `egov3` eGovFrame 3.x, `egov4` eGovFrame 4.x.
    - 1개면 `<표시 이름> 규칙 깔기 (Recommended)` / `깔지 않음`.
    - `stacks.on`에 있거나 이미 파일이 깔린 스택은 이번에도 감지되면 묻지 않고 켠다. 감지되지 않게 된 것은 켜지 않고 4단계 `꺼진 스택`이 다룬다. 다만 `stacks.keep`에 있는 스택(앞서 `꺼진 스택`에서 `유지`를 고름)은 감지되지 않아도 묻지 않고 켠다.
    - 물을 스택이 하나도 없으면 묻지 않는다.
-   - **켠 스택** = `common` + 이 질문에서 고른 것 + 위에서 묻지 않고 켠 것(`stacks.keep` 포함) + 4단계 `꺼진 스택`에서 `유지`를 고른 것.
+   - **켠 스택** = `common` + `git` + 이 질문에서 고른 것 + 위에서 묻지 않고 켠 것(`stacks.keep` 포함) + 4단계 `꺼진 스택`에서 `유지`를 고른 것.
    - 3.x·4.x가 함께 보이면 이 질문 대신 따로 묻는다: `eGovFrame <빌드 파일 버전> (Recommended)` / `eGovFrame <다른 버전>` / `eGovFrame 규칙 깔지 않음`. 질문 본문에 두 근거를 적는다.
 3. **git 형식** (`project`로 짐작한 것만): 커밋·브랜치 각각 `이 저장소 형식: <형식> (Recommended)` / `기본 형식: <Conventional Commits | <type>/<summary>>`. 질문 본문에 근거로 최근 제목·브랜치 3개를 적는다.
 4. **AGENTS.md**: `CLAUDE.md를 만들면 Claude Code가 AGENTS.md를 더 이상 읽지 않습니다`를 본문에 적고 `CLAUDE.md 맨 위에 @AGENTS.md 넣기 (Recommended)` / `넣지 않음`.
@@ -117,7 +117,7 @@ $ARGUMENTS
 - 스택 질문에서 "Other"로 감지되지 않은 스택을 넣어 달라고 하면 그 스택도 켠다. 근거는 `사용자 지정`이다.
 
 ### 4. 바꿀 것 정하기
-켠 스택마다(`common` 포함) 템플릿과 설치된 파일을 비교한다. (M-17)
+켠 스택마다(`common`·`git` 포함) 템플릿과 설치된 파일을 비교한다. (M-17)
 
 - 비교: 설치된 파일이 없으면 `없음`. 있으면 `git diff --no-index --ignore-cr-at-eol --quiet <템플릿> <설치된 파일>`의 종료 코드로 본다. 0이면 같음, 1이면 다름이다. (줄바꿈만 다른 것은 같음이다)
 - 다르면 두 파일의 표시 줄 `tv`를 비교한다.
@@ -150,6 +150,7 @@ workflow-init 적용 미리보기
 
 규칙 파일 (.claude/rules/workflow/)
 - 복사   common.md   tv=1  규칙 N개
+- 복사   git.md      tv=1  규칙 N개
 - 업데이트 java.md   tv=1 → 2
 - 그대로 mybatis.md  tv=1
 - 삭제   egov3.md
@@ -161,7 +162,7 @@ CLAUDE.md (<경로>, 새로 만듦 | 섹션 추가)
 ## git
 …
 
-기록 파일: .claude/workflow-init.yaml (on: common, java, mybatis / off: jsp)
+기록 파일: .claude/workflow-init.yaml (on: common, git, java, mybatis / off: jsp)
 알림: <있으면>
 ```
 
@@ -178,13 +179,13 @@ CLAUDE.md (<경로>, 새로 만듦 | 섹션 추가)
    - Bash (`<P>`는 `${CLAUDE_PLUGIN_ROOT}/templates/init/rules`):
      ```bash
      mkdir -p .claude/rules/workflow \
-       && cp "<P>/common.md" "<P>/java.md" .claude/rules/workflow/ \
+       && cp "<P>/common.md" "<P>/git.md" "<P>/java.md" .claude/rules/workflow/ \
        && rm -f .claude/rules/workflow/egov3.md \
-       && printf '%s\n' '# workflow-init이 쓴다. …' 'version: "<플러그인 버전>"' 'stacks:' '  on: [common, java]' '  off: []' > .claude/workflow-init.yaml
+       && printf '%s\n' '# workflow-init이 쓴다. …' 'version: "<플러그인 버전>"' 'stacks:' '  on: [common, git, java]' '  off: []' > .claude/workflow-init.yaml
      ```
    - PowerShell (`CLAUDE_PLUGIN_ROOT`가 환경 변수로 없으면 이 커맨드 파일이 있는 플러그인 경로를 쓴다):
      ```powershell
-     $p = "$env:CLAUDE_PLUGIN_ROOT/templates/init/rules"; New-Item -ItemType Directory -Force .claude/rules/workflow | Out-Null; 'common','java' | ForEach-Object { Copy-Item -LiteralPath "$p/$_.md" -Destination ".claude/rules/workflow/$_.md" -Force }; Remove-Item -Force -ErrorAction SilentlyContinue .claude/rules/workflow/egov3.md; Set-Content -Encoding utf8NoBOM .claude/workflow-init.yaml -Value @('# workflow-init이 쓴다. …','version: "<플러그인 버전>"','stacks:','  on: [common, java]','  off: []')
+     $p = "$env:CLAUDE_PLUGIN_ROOT/templates/init/rules"; New-Item -ItemType Directory -Force .claude/rules/workflow | Out-Null; 'common','git','java' | ForEach-Object { Copy-Item -LiteralPath "$p/$_.md" -Destination ".claude/rules/workflow/$_.md" -Force }; Remove-Item -Force -ErrorAction SilentlyContinue .claude/rules/workflow/egov3.md; Set-Content -Encoding utf8NoBOM .claude/workflow-init.yaml -Value @('# workflow-init이 쓴다. …','version: "<플러그인 버전>"','stacks:','  on: [common, git, java]','  off: []')
      ```
      (Windows PowerShell 5.1은 `utf8NoBOM`이 없으므로 `[IO.File]::WriteAllLines((Resolve-Path .claude).Path + '\workflow-init.yaml', $lines)`로 BOM 없이 쓴다)
    - 복사·삭제·기록 파일 쓰기 중 해당하는 것만 넣는다. (예: 기록 파일이 그대로면 `printf` 부분을 뺀다)
@@ -232,11 +233,11 @@ CLAUDE.md (<경로>, 새로 만듦 | 섹션 추가)
 # workflow-init이 쓴다. 끈 스택을 다시 켜려면 off에서 지운 뒤 /workflow:workflow-init을 실행한다.
 version: "<플러그인 버전>"
 stacks:
-  on: [common, java, mybatis]
+  on: [common, git, java, mybatis]
   off: [jsp]
 ```
 
-- `on`·`off`·`keep`은 위 이름 목록 순서(`common`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`)로 쓴다. 비었으면 `[]`이다.
+- `on`·`off`·`keep`은 위 이름 목록 순서(`common`, `git`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`)로 쓴다. 비었으면 `[]`이다. `common`·`git`은 늘 `on`에 있다. (`git`이 없는 1.11.x 이하 기록 파일은 다음 실행에서 `git`을 더해 다시 쓴다)
 - `keep`은 감지되지 않지만 `꺼진 스택`에서 `유지`를 고른 스택이다. 있으면 `off` 다음 줄에 `  keep: [egov3]`처럼 쓰고, 비었으면 줄을 쓰지 않는다. (줄이 없으면 비어 있는 것으로 읽는다) 다시 감지되면 `keep`에서 뺀다. (`on`에는 남는다)
 - `version`은 다른 값이 바뀌어 파일을 쓸 때만 지금 플러그인 버전으로 바꾼다. (버전만 다르면 파일을 쓰지 않는다)
 - 이 밖의 값(명령, git 형식)은 남기지 않는다. 그 값은 CLAUDE.md에 있다.
