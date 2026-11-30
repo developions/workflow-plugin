@@ -74,6 +74,7 @@
   - eGovFrame 버전을 가르는 방법(groupId·artifactId·버전, 패키지)은 업무 01이 공식 문서로 확인한다. 2.x 이하는 다루지 않는다고 알린다.
   - 3.x와 4.x 근거가 함께 보이면(이관 중인 프로젝트) 둘 중 하나를 고르게 묻는다. 추천은 빌드 파일의 실행환경 의존성 버전이다.
   - iBATIS만 쓰는 프로젝트는 완료 보고에 "iBATIS 규칙 템플릿은 없다"고 알린다.
+  - (구현하며 더함) eGovFrame 5.x 이상(`org.egovframe.rte` groupId에 하이픈 artifactId `egovframe-rte-*`, 버전 5.x)은 4.x와 import 패키지가 같아 import만으로는 가를 수 없다. 의존성 버전으로 가르고 5.x는 알림만 한다. 빌드 도구 없이 `WEB-INF/lib`에 jar를 두는 프로젝트는 jar 파일 이름의 버전을 근거로 쓴다.
 
 - M-13. 감지된 스택을 AskUserQuestion(multiSelect)으로 확인받는다. 선택지는 감지된 것만이고(eGovFrame은 한 버전만 선택지에 오르므로 최대 4개라 질문 하나로 된다), 질문 본문에 모두 고르기를 추천한다고 적는다. 감지된 스택이 하나뿐이면 선택지가 2개 이상이어야 하므로 `<스택> 규칙 깔기 (Recommended)` / `깔지 않음`으로 묻는다. `common`은 묻지 않고 항상 깐다. 감지된 스택이 하나도 없으면 `common.md`만 깔지 묻는다.
 - M-14. **명령 감지**: 빌드 도구별로 정한 규칙으로 빌드·테스트·단일 테스트·lint·로컬 실행 명령을 찾는다. (Maven Wrapper/Maven, Gradle Wrapper/Gradle, `package.json` scripts의 `build`·`test`·`lint`·`start`/`dev`) 감지 규칙 표는 업무 01이 정한다. 찾지 못한 것은 `(미정)`이다.

@@ -53,6 +53,7 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
 
 | 커맨드 | 설명 | 산출물 |
 |--------|------|--------|
+| `/workflow:workflow-init` | 기술 스택(Java·MyBatis·JSP·eGovFrame 3.x/4.x)을 감지해 공통 코드 규칙 파일을 깔고, CLAUDE.md에 `명령`·`git` 섹션을 갖춘다. 프로젝트마다 한 번, 플러그인을 업데이트한 뒤 다시 실행 | `.claude/rules/workflow/*.md`, CLAUDE.md 섹션, `.claude/workflow-init.yaml` |
 | `/workflow:workflow-roadmap <요구사항>` | 큰 작업(프로젝트 생성·스캐폴드·여러 기능)을 업무로 나눈 로드맵 생성·수정·현황. 로드맵 브랜치 생성 | `ai-work/roadmaps/YYMMDD_[summary]/README.md`, 업무 파일 `NN_[업무].md` |
 | `/workflow:workflow-plan <요구사항 \| @업무 파일>` | 요구사항 → 작업계획서 생성, git branch 추천/생성. 로드맵 업무 파일이면 로드맵 브랜치에서 그 업무의 계획서를 만든다 | `ai-work/plans/YYMMDD/HHMISS_[summary].md` |
 | `/workflow:workflow-plan-review @<계획서>` | 범위가 크거나 복잡한 계획서 리뷰·보완 | 계획서에 리뷰 결과 반영 |
@@ -138,6 +139,7 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
 | 파일 | 설명 | 쓰는 곳 |
 |------|------|---------|
 | `templates/roadmap-template.md`, `templates/roadmap-item-template.md` | 로드맵 README(`로드맵 관리 규칙`·`결정 · 이력 기록 규칙` 블록 포함)와 업무 파일 템플릿 | `workflow-roadmap`(작성·규칙 블록 갱신) |
+| `templates/init/rules/*.md` | 프로젝트에 그대로 복사되는 공통 코드 규칙 6개(`common`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`). LF로 고정 | `workflow-init` |
 | `templates/plan-template.md` | 작업계획서 템플릿 (`진행 관리 규칙`·`결정 · 이력 기록 규칙` 블록 포함) | `workflow-plan`(작성), `workflow-do`·`workflow-plan-review`(예전 형식 계획서 올리기) |
 | `scripts/plan-progress.sh` | 체크 표기를 세어 진행률·진행률 바·작업상태·Phase/UC 제목이 맞는지 확인한다. 다른 곳만 `적힌 값 → 맞는 값`으로 출력한다. 기본은 파일을 고치지 않고, `--fix`를 주면 그 값으로 고친다 (체크 표기의 상태와 `최종 갱신`은 고치지 않음. 종료 코드 1은 실행 오류일 때만) | 계획서를 고치는 커맨드 모두와 `usecase-runner` (`진행 표시 확인`), `workflow-status`(현황 조회) |
 
@@ -150,6 +152,8 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
 ## 흐름
 
 ```
+(프로젝트에 처음 쓸 때 한 번) workflow-init
+
 (큰 작업이면) workflow-roadmap ─▶ 업무마다 아래 흐름 반복
 
 workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─▶ workflow-usecase-plan ─▶ workflow-usecase-do
@@ -160,6 +164,45 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
 - 어디까지 했는지 모르겠으면 언제든 `/workflow:workflow-status`로 계획서별 진행 현황과 다음 커맨드를 본다.
 - 커맨드는 완료 보고를 `` 다음: `<커맨드>` `` 한 줄로 끝낸다. 실제 경로를 넣은 커맨드 하나이고, Claude Code의 prompt suggestion이 이 줄을 다음 프롬프트로 제안하게 해 Tab으로 받아 실행할 수 있게 한다. (제안은 Claude Code가 대화를 보고 정하므로 뜨지 않을 수 있다. `/config`의 Prompt suggestions가 꺼져 있거나 plan mode면 뜨지 않는다) 그대로 실행할 수 없으면(브랜치 전환이 먼저 필요하거나 할 일이 없으면) 이 줄을 쓰지 않는다.
 - `workflow-plan`은 리뷰 권장 조건(Phase 3개 이상, 작업항목 10개 이상, DB·API·화면 변경 모두 있음, 전제 불일치로 요구사항 줄임. `코드 정리 및 리뷰` Phase는 빼고 센다)에 맞으면 `workflow-plan-review`를, 아니면 `workflow-do`를 마지막 줄에 둔다. 판정은 `8. 작업 이력` 첫 행에 `리뷰 권장: <조건>`(또는 `없음`)으로 남기고, `workflow-status`·`workflow-roadmap`도 이 표시로 같은 권장을 낸다.
+
+## 코드 규칙 설치 (workflow-init)
+
+여러 프로젝트의 코드 규칙을 **같은 문장**으로 통일한다. 플러그인은 rules를 직접 배포할 수 없으므로 커맨드가 프로젝트에 복사한다.
+
+- **내장 `/init`과 다른 점**: 내장 `/init`은 코드를 분석해 프로젝트마다 다른 CLAUDE.md를 쓴다. `workflow-init`은 플러그인의 규칙 파일을 바이트 그대로 복사하므로 같은 플러그인 버전이면 모든 프로젝트의 규칙이 같다. CLAUDE.md에는 `workflow-plan`·`workflow-do`가 읽는 `## 명령`·`## git` 섹션만 없을 때 더한다.
+- **파일 단위 소유**: `.claude/rules/workflow/` 아래 파일은 플러그인 소유다. 고치지 않는다. 다시 실행하면 템플릿과 비교해 플러그인이 고친 것은 업데이트를, 사람이 고친 것은 되돌림을 추천한다. (파일의 `<!-- workflow-init: <이름> tv=<n> -->` 줄로 가른다)
+- **프로젝트 규칙·예외**: 사람이 만든 파일(예: `.claude/rules/project.md`)에 규칙 ID를 들어 쓴다. Claude Code는 `.claude/rules/` 아래를 모두 읽으므로 두 파일이 함께 적용된다. `workflow-plan`은 예외를 공통 규칙보다 우선한다.
+  ```markdown
+  - JAVA-005는 legacy/** 아래 파일에 적용하지 않는다. (이유: 2015년 이관 코드, 결정 2026-12-01)
+  - 이 프로젝트의 DAO는 EGOV4-010의 Mapper 인터페이스 대신 EgovAbstractMapper 상속 방식을 쓴다.
+  ```
+- **언제 실행하나**: 프로젝트에 처음 도입할 때 한 번, 플러그인을 업데이트한 뒤(규칙이 바뀌었을 수 있다), 스택이 바뀐 뒤(MyBatis 도입, eGovFrame 3.x → 4.x 등). 바뀐 것이 없으면 묻지 않고 `변경 없음`으로 끝난다.
+- **기록 파일** `.claude/workflow-init.yaml`: 켠 스택과 끈 스택만 남긴다. 끈 스택을 다시 켜려면 `off`에서 지우고 다시 실행한다.
+- **다루지 않는 것**: eGovFrame 2.x 이하·5.x(알림만), iBATIS 전용 규칙, 멀티모듈의 모듈별 규칙(루트 기준으로만 깐다), Spring Boot·JPA·TypeScript 템플릿, 포맷 규칙(포매터 설정의 몫). 다음 단계는 `ai-work/requirements/workflow-init-mvp.md` 8장.
+- 템플릿을 고치면 그 파일의 `tv`를 올리고 `bash tools/init-test/test-templates.sh`로 형식(100줄 이내, 규칙 ID 중복·접두어, 표시 줄 위치, egov3·egov4 번호 일치)을 확인한다. 한 번 쓴 규칙 ID는 다른 규칙에 다시 쓰지 않고, 없앤 ID는 파일 끝 `없앤 규칙:` 줄에 남긴다.
+
+### 규칙 출처
+
+규칙 문장은 출처 문서를 옮기지 않고 직접 썼다. 출처가 없는 규칙은 `workflow 기준`이다. (2026-11-30 확인)
+
+| 템플릿 | 출처 | 버전·확인 | 라이선스 |
+|--------|------|-----------|----------|
+| `common.md` | [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/) — SQL Injection Prevention(Parameterized Queries, Allow-List Input Validation), Cross Site Scripting Prevention(Output Encoding, Dangerous Contexts), Error Handling, Logging(Data to exclude, Log Injection), Secrets Management(Introduction) | 웹 문서(날짜 표시 없음) | CC BY-SA 4.0 |
+| `common.md` | [OWASP Top 10 2025](https://top10.owasp.org/2025/) — A01 Broken Access Control (COMMON-016) | 2025 | CC BY 3.0 |
+| `common.md` | [Spring Framework Reference — Using @Transactional](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html) (proxy mode, rollback 규칙) | 7.1 문서 | 페이지에 표시 없음 |
+| `java.md` | [네이버 캠퍼스 핵데이 Java 코딩 컨벤션](https://naver.github.io/hackday-conventions-java/) 1.1, 2.1~2.13, 3.1~3.3, 3.6~3.9, 5.4 (포맷 규칙 4·6·7·8장과 1.2·1.3·3.4·3.5·5.1~5.3은 뺐다) | v1.2.0 (2020-07-24) | 저장소에 라이선스 없음 — 절 번호만 참조하고 문장은 직접 씀 |
+| `mybatis.md` | [MyBatis 3](https://mybatis.org/mybatis-3/) — Mapper XML(String Substitution, select, Result Maps, insert/update/delete), Dynamic SQL(if, choose, trim/where/set, foreach), Getting Started(namespaces). [MyBatis-Spring](https://mybatis.org/spring/transactions.html) — Transactions | 3.5.19 | 코드 Apache 2.0, 문서는 표시 없음 |
+| `jsp.md` | [Jakarta Standard Tag Library 3.0](https://jakarta.ee/specifications/tags/3.0/) 4.2 `c:out`, 15.5 `fn:escapeXml` / [Jakarta Server Pages 4.0](https://jakarta.ee/specifications/pages/4.0/) 1.1, 3.3.3 / OWASP XSS Prevention(JavaScript·HTML Attribute Contexts) | 3.0 (2022), 4.0 (2024) | Eclipse Foundation Specification License / CC BY-SA 4.0 |
+| `egov4.md` | [eGovFrame 실행환경](https://github.com/eGovFramework/egovframe-runtime) v4.3.2-Final 소스(EgovAbstractServiceImpl, psl.dataaccess, idgnr, cmmn.exception), [공식 웹 샘플](https://github.com/eGovFramework/egovframe-web-sample) v4.3.0(패키지 구조, SampleMapper, context-mapper·transaction.xml, dispatcher-servlet.xml) | 4.3.x | Apache 2.0 |
+| `egov3.md` | `egov4.md`의 근거에 4.0의 패키지 이름 변경(`egovframework.rte` → `org.egovframe.rte`)을 거꾸로 적용. **3.x 공식 문서·소스로는 확인하지 못했다** (공식 위키·Maven 저장소가 자동 조회를 막음). 실제 3.x 프로젝트로 클래스 이름을 확인해야 한다 | 미확인 | Apache 2.0 |
+| CLAUDE.md `git` 기본값 | [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) | 1.0.0 | CC BY 3.0 |
+
+### Claude Code 확인 결과
+
+아직 확인하지 않았다. 샘플 프로젝트에서 아래를 확인해 날짜·Claude Code 버전과 함께 적는다. (요구사항 4장)
+
+- Write 도구로 새 파일을 만들 때도 `paths` 규칙이 읽히는가. (읽히지 않아도 `COMMON-002`가 "만들기 전에 해당 규칙 파일을 읽는다"로 보완한다)
+- `item-implementer` agent가 `.claude/rules/`를 받는가. (받지 않으면 `workflow-do`가 agent 프롬프트에 그 항목 `파일:`에 걸리는 규칙을 넣도록 고친다)
 
 ## 로드맵 (큰 작업)
 
@@ -283,6 +326,7 @@ URL·서버 기동·로그인 절차·계정은 usecase 문서에 쓰지 않고 
 
 | 시점 | 커맨드 | 커밋 내용 |
 |------|--------|-----------|
+| 규칙 설치·갱신 후 | `workflow-init` | `.claude/rules/workflow/` 규칙 파일(지운 것 포함), 더한 CLAUDE.md 섹션, `.claude/workflow-init.yaml`. 계획서가 없으므로 커밋 방식 대신 미리보기 질문(`적용하고 커밋` / `적용만`)으로 정하고, 기본 브랜치에서는 새 브랜치를 추천한다. `Plan:` 줄은 없다 |
 | 로드맵 작성·수정 후 | `workflow-roadmap` | 로드맵 README + 업무 파일. 생성 때 `@경로` 요구사항 문서가 git이 추적하지 않는 파일이면 로드맵 파일보다 먼저 로드맵 브랜치에 따로 커밋한다 (`workflow-plan`과 같은 규칙. 업무 계획서는 업무 파일을 요구사항 문서로 쓰므로 이 문서를 다시 커밋하지 않는다). `.gitignore`로 무시되는 문서와 저장소 밖 문서는 커밋하지 않는다 |
 | 계획서 작성 후 | `workflow-plan` | 계획서 (로드맵 업무면 + 로드맵 README). `@경로` 요구사항 문서가 git이 추적하지 않는 파일이면 계획서보다 먼저 작업 브랜치에 따로 커밋한다 (`확인`이거나 기본 브랜치면 묻고, `끝에 한꺼번에`면 계획서 커밋 질문 하나로 함께 묻는다. 무시되는 문서와 저장소 밖 문서는 커밋하지 않는다) |
 | 리뷰 반영 후 | `workflow-plan-review` | 계획서. 계획 뒤 바뀐 요구사항 문서의 미커밋 변경을 읽어 반영했으면 그 문서를 계획서보다 먼저 작업 브랜치에 따로 커밋한다 (`확인`이거나 기본 브랜치면 계획서 커밋 질문 하나로 함께 묻는다. 로드맵 업무 파일은 하지 않는다) |
