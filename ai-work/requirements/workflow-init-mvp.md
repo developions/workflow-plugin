@@ -39,7 +39,7 @@
   | 템플릿 | 깔 조건 | 내용 | `paths` |
   |--------|---------|------|---------|
   | `common.md` | 항상 | D의 적용 범위 문장, 보안(SQL injection·XSS·비밀 값 하드코딩 금지·오류 응답에 내부 정보 노출 금지), 로깅, 계층 방향(Controller → Service → DAO/Mapper), 트랜잭션 경계는 Service, "새 파일을 만들기 전에 해당 rules 파일을 읽는다" | 없음 (항상 읽힘) |
-  | `java.md` | Java 감지 | 네이버 캠퍼스 핵데이 Java 코딩 컨벤션 중 포맷 도구가 맡지 않는 것(명명, import 와일드카드 금지, 예외 처리, 로깅 placeholder 등) | `**/*.java` |
+  | `java.md` | Java 감지 | 네이버 캠퍼스 핵데이 Java 코딩 컨벤션 중 포맷 도구가 맡지 않는 것(명명, import 와일드카드 금지, 예외 처리, 로깅 placeholder 등. 1.14.0에서 포매터 설정이 없을 때의 포맷 기준 JAVA-050~052를 더함) | `**/*.java` |
   | `mybatis.md` | MyBatis 감지 | `${}` 금지(정렬 컬럼은 허용 목록), namespace는 Mapper FQCN, `<where>`·`<if>`·`<foreach>`, `SELECT *` 금지, resultMap 기준 | `**/*Mapper.xml`, `**/mapper/**/*.xml`, `**/*{Mapper,Dao,DAO}.java`, `**/mybatis-config.xml` |
   | `jsp.md` | JSP 감지 | 스크립틀릿 금지, 출력은 `<c:out>`·`fn:escapeXml`, 공통 레이아웃 include, inline script 대신 JS 파일 | `**/*.{jsp,jspf,tag,tagx,tld}` |
   | `egov3.md` | eGovFrame 3.x 감지 | eGovFrame 3.x 패키지 구조, ServiceImpl 공통 상위 클래스(`egovframework.rte` 계열), DAO 작성 방식(MyBatis `EgovAbstractMapper` / iBATIS `EgovAbstractDAO` 중 프로젝트가 쓰는 쪽을 따른다), 예외 처리 방식, ID 생성 서비스 | 업무 04가 3.x 프로젝트 구조로 정한다 |
@@ -55,7 +55,7 @@
   - 규칙 문장은 확인할 수 있는 문장으로 쓴다. ("필드 주입 대신 생성자 주입을 쓴다"는 되고, "깔끔하게 작성한다"는 안 된다)
   - 필요한 규칙에만 짧은 좋은 예·나쁜 예를 붙인다. 파일 하나는 100줄 이내다.
   - 한국어로 쓴다.
-  - 들여쓰기·줄 길이 같은 포맷 규칙은 넣지 않는다. (포맷은 도구 설정의 몫이다)
+  - 들여쓰기·줄 길이 같은 포맷 규칙은 넣지 않는다. (포맷은 도구 설정의 몫이다) 예외: 1.14.0의 `java.md` JAVA-050~052 — 포매터 설정이 없는 프로젝트에서 포맷 기준이 비지 않게 한다
   - 참고 문서의 원문을 복사하지 않고 직접 쓴 문장으로 쓴다. 출처 없이 넣는 규칙은 출처를 `workflow 기준`으로 한다.
   - 6장의 참고 문서는 원문을 열어 확인하고, 확인 결과(URL, 버전·날짜, 라이선스, 근거가 된 절)를 규칙 ID별로 README 출처 표에 남긴다. 확인되지 않은 문서는 쓰지 않는다.
 - M-11. 템플릿은 `.gitattributes`로 LF로 고정한다.

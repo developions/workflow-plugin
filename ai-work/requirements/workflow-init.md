@@ -48,7 +48,7 @@
 - R-13. **감지 패턴**: 규칙에 선택적으로 `detect:` 정규식 줄을 둔다. 기존 코드 위반 판정(R-34)은 이 패턴이 있는 규칙만 한다.
   - `detect:`·`detect-paths:` 줄의 자리와 "그린 결과에 넣지 않는다"는 렌더링의 일이라 업무 01이 정한다. (`detect-paths:`의 값 문법만 업무 02가 정한다)
   - 정규식 종류, `detect-paths:` 문법, 위반 세기는 업무 02가 정한다.
-- R-14. **도구가 검사하는 규칙**: 규칙은 빼지 않는다. 그 규칙을 검사하는 도구가 있으면 줄 조건으로 `검사: <도구 이름> (명령은 CLAUDE.md 명령 섹션)` 한 줄을 덧붙인다. rules 파일에는 명령 문자열을 넣지 않는다. (rules 규칙 블록이 선택값과 템플릿만으로 정해지게 하기 위해서다) 들여쓰기·줄 길이·공백 같은 포맷 규칙은 템플릿에 처음부터 넣지 않는다. (포맷은 도구 설정의 몫이다)
+- R-14. **도구가 검사하는 규칙**: 규칙은 빼지 않는다. 그 규칙을 검사하는 도구가 있으면 줄 조건으로 `검사: <도구 이름> (명령은 CLAUDE.md 명령 섹션)` 한 줄을 덧붙인다. rules 파일에는 명령 문자열을 넣지 않는다. (rules 규칙 블록이 선택값과 템플릿만으로 정해지게 하기 위해서다) 들여쓰기·줄 길이·공백 같은 포맷 규칙은 템플릿에 처음부터 넣지 않는다. (포맷은 도구 설정의 몫이다) 예외: 1.14.0의 `java.md` JAVA-050~052 — 포매터 설정이 없는 프로젝트에서 포맷 기준이 비지 않게 한다
 - R-15. **템플릿 작성 기준** (템플릿을 쓰는 업무 01의 시험용 템플릿, 03, 07, 08이 따른다)
   - 규칙 문장은 확인할 수 있는 문장으로 쓴다. (예: "필드 주입 대신 생성자 주입을 쓴다"는 되고, "깔끔하게 작성한다"는 안 된다)
   - 필요한 규칙에만 짧은 좋은 예·나쁜 예를 붙인다.
@@ -268,7 +268,7 @@
 |--------|-----------|----------------|
 | `common.md` | OWASP Top 10, OWASP Cheat Sheet Series, Spring Framework Reference | SQL injection·XSS 방지, 비밀 값 하드코딩 금지, 오류 응답에 내부 정보 노출 금지, 계층 방향 Controller → Service → Repository/Mapper, `@Transactional`은 Service에 두고 조회는 `readOnly` |
 | CLAUDE.md `git` | Conventional Commits 1.0.0 | 커밋 메시지 형식 기본값 |
-| `java.md` | **네이버 캠퍼스 핵데이 Java 코딩 컨벤션**, Effective Java 3판 | 명명(패키지·클래스·메서드·상수), import 와일드카드 금지, null 대신 빈 컬렉션 반환, 예외 처리 정책, SLF4J placeholder 로깅, 불변 객체 |
+| `java.md` | **네이버 캠퍼스 핵데이 Java 코딩 컨벤션**, Effective Java 3판 | 명명(패키지·클래스·메서드·상수), import 와일드카드 금지, null 대신 빈 컬렉션 반환, 예외 처리 정책, SLF4J placeholder 로깅 (예외 처리·로깅은 `common.md`에 둔다. 불변 객체는 MyBatis·Spring 바인딩이 setter를 쓰는 VO와 맞지 않아 넣지 않는다 — 1.14.0) |
 | `spring-boot.md` | Spring Boot Reference, Spring Framework Reference | 생성자 주입(새 파일), `@ConfigurationProperties`, `@RestControllerAdvice` 공통 오류 응답, Entity를 응답에 직접 노출 금지, `@Valid` |
 | `spring-framework.md` | Spring Framework Reference | root/servlet context 분리, component-scan 범위, 트랜잭션 AOP 설정 위치, XML/Java config(선택값) |
 | `egov.md` | 전자정부 표준프레임워크 4.x 개발 가이드·공통컴포넌트 가이드 | 패키지 구조, ServiceImpl의 공통 상위 클래스 상속, Mapper/DAO 작성 방식, 예외 처리 방식, ID 생성 서비스 사용. 클래스·패키지 이름은 4.x 문서에서 확인한다 |
