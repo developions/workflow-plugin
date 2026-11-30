@@ -4,7 +4,7 @@ paths:
   - "**/egovframework/**/*.xml"
   - "**/WEB-INF/config/**/*.xml"
 ---
-<!-- workflow-init: egov4 tv=1 -->
+<!-- workflow-init: egov4 tv=2 -->
 # 전자정부 표준프레임워크 4.x 규칙
 
 출처: eGovFrame 실행환경 소스 v4.3.2-Final(github.com/eGovFramework/egovframe-runtime), 공식 웹 샘플 v4.3.0(github.com/eGovFramework/egovframe-web-sample), workflow 기준
@@ -23,11 +23,11 @@ paths:
 - **EGOV4-010** MyBatis Mapper는 `org.egovframe.rte.psl.dataaccess.mapper.Mapper` 애너테이션(`@Mapper`)을 붙인 인터페이스로 만들고, `context-mapper.xml`의 `MapperConfigurer` `basePackage` 안에 둔다. 프로젝트가 DAO 클래스 방식(`org.egovframe.rte.psl.dataaccess.EgovAbstractMapper` 상속)을 쓰면 그 방식을 따른다. (새 파일) (공식 샘플 SampleMapper, context-mapper.xml)
 - **EGOV4-011** iBATIS를 쓰는 프로젝트의 DAO는 `org.egovframe.rte.psl.dataaccess.EgovAbstractDAO`를 상속한다. (새 파일) (실행환경 소스)
 - **EGOV4-012** Mapper XML은 `context-mapper.xml`의 `mapperLocations` 패턴(예: `egovframework/sqlmap/<모듈>/mappers/*.xml`)에 맞는 위치에 둔다. 패턴 밖에 두면 읽히지 않는다. (공식 샘플 context-mapper.xml)
-- **EGOV4-013** 프로젝트가 ID 생성 서비스(`org.egovframe.rte.fdl.idgnr.EgovIdGnrService`)를 쓰면 새 ID는 ServiceImpl에서 그 서비스로 만들어 VO에 넣은 뒤 Mapper를 부른다. (공식 샘플 EgovSampleServiceImpl)
+- **EGOV4-013** 프로젝트가 ID 생성 서비스(`org.egovframe.rte.fdl.idgnr.EgovIdGnrService`)를 쓰면 새 ID는 ServiceImpl에서 그 서비스로 만들어 VO에 넣은 뒤 Mapper·DAO를 부른다. (공식 샘플 EgovSampleServiceImpl)
 
 ## 예외와 검증
 
-- **EGOV4-020** 업무 오류는 ServiceImpl에서 `throw processException("<메시지 키>")`로 던진다. `processException`은 예외를 돌려주기만 하므로 `throw`를 붙인다. 문구는 메시지 프로퍼티에 키로 두고 코드에 쓰지 않는다. (실행환경 소스 EgovAbstractServiceImpl, 공식 샘플)
+- **EGOV4-020** 업무 오류는 ServiceImpl에서 `throw processException("<메시지 키>")`로 던진다. `processException`은 예외를 돌려주기만 하므로 `throw`를 붙인다. 문구는 메시지 프로퍼티에 키로 두고 코드에 쓰지 않는다. 이 예외(`EgovBizException`)는 checked 예외라서, 트랜잭션 설정에 `rollback-for`(`Exception` 등)가 없거나 `@Transactional`에 `rollbackFor`가 없으면 롤백되지 않는다. 새 Service 메서드에 적용되는 롤백 설정을 확인한다. (COMMON-034) (실행환경 소스 EgovAbstractServiceImpl, 공식 샘플)
 - **EGOV4-021** Controller에서 예외를 잡아 오류 문구를 직접 만들지 않는다. 프로젝트의 예외 화면 매핑(`SimpleMappingExceptionResolver`의 `EgovBizException`, `DataAccessException` 매핑 등)에 맡긴다. (공식 샘플 dispatcher-servlet.xml, COMMON-015)
 - **EGOV4-022** 요청 값 검증은 프로젝트가 쓰는 검증기(`DefaultBeanValidator`와 `validator.xml` 등)로 Controller에서 하고, 오류가 있으면 입력 화면을 다시 보여 준다. (공식 샘플 EgovSampleController)
 
