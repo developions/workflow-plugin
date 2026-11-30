@@ -17,9 +17,17 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
 |------|------|-----------|
 | Claude Code | 필수 | `claude --version` |
 | Git, 작업할 저장소 | 필수 | 커맨드가 브랜치를 만들고 커밋한다 |
-| Git Bash (Windows만) | 권장 | `bash --version`. 없어도 동작하지만 진행률 확인 스크립트를 못 쓴다 |
+| Git Bash (Windows만) | 권장 | `bash --version`. 없어도 커맨드는 동작한다. 빠지는 기능은 아래 표 |
 | Playwright MCP | 브라우저 검증(`workflow-usecase-do`)을 쓸 때 | Claude Code에서 `/mcp`로 `playwright`가 연결돼 있는지 확인. 없으면 `claude mcp add playwright -- npx @playwright/mcp@latest` |
-| Codex CLI | 선택 | 계획서 교차 리뷰에 쓴다. 없으면 묻지 않고 넘어간다. **회사 정책상 외부 모델 사용이 허용될 때만 설치한다** |
+| Codex CLI | 선택 | 계획서 교차 리뷰에 쓴다. 없으면 묻지 않고 넘어간다. Windows에서는 Git Bash도 있어야 한다. **회사 정책상 외부 모델 사용이 허용될 때만 설치한다** |
+
+Windows에서 Git Bash가 없을 때 달라지는 것:
+
+| 기능 | 커맨드 | Git Bash가 없으면 |
+|------|--------|-------------------|
+| 진행률·작업상태 갱신 | 모든 커맨드 | 스크립트 대신 Claude가 직접 센다. 느리고 틀릴 수 있다 (`workflow-status`가 불일치를 알려 준다) |
+| Codex 교차 리뷰 | `workflow-plan-review` | 묻지 않고 건너뛴다 |
+| 서버 기동 확인 | `workflow-usecase-do` | PowerShell의 `curl.exe`로 확인한다 (Windows 10 이상 기본 포함) |
 
 ## 2. 설치
 
@@ -96,6 +104,7 @@ DB·API·화면이 함께 바뀌는 등 범위가 크면 ①의 완료 보고가
 
 - 처음 한 번은 접속 URL·서버 기동 방법을 묻고 `ai-work/usecase-env/environment.yaml`에 저장한다. 다음부터는 묻지 않는다.
 - 로그인 계정은 `ai-work/usecase-env/accounts.yaml`에 **직접** 넣는다. 이 파일은 커밋되지 않는다. 비밀번호를 대화창에 입력하지 않는다.
+  - 단, 이 파일이 **이미 git에 올라가 있으면** 무시 설정이 듣지 않는다. 이때는 커맨드가 계정 값을 읽기 전에 멈출지 묻고 추적 해제 방법(`git rm --cached`)을 알려 준다. 실제 계정 값이 커밋된 적이 있으면 그 계정의 비밀번호를 바꾼다.
 - **테스트 전용 계정만 쓴다.** 브라우저에 입력한 값은 모델에 전달되고, 증적 스크린샷에도 찍힐 수 있다.
 - 실패하면 소스를 고치지 않고 보고만 한다. `workflow-do`로 고친 뒤 실패한 UC만 다시 실행한다.
 
@@ -133,7 +142,7 @@ DB·API·화면이 함께 바뀌는 등 범위가 크면 ①의 완료 보고가
 | 상황 | 할 일 |
 |------|-------|
 | `/workflow:`를 입력해도 커맨드가 안 보인다 | `/reload-plugins` 또는 Claude Code 재시작. 그래도 없으면 `/plugin`에서 `workflow`가 설치·사용 상태인지 확인 |
-| 새 버전을 받고 싶다 | `/plugin marketplace update workspace-workflow` → `/reload-plugins`. 무엇이 바뀌었는지는 [CHANGELOG](CHANGELOG.md) |
+| 새 버전을 받고 싶다 | `/plugin marketplace update workspace-workflow` → `/reload-plugins`. 결과에 `1 plugin bumped`가 없으면 `/plugin update workflow@workspace-workflow`도 실행한다. 받은 버전은 `~/.claude/plugins/cache/workspace-workflow/workflow/` 아래 폴더 이름으로 확인한다. 무엇이 바뀌었는지는 [CHANGELOG](CHANGELOG.md) |
 | 작업이 중간에 끊겼다 | 같은 커맨드를 다시 실행한다. 계획서의 `[~]` 항목부터 이어서 할지 묻는다 |
 | 어디까지 했는지 모르겠다 | `/workflow:workflow-status` |
 | `git add`·`git commit` 승인을 계속 묻는다 | 2장의 `permissions` 설정을 프로젝트에 넣는다 |

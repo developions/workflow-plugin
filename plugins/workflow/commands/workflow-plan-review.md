@@ -118,7 +118,7 @@ $ARGUMENTS
        - 단, 앞선 실행이 사용자 변경을 적어 둔 행(`리뷰 전 미커밋 변경 있음 — …`·`리뷰 전 사용자 변경 있음 — …` 행, `do 시작` 행의 `실행 전 계획서 변경 — …`)은 행 자체는 이전 실행분이지만, 그 행이 `사용자 변경`으로 적은 변경은 사용자 변경으로 본다. (`workflow-do` 준비 2번과 같은 규칙)
        - 이력 행이 가리키지 않아도, diff에 새로 생긴 결정 사항 행 중 단계가 workflow 커맨드(`review …`·`do …`·`usecase-plan …` 등)인 행과 그 답으로 고친 곳은 이전 실행분이다. (계획서를 고친 뒤에는 구분할 수 없다) git 저장소가 아니면 건너뛴다.
 2. 계획서의 `4. 영향 범위` 및 요구사항 관련 코드를 탐색한다. `1. 요구사항`이 가리키는 문서도 리뷰 관점 1대로 다시 읽는다.
-   - **Codex 교차 리뷰** — 탐색을 시작하기 전에 한다. (1단계 브랜치 확인 뒤라야 Codex가 맞는 작업 트리를 읽는다) `command -v codex`가 실패하면 건너뛴다. 있으면 Skill 도구로 `workflow:codex-review`를 부르고(쓸 수 없으면 `${CLAUDE_PLUGIN_ROOT}/skills/codex-review/SKILL.md`를 Read 한다) 그 `1. 보낼지 묻기`대로 AskUserQuestion으로 묻는다. 기본은 보내지 않는다.
+   - **Codex 교차 리뷰** — 탐색을 시작하기 전에 한다. (1단계 브랜치 확인 뒤라야 Codex가 맞는 작업 트리를 읽는다) `command -v codex`가 실패하면 건너뛴다. Bash 도구가 없으면(Windows에 Git Bash가 없음) 실행 스크립트(`run.sh`)를 돌릴 수 없으므로 묻지 않고 건너뛰고, 완료 보고에 `Codex 교차 리뷰 건너뜀 — Git Bash 없음`을 적는다. 있으면 Skill 도구로 `workflow:codex-review`를 부르고(쓸 수 없으면 `${CLAUDE_PLUGIN_ROOT}/skills/codex-review/SKILL.md`를 Read 한다) 그 `1. 보낼지 묻기`대로 AskUserQuestion으로 묻는다. 기본은 보내지 않는다.
      - `Codex에도 보냄`이면 Bash 도구를 `run_in_background`로 `bash "${CLAUDE_PLUGIN_ROOT}/skills/codex-review/run.sh" "<저장소 루트>" "<계획서 경로(저장소 기준)>"`를 실행하고 아래 탐색을 이어 간다. 저장소 루트는 `git rev-parse --show-toplevel`(git 저장소가 아니면 현재 디렉터리)이다. 결과는 3단계에서 합친다.
    - 먼저 저장소 크기를 센다. 추적 중인 파일 수(`git ls-files | wc -l`, git 저장소가 아니면 Glob `**/*`에서 의존성·빌드 산출물 폴더를 뺀 수)다.
      - **대략 50개 미만**: agent 없이 `4. 영향 범위`의 파일과 관련 코드를 직접 읽는다. 지적 근거가 되는 파일은 어차피 직접 열어 확인해야 하므로(아래) 이 크기는 직접 읽는 편이 빠르다.

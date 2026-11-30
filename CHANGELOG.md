@@ -20,6 +20,15 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 
 ---
 
+## [1.8.6] - 2026-11-30
+
+### 수정
+- `workflow-usecase-plan`·`workflow-usecase-do`: `accounts.yaml`·`environment.local.yaml`이 이미 git에 추적되고 있으면 무시 설정이 듣지 않는다는 것을 확인해 알린다. `accounts.yaml`이면 `workflow-usecase-do`가 계정 값을 읽기 전에 멈출지 묻는다. 추적 해제는 사용자가 한다. 무시 줄은 이미 있으면 다시 넣지 않는다.
+- `workflow-status`·`workflow-roadmap`(현황): 완료한 계획서의 usecase를 다시 실행해 실패하면 `완료 · 회귀`로 보여 주고, 다음 커맨드로 먼저 안내한다. 기본 보기에서도 숨기지 않는다. 로드맵 업무 상태 칸은 바꾸지 않는다.
+- `workflow-plan-review`: Bash 도구가 없으면(Windows에 Git Bash 없음) Codex 교차 리뷰를 묻지 않고 건너뛴다.
+- `workflow-usecase-do`: Bash 도구가 없으면 서버 확인에 PowerShell `curl.exe`를 쓴다.
+- QUICKSTART: Windows에서 Git Bash가 없을 때 빠지는 기능 표, 새 버전이 안 받아질 때의 `/plugin update` 안내를 더했다.
+
 ## [1.8.5] - 2026-11-29
 
 ### 수정
