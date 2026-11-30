@@ -20,6 +20,16 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 
 ---
 
+## [1.15.0] - 2026-11-30
+
+### 변경
+- `workflow-init` 규칙 템플릿 검토 반영. `common`·`java`·`jsp`·`egov3`·`egov4`의 `tv`가 오르므로, 이미 깐 프로젝트는 다시 실행하면 `업데이트`를 묻는다.
+  - `jsp.md`(tv=3): 주소 속성은 주소 확인 → 따옴표 속성에 `fn:escapeXml` 순서로 출력. `<c:url>` 결과는 HTML 이스케이프되지 않으므로 `var`로 받아 이스케이프한다(JSP-002·013)
+  - `common.md`(tv=3): 업로드 `Content-Type`을 형식 판단 근거로 쓰지 않고, 서버가 내용을 읽어 처리하는 파일은 시그니처·내용을 확인(COMMON-043)
+  - `java.md`(tv=4): 포맷 설정이 일부 항목만 정한 경우 항목별로 판단, 설정끼리 다를 때 Checkstyle → IDE 포매터 → `.editorconfig` 순, JAVA-051·052도 설정 우선(JAVA-050)
+  - `egov3.md`·`egov4.md`(tv=3): `Impl` 이름·`service.impl` 패키지는 이름 기반 pointcut으로 트랜잭션을 거는 프로젝트에만 요구(004)
+- `workflow-plan`: 규칙을 고를 때 `paths` 밖의 MyBatis 매핑 XML에도 `mybatis.md`를 적용(COMMON-002와 같은 기준)
+
 ## [1.14.0] - 2026-11-30
 
 ### 변경
