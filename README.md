@@ -53,7 +53,7 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
 
 | 커맨드 | 설명 | 산출물 |
 |--------|------|--------|
-| `/workflow:workflow-init` | 기술 스택(Java·MyBatis·JSP·eGovFrame 3.x/4.x)을 감지해 공통 코드 규칙 파일을 깔고, CLAUDE.md에 `명령`·`git` 섹션을 갖춘다. 프로젝트마다 한 번, 플러그인을 업데이트한 뒤 다시 실행 | `.claude/rules/workflow/*.md`, CLAUDE.md 섹션, `.claude/workflow-init.yaml` |
+| `/workflow:workflow-init` | 기술 스택(Java·MyBatis·JSP·eGovFrame 3.x/4.x)을 감지해 공통 코드 규칙 파일과 git(커밋) 규칙 파일을 깔고, CLAUDE.md에 `명령`·`git` 섹션을 갖춘다. 프로젝트마다 한 번, 플러그인을 업데이트한 뒤 다시 실행 | `.claude/rules/workflow/*.md`, CLAUDE.md 섹션, `.claude/workflow-init.yaml` |
 | `/workflow:workflow-roadmap <요구사항>` | 큰 작업(프로젝트 생성·스캐폴드·여러 기능)을 업무로 나눈 로드맵 생성·수정·현황. 로드맵 브랜치 생성 | `ai-work/roadmaps/YYMMDD_[summary]/README.md`, 업무 파일 `NN_[업무].md` |
 | `/workflow:workflow-plan <요구사항 \| @업무 파일>` | 요구사항 → 작업계획서 생성, git branch 추천/생성. 로드맵 업무 파일이면 로드맵 브랜치에서 그 업무의 계획서를 만든다 | `ai-work/plans/YYMMDD/HHMISS_[summary].md` |
 | `/workflow:workflow-plan-review @<계획서>` | 범위가 크거나 복잡한 계획서 리뷰·보완 | 계획서에 리뷰 결과 반영 |
@@ -139,7 +139,7 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
 | 파일 | 설명 | 쓰는 곳 |
 |------|------|---------|
 | `templates/roadmap-template.md`, `templates/roadmap-item-template.md` | 로드맵 README(`로드맵 관리 규칙`·`결정 · 이력 기록 규칙` 블록 포함)와 업무 파일 템플릿 | `workflow-roadmap`(작성·규칙 블록 갱신) |
-| `templates/init/rules/*.md` | 프로젝트에 그대로 복사되는 공통 코드 규칙 6개(`common`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`). LF로 고정 | `workflow-init` |
+| `templates/init/rules/*.md` | 프로젝트에 그대로 복사되는 공통 규칙 7개(`common`, `git`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`). `common`·`git`은 항상 깐다. LF로 고정 | `workflow-init` |
 | `templates/plan-template.md` | 작업계획서 템플릿 (`진행 관리 규칙`·`결정 · 이력 기록 규칙` 블록 포함) | `workflow-plan`(작성), `workflow-do`·`workflow-plan-review`(예전 형식 계획서 올리기) |
 | `scripts/plan-progress.sh` | 체크 표기를 세어 진행률·진행률 바·작업상태·Phase/UC 제목이 맞는지 확인한다. 다른 곳만 `적힌 값 → 맞는 값`으로 출력한다. 기본은 파일을 고치지 않고, `--fix`를 주면 그 값으로 고친다 (체크 표기의 상태와 `최종 갱신`은 고치지 않음. 종료 코드 1은 실행 오류일 때만) | 계획서를 고치는 커맨드 모두와 `usecase-runner` (`진행 표시 확인`), `workflow-status`(현황 조회) |
 
@@ -192,6 +192,7 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
 | `common.md` | [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/) — SQL Injection Prevention(Parameterized Queries, Allow-List Input Validation), Cross Site Scripting Prevention(Output Encoding, Dangerous Contexts), Error Handling, Logging(Data to exclude, Log Injection), Secrets Management(Introduction) | 웹 문서(날짜 표시 없음) | CC BY-SA 4.0 |
 | `common.md` | [OWASP Top 10 2025](https://top10.owasp.org/2025/) — A01 Broken Access Control (COMMON-016) | 2025 | CC BY 3.0 |
 | `common.md` | [Spring Framework Reference — Using @Transactional](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html) (proxy mode, rollback 규칙) | 7.1 문서 | 페이지에 표시 없음 |
+| `git.md` | [Pro Git 2판](https://git-scm.com/book/en/v2) — Contributing to a Project(Commit Guidelines: 제목 50자 안팎, 명령형. GIT-003), Rebasing(The Perils of Rebasing. GIT-002) / [git-commit 문서](https://git-scm.com/docs/git-commit) `--amend`(GIT-002). GIT-001과 GIT-003의 마침표·한국어 표기는 workflow 기준 | 2판 웹 문서 | 페이지에 표시 없음 |
 | `java.md` | [네이버 캠퍼스 핵데이 Java 코딩 컨벤션](https://naver.github.io/hackday-conventions-java/) 1.1, 2.1~2.13, 3.1~3.3, 3.6~3.9, 5.4 (포맷 규칙 4·6·7·8장과 1.2·1.3·3.4·3.5·5.1~5.3은 뺐다) | v1.2.0 (2020-07-24) | 저장소에 라이선스 없음 — 절 번호만 참조하고 문장은 직접 씀 |
 | `mybatis.md` | [MyBatis 3](https://mybatis.org/mybatis-3/) — Mapper XML(String Substitution, select, Result Maps, insert/update/delete), Dynamic SQL(if, choose, trim/where/set, foreach), Getting Started(namespaces). [MyBatis-Spring](https://mybatis.org/spring/transactions.html) — Transactions | 3.5.19 | 코드 Apache 2.0, 문서는 표시 없음 |
 | `jsp.md` | [Jakarta Standard Tag Library 3.0](https://jakarta.ee/specifications/tags/3.0/) 4.2 `c:out`, 15.5 `fn:escapeXml` / [Jakarta Server Pages 4.0](https://jakarta.ee/specifications/pages/4.0/) 1.1, 3.3.3 / OWASP XSS Prevention(JavaScript·HTML Attribute Contexts) | 3.0 (2022), 4.0 (2024) | Eclipse Foundation Specification License / CC BY-SA 4.0 |
@@ -205,7 +206,7 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
 
 | 확인 | 결과 |
 |------|------|
-| 세션 시작 | `paths` 없는 `common.md`와 CLAUDE.md가 들어온다. `paths` 있는 `java.md`는 들어오지 않는다 |
+| 세션 시작 | `paths` 없는 `common.md`와 CLAUDE.md가 들어온다. `paths` 있는 `java.md`는 들어오지 않는다. (1.12.0의 `git.md`도 `paths`가 없어 같은 방식으로 들어온다 — 따로 확인하지 않음) |
 | `.java` 파일을 Read | 경로가 맞는 `java.md`·`egov3.md`·`mybatis.md`(`*Mapper.java`)가 그때 들어온다 |
 | Write로 **새 파일**을 만듦 | 규칙이 **Write가 끝난 뒤** 들어온다. 그래서 만들기 전에 규칙 파일을 읽게 하는 `COMMON-002`가 필요하다 |
 | `item-implementer` agent | 시작할 때 `common.md`와 CLAUDE.md를 받고, `.java`를 읽으면 `java.md`·`egov3.md`가 붙는다. agent 프롬프트에 규칙을 따로 넣을 필요가 없다 |
