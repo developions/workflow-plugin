@@ -211,6 +211,7 @@ URL·서버 기동·로그인 절차·계정은 usecase 문서에 쓰지 않고 
 - `workflow-usecase-plan`이 `environment.yaml`이 없을 때 처음 한 번 코드와 질문으로 만들고, 두 개인 파일을 전용 무시 파일 `ai-work/usecase-env/.gitignore`에 넣는다. 이후에는 URL·계정을 다시 묻지 않는다. `accounts.yaml`은 읽지 않는다.
 - `workflow-usecase-do`는 두 파일을 합쳐 환경을 정하고, `health` URL로 서버를 확인한다. 떠 있지 않으면 `start` 명령으로 띄울지 묻는다.
 - `accounts.yaml`이 없으면 `workflow-usecase-do`가 역할 키만 있는 뼈대를 만든다. 값은 사용자가 파일에 직접 채운다. (비밀번호를 대화창으로 받지 않는다)
+- 두 개인 파일이 이미 git에 추적되고 있으면 무시 줄이 효과가 없다. 두 커맨드가 `git ls-files`로 확인해 알린다. `accounts.yaml`이면 `workflow-usecase-do`가 계정 값을 읽기 전에 멈출지 묻는다. 추적 해제(`git rm --cached`)는 팀원 파일에 영향을 주므로 커맨드가 하지 않고 사용자가 한다.
 - usecase의 `login` 단계는 `environment.yaml`의 공통 로그인 절차를 그 역할의 계정으로 실행한다. UC마다 로그인 단계를 풀어 쓰지 않는다.
 - **테스트 전용 계정만 쓴다.** Playwright MCP로 입력하는 값은 대화 내용을 거쳐 모델에 전달된다. 증적 스크린샷에도 아이디가 찍힐 수 있으니 외부로 공유할 때 주의한다.
 - `Base URL`·`${환경변수}`로 쓴 예전 usecase 문서도 `workflow-usecase-do`가 그대로 실행한다.

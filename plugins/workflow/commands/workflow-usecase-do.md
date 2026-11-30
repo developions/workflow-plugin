@@ -95,7 +95,10 @@ $ARGUMENTS
    - **새 형식**
      - `ai-work/usecase-env/environment.yaml`을 읽고, `environment.local.yaml`이 있으면 같은 키의 값을 덮어쓴다. 목록(`services`, `login.steps`)은 통째로 바꾼다. `environment.yaml`이 없으면 `/workflow:workflow-usecase-plan`으로 먼저 만들라고 알리고 중단한다.
      - 문서의 `환경` 값에 해당하는 환경의 `web`·`api`·`services`를 쓴다. 그 환경이 없으면 AskUserQuestion으로 어느 환경을 쓸지 묻는다.
-     - 두 개인 파일(`environment.local.yaml`, `accounts.yaml`)이 git에서 무시되는지 `git check-ignore -q <파일>`로 확인한다. 무시되지 않으면 `ai-work/usecase-env/.gitignore`(전용 무시 파일, 없으면 만든다)에 그 파일 이름(`environment.local.yaml`, `accounts.yaml`)을 추가한다. 저장소 루트의 `.gitignore`는 고치지 않는다. (7번의 증적 제외 줄과 같이 "검증만 한다" 규칙의 예외다)
+     - 두 개인 파일(`environment.local.yaml`, `accounts.yaml`)이 git에서 무시되는지 `git check-ignore -q <파일>`로 확인한다. 무시되지 않으면 `ai-work/usecase-env/.gitignore`(전용 무시 파일, 없으면 만든다)에 그 파일 이름(`environment.local.yaml`, `accounts.yaml`) 중 아직 없는 줄을 추가한다. 저장소 루트의 `.gitignore`는 고치지 않는다. (7번의 증적 제외 줄과 같이 "검증만 한다" 규칙의 예외다)
+     - **이미 git이 추적하는 파일**: 이어서 두 파일마다 `git ls-files --error-unmatch -- <파일>`로 추적 여부를 본다. 성공하면 무시 줄이 효과가 없어, 채운 값이 `git commit -a` 등에 그대로 들어간다. 추적 해제(`git rm --cached`)는 직접 하지 않는다. (커밋하면 다른 사람이 pull할 때 그 사람의 파일이 지워진다)
+       - `accounts.yaml`이 추적 중이고 아래 계정 확인이 필요하면(모은 역할이 있으면) 계정 값을 읽거나 뼈대를 만들기 전에 AskUserQuestion으로 묻는다. 질문 본문에 추적 중이라는 것, 해제 명령 `git rm --cached -- ai-work/usecase-env/accounts.yaml` 후 커밋(팀원은 pull 전에 자기 파일을 백업), 실제 값이 커밋된 적이 있으면 그 계정의 비밀번호를 바꿔야 한다는 것(`git log --oneline -- <파일>`로 확인)을 적는다. 선택지: `중단 — 추적을 해제한 뒤 다시 실행 (Recommended)` / `이번만 계속 (값이 커밋되지 않게 직접 주의)`. 답은 `usecase-do · 준비`로 기록한다.
+       - `environment.local.yaml`만 추적 중이면 묻지 않고 완료 보고에 같은 해제 안내를 적는다. (계정 값이 아니다)
      - 계정: 실행 대상 UC의 `계정 역할`(UC에 없으면 `1. 사전 조건`의 계정 역할), `login` 단계의 역할, 단계에 쓰인 `{account.<역할>.id}`·`{account.<역할>.password}`의 역할을 모은다. `없음`·`-`는 역할이 아니다. 모은 역할이 하나도 없으면 `accounts.yaml` 확인을 건너뛴다. 있으면 `accounts.yaml`에서 `<환경>.<역할>.id`·`password`가 채워졌는지 확인한다.
        - 파일이 없으면 위 git 무시 확인을 마친 뒤, 필요한 역할 키와 `<채워 넣기>`만 있는 뼈대를 만든다. 파일 첫 줄에 `# 커밋 금지. 테스트 전용 계정만 쓴다.` 주석을 넣고, 역할 키마다 `environment.yaml`의 `accounts`에 적힌 그 역할의 설명을 주석으로 옮긴다.
        - 비어 있거나 `<채워 넣기>`인 값이 있으면 AskUserQuestion으로 묻는다. 질문 본문에 채울 파일 경로와 역할 키(값은 쓰지 않는다)를 적는다. 선택지: `accounts.yaml을 채웠음, 계속 (Recommended)` / `중단`. 계속을 골랐는데도 비어 있으면 다시 묻지 않고 중단한다. 답은 `usecase-do · 준비`로 기록한다.
@@ -107,7 +110,7 @@ $ARGUMENTS
    - Bash: `date '+%y%m%d_%H%M%S %Y-%m-%d %H:%M:%S'`
    - PowerShell: `Get-Date -Format 'yyMMdd_HHmmss yyyy-MM-dd HH:mm:ss'`
 5. 서버가 떠 있는지 확인한다. (여기서 중단할 수 있으므로, 증적 디렉토리를 만들고 usecase 계획서를 고치는 7~9번보다 먼저 한다)
-   - **새 형식**: 문서의 `필요 서비스`마다 `health` URL을 Bash `curl -s -o /dev/null -w '%{http_code}' --max-time 5 <health URL>`로 확인한다. 응답 코드가 `000`이거나 5xx이면 떠 있지 않은 것으로 본다. 서비스에 `health`가 없으면 환경의 `web` URL로 같은 확인을 한다.
+   - **새 형식**: 문서의 `필요 서비스`마다 `health` URL을 Bash `curl -s -o /dev/null -w '%{http_code}' --max-time 5 <health URL>`로 확인한다. (Bash 도구가 없으면 PowerShell `curl.exe -s -o NUL -w '%{http_code}' --max-time 5 <health URL>`. `curl`이 아니라 `curl.exe`로 쓴다. Windows PowerShell 5.1의 `curl`은 `Invoke-WebRequest` 별칭이다) 응답 코드가 `000`이거나 5xx이면 떠 있지 않은 것으로 본다. 서비스에 `health`가 없으면 환경의 `web` URL로 같은 확인을 한다.
      - 떠 있지 않은 서비스에 `start`가 있으면 AskUserQuestion으로 묻는다. 선택지: `기동 (Recommended)` / `직접 띄운 뒤 계속` / `중단`. `start`가 없으면 뒤의 두 개만 둔다. 답은 `usecase-do · 준비`로 기록한다.
      - `기동`을 고르면 저장소 루트에서 `start` 명령을 백그라운드로 실행하고, `health`가 응답할 때까지 최대 3분 기다린다. 응답이 없으면 실행 출력의 마지막 부분을 보여 주고 어떻게 할지 묻는다.
      - 직접 기동한 서버는 실행이 끝나도 끄지 않고 완료 보고에 알린다.
