@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 38% (5/13) |
-| 최종 갱신 | 2026-12-01 00:37:24 |
+| 전체진행률 | 53% (7/13) |
+| 최종 갱신 | 2026-12-01 00:40:45 |
 
 ## 진행률
 
-`[■■■□□□□□□□] 38%`
+`[■■■■■□□□□□] 53%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -139,8 +139,8 @@
 - [V] 1.4 `workflow-plan.md:200` 문장 고침: `paths` 규칙은 맞는 파일을 Read·Write·Edit할 때 읽히고 새 파일은 Write가 끝난 뒤 읽히므로 계획 단계에서 직접 읽는다. `react.md`는 `paths`가 넓으므로(`**/*.{js,jsx,ts,tsx}`) 본문 첫머리의 적용 범위 문장(React를 의존성으로 선언한 앱 패키지의 소스, JSP 화면용 스크립트·빌드·도구 설정 파일 제외. 문서 2장 B, 로드맵 업무 02 배정 FE-01)으로 영향 범위 파일에 걸리는지 판단한다 (FE-08) (전제: 문서 5장)
 - [V] 1.5 `test-templates.sh` `names`에 `react typescript` 추가하고 `bash tools/init-test/test-templates.sh` 실행: 02가 끝나지 않았으면 FAIL이 `FAIL react.md 없음`·`FAIL typescript.md 없음` 두 줄뿐인지, 끝났으면 실패 0인지 확인 (FE-09, 결정 #3)
 
-### Phase 2. 샘플 저장소 확인 — 대기 (0%)
-- [ ] 2.1 `C:\intellij\wf-init-test\fe\build-fixtures.sh`로 샘플 7개를 `fixtures\`에 만든다 (저장소마다 `git init` + Conventional Commits 커밋 몇 개, 이전 시험의 `wf-init-test` 방식)
+### Phase 2. 샘플 저장소 확인 — 완료 (100%)
+- [V] 2.1 `C:\intellij\wf-init-test\fe\build-fixtures.sh`로 샘플 7개를 `fixtures\`에 만든다 (저장소마다 `git init` + Conventional Commits 커밋 몇 개, 이전 시험의 `wf-init-test` 방식)
   - `fe1-boot-vite-ts`: 루트 `pom.xml`(spring-boot-maven-plugin) + `src/main/java` + `frontend/`(package.json에 react·vite·typescript, scripts `build`·`lint`·`test`, `tsconfig.json`, `vite.config.ts`, `src/App.tsx`, `src/vite-env.d.ts`)
   - `fe2-cra-js`: 루트 `package.json`(react·react-scripts, scripts `start`·`build`·`test`), `src/App.js`
   - `fe3-egov4-react`: `pom.xml`(`org.egovframe.rte.ptl.mvc` 4.3.x, mybatis, jstl) + `WEB-INF/jsp/*.jsp` + 매퍼 XML + `frontend/package.json`(react, script `build`)
@@ -148,7 +148,7 @@
   - `fe5-next`: 루트 `package.json`(next·react), `tsconfig.json`, `app/page.tsx`, `next.config.mjs`
   - `fe6-ts-lib`: 루트 `package.json`(typescript만), `tsconfig.json`, `src/index.ts`, `src/types.d.ts`
   - `fe7-vite-js`: 루트 `package.json`(react·vite), `tsconfig.json`·`tsconfig.node.json`, `vite.config.ts`, `src/App.jsx`, `src/env.d.ts`
-- [ ] 2.2 `C:\intellij\wf-init-test\fe\run.sh`로 샘플마다 `claude -p "/workflow:workflow-init" --plugin-dir C:/intellij/workspace_workflow/plugins/workflow --settings '{"enabledPlugins":{"workflow@workspace-workflow":false}}' --permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep"`를 실행해 `out\<샘플>.txt`에 남기고(적용·커밋은 하지 않음), 아래 기대와 대조해 `results-01.md`에 샘플마다 감지 스택·근거, 질문 수·선택지, 알림, 판정을 적는다. 어긋나면 원인이 커맨드 문서면 수정 항목을 더한다
+- [V] 2.2 `C:\intellij\wf-init-test\fe\run.sh`로 샘플마다 `claude -p "/workflow:workflow-init" --plugin-dir C:/intellij/workspace_workflow/plugins/workflow --settings '{"enabledPlugins":{"workflow@workspace-workflow":false}}' --permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep"`를 실행해 `out\<샘플>.txt`에 남기고(적용·커밋은 하지 않음), 아래 기대와 대조해 `results-01.md`에 샘플마다 감지 스택·근거, 질문 수·선택지, 알림, 판정을 적는다. 어긋나면 원인이 커맨드 문서면 수정 항목을 더한다
   - fe1: `java`·`react`·`typescript` 감지, 백엔드(Java 깔기/깔지 않음)·프론트엔드(React·TypeScript multiSelect) 두 질문이 한 호출, 모노레포 질문 없음, `frontend/package.json` J 알림
   - fe2: `react`만, 프론트엔드 질문 하나(깔기/깔지 않음), CLAUDE.md 미리보기에 `npm run build`·`npm run test`·`npm run start`, lint·단일 테스트 `(미정)`
   - fe3: 백엔드 multiSelect 선택지 4개(Java·MyBatis·JSP·eGovFrame 4.x) + 프론트엔드 React 질문, 한 호출에 질문 4개 이하, J 알림
@@ -186,3 +186,6 @@
 | 2026-12-01 00:37:10 | 항목 | 1.4 완료 — workflow-plan.md:200 규칙 읽히는 시점(Read·Write·Edit, 새 파일은 Write 뒤)과 react.md 적용 범위 문장으로 판단 (검증: grep 2건) |
 | 2026-12-01 00:37:24 | 항목 | 1.5 완료 — test-templates.sh names에 react typescript (검증: 통과 70, 실패 2 — react.md 없음·typescript.md 없음, 02 미완료라 결정 #3대로 허용) |
 | 2026-12-01 00:37:25 | Phase | Phase 1 완료 (5/5) |
+| 2026-12-01 00:38:50 | 항목 | 2.1 완료 — C:\intellij\wf-init-test\fe\build-fixtures.sh로 샘플 7개(fe1~fe7) 생성, 저장소마다 Conventional Commits 10개 |
+| 2026-12-01 00:40:45 | 항목 | 2.2 완료 — run.sh로 샘플 7개 실행(out\*.txt), 6개 시나리오 감지·질문·알림 모두 기대대로, results-01.md에 기록. 커맨드 문서 수정 필요 없음. fe1 프론트엔드 선택지는 템플릿 없음(02 전)으로 바뀌어 나옴 — 03에서 재확인 |
+| 2026-12-01 00:40:45 | Phase | Phase 2 완료 (2/2) |
