@@ -215,7 +215,8 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
 | 이 저장소만의 커밋 형식 | 최근 커밋 12개가 `[board] …`이면 `[<모듈>] <설명>`으로 짐작해 묻고, 커밋 제목을 `[docs] workflow-init 규칙 적용`으로 쓴다 |
 
 - 세션의 scratchpad 폴더 안에 있는 저장소는 Claude Code가 CLAUDE.md와 `.claude/rules`를 일부러 읽지 않고, 하위 세션의 `.claude/` 쓰기도 거부됐다. 이 커맨드를 시험할 때는 저장소를 scratchpad 밖에 둔다.
-- 시험 방법: 샘플 저장소에서 `claude -p "/workflow:workflow-init" --permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep"`로 실행하면 질문 도구가 없어 미리보기까지 하고 멈춘다. 같은 폴더에서 `claude -p --continue "추천안대로 적용하고 커밋"`으로 이어 간다.
+- 시나리오 시험 (1.11.2): 샘플 8개(eGov 4.x Maven·CRLF CLAUDE.md, Gradle+pnpm+AGENTS.md+이슈 키 형식, 재실행 판정표, 멀티모듈 3.x·4.x 혼재+`.claude/` 무시+인자, `WEB-INF/lib` 5.x jar+iBATIS+실패 훅, 기록 파일 버전이 높음, Node+`.claude/CLAUDE.md`, 감지되지 않게 된 스택 유지)를 시험→수정 3회 돌렸다. 마지막 회에서 모두 기대한 파일·커밋이 나오고, 다시 실행하면 `변경 없음`으로 끝났다. (훅이 계속 실패하는 샘플은 커밋 질문을 다시 한다)
+- 시험 방법: 샘플 저장소에서 `claude -p "/workflow:workflow-init" --permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep"`로 실행하면 질문 도구가 없어 미리보기까지 하고 멈춘다. 같은 폴더에서 `claude -p --continue "추천안대로 적용하고 커밋"`으로 이어 간다. 설치하지 않은 소스를 시험하려면 `--plugin-dir <저장소>/plugins/workflow --settings '{"enabledPlugins":{"workflow@workspace-workflow":false}}'`를 붙인다.
 
 ## 로드맵 (큰 작업)
 
