@@ -75,6 +75,8 @@ Windows에서 Git Bash가 없을 때 달라지는 것:
 - 작업 브랜치 이름을 추천하고 만든다. (예: `feature/login-lock`)
 - 결과: `ai-work/plans/YYMMDD/HHMISS_login-lock.md` 계획서가 만들어지고 작업 브랜치에 커밋된다.
 - 요구사항이 길면 문서로 써 두고 `@`로 넘긴다: `/workflow:workflow-plan @docs/login-lock.md`
+- Redmine·Jira 이슈가 있으면 함께 적는다: `/workflow:workflow-plan 이슈 #1234 로그인 5회 연속 실패 시 계정을 10분간 잠근다`. 커밋에 `Refs: #1234`가 붙고, 구현이 끝나면 PR 본문 초안이 나온다.
+- 요구사항에 비밀번호·개인정보 같은 실제 값이 있으면 계획서에는 `<민감정보: 종류>`로 가려 적는다.
 
 ### ② (선택) 계획서 리뷰
 
@@ -106,6 +108,7 @@ DB·API·화면이 함께 바뀌는 등 범위가 크면 ①의 완료 보고가
 - 로그인 계정은 `ai-work/usecase-env/accounts.yaml`에 **직접** 넣는다. 이 파일은 커밋되지 않는다. 비밀번호를 대화창에 입력하지 않는다.
   - 단, 이 파일이 **이미 git에 올라가 있으면** 무시 설정이 듣지 않는다. 이때는 커맨드가 계정 값을 읽기 전에 멈출지 묻고 추적 해제 방법(`git rm --cached`)을 알려 준다. 실제 계정 값이 커밋된 적이 있으면 그 계정의 비밀번호를 바꾼다.
 - **테스트 전용 계정만 쓴다.** 브라우저에 입력한 값은 모델에 전달되고, 증적 스크린샷에도 찍힐 수 있다.
+- 실제 고객 데이터가 보이는 서버(공용 dev 등)에서 검증하면 `environment.yaml`의 그 환경에 `evidence`를 넣어 화면 일부를 가리거나 스크린샷을 끈다. (README `증적 가림·끄기`)
 - 실패하면 소스를 고치지 않고 보고만 한다. `workflow-do`로 고친 뒤 실패한 UC만 다시 실행한다.
 
 ### 다음에 뭘 해야 할지 모르겠으면
@@ -146,6 +149,6 @@ DB·API·화면이 함께 바뀌는 등 범위가 크면 ①의 완료 보고가
 | 작업이 중간에 끊겼다 | 같은 커맨드를 다시 실행한다. 계획서의 `[~]` 항목부터 이어서 할지 묻는다 |
 | 어디까지 했는지 모르겠다 | `/workflow:workflow-status` |
 | `git add`·`git commit` 승인을 계속 묻는다 | 2장의 `permissions` 설정을 프로젝트에 넣는다 |
-| Codex로 보낼지 묻는다 | 기본은 `보내지 않음`. 보내면 계획서와 소스가 Codex 설정의 모델 제공자(기본 OpenAI)로 전송된다 |
+| Codex로 보낼지 묻는다 | 기본은 `보내지 않음`. 보내면 계획서와 소스가 Codex 설정의 모델 제공자(기본 OpenAI)로 전송된다. 외부 전송이 금지된 프로젝트는 `.claude/settings.json`에 `"env": { "WORKFLOW_CODEX": "off" }`를 넣으면 묻지도 않는다 (README `Codex 교차 리뷰`) |
 | `workflow-usecase-do`가 Playwright가 없다며 멈춘다 | 1장의 Playwright MCP 설치 후 재시작 |
 | 구현 결과가 계획과 다르다 | `workflow-do`에 고칠 내용을 덧붙여 실행한다: `/workflow:workflow-do @<계획서> 잠금 시간을 30분으로 바꾼다`. 계획서에 항목을 추가할지 묻고 진행한다 |

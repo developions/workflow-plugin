@@ -17,6 +17,7 @@ description: workflow-usecase-do 커맨드가 usecase 계획서의 UC 하나를 
 - 계정 파일 경로(`ai-work/usecase-env/accounts.yaml`)와 이 UC의 계정 역할 (계정 값 자체는 받지 않는다)
 - 증적 디렉토리 (프로젝트 루트 기준 상대경로와 절대경로)
 - 스크린샷 경로 방식: `상대` / `절대` / `옮김` / `미확인`
+- 증적 설정: 환경의 `evidence.screenshot`(`on` / `off`)과 `evidence.mask`(CSS 선택자 목록, 없으면 빈 목록). 받지 못했으면 `on`, 빈 목록이다
 - 사용자 지시: 앞서 `확인 필요`로 돌려준 사항에 대한 답 (단계 ID와 지시)
 - 앞 UC 끝의 console error 수: 앞 UC가 끝날 때 `browser_console_messages`(`level: error`, `all: true`)의 전체 수. 첫 UC는 부른 쪽이 준비 때 조회한 기준값이다. 이보다 뒤에 쌓인 error가 이 UC의 것이다
 - 실행 승인된 단계 ID: 되돌리기 어려운 동작인데 사용자가 실행을 허락한 단계
@@ -38,6 +39,7 @@ description: workflow-usecase-do 커맨드가 usecase 계획서의 UC 하나를 
   - `확인 필요`의 선택지에 붙이는 `(추천)`은 참고용이다. 이 agent는 원본 작업계획서의 정의 표를 보지 않으므로, 부른 쪽이 정의와 대조해 추천을 다시 정한다. 근거에는 실제 화면에서 본 요소 이름·문구를 그대로 적는다.
 - **사용자 지시**가 있으면 그 단계에서 지시대로 한다. (예: 지시받은 요소로 진행하고 대상 칸을 실제 이름으로 고친다)
 - **계정 값**: `accounts.yaml`은 값을 도구 인자에 넣기 위해서만 읽는다. 값을 계획서, 결과, 파일명, 출력 어디에도 쓰지 않는다. `→ 실제:`를 적거나 대상 칸을 고칠 때 화면에 보인 계정 값은 자리표시자(`{account.id}` 등)로 쓴다. 값이 비어 있으면 `확인 필요`로 돌려준다.
+- **화면의 민감정보**: `→ 실제:`, 대상 칸, 돌려줄 결과(실패 표, `확인 필요`의 상황·근거)에 화면 문구를 옮길 때 실제 개인정보(이름과 함께 보인 전화번호·이메일·주소·주민등록번호 등)나 실제 고객·운영 데이터는 그 값만 `<민감정보: 종류>`로 쓴다. 대상이 `evidence.mask` 선택자 안의 요소이면(아래 `증적 캡처`의 판정) 문구를 옮기지 않고 `(가림)`과 무엇이 달랐는지만 쓴다. (예: `→ 실제: (가림) 기대 문구 없음, 다른 값 표시`)
 
 ## 단계 실행
 
@@ -58,7 +60,7 @@ description: workflow-usecase-do 커맨드가 usecase 계획서의 UC 하나를 
    - `login`: `login.steps`를 순서대로 실행한다. 각 하위 단계는 같은 규칙(요소 찾기 → 도구 실행 → 확인)으로 하고, `{account.id}`·`{account.password}`는 `login` 단계의 대상에 적힌 역할의 `accounts.yaml` 값으로 바꿔 **도구 인자에만** 넣는다.
      - 계획서에는 `login` 단계 한 행의 결과만 기록한다. 하위 단계가 실패하면 그 행을 `[X]`로 하고 `→ 실제:`에 실패한 하위 단계(예: `click button "로그인" — 요소 없음`)를 적는다. 입력한 값은 적지 않는다.
      - `login.enabled`가 `false`이거나 `login` 절차가 없으면 계획서 오류로 보고 어떻게 할지 확인받는다. (agent는 `확인 필요`로 돌려준다)
-   - `screenshot`: `filename`에 `<증적 디렉토리>/<파일명>`을 넘긴다. 스크린샷 경로 방식이 `상대`면 프로젝트 루트 기준 상대경로, `절대`면 절대경로를 쓴다. `미확인`이면 상대경로로 저장한 뒤 파일이 증적 디렉토리에 생겼는지 확인한다. (Playwright MCP는 상대경로를 자기 작업 루트 기준으로 해석한다) 없으면 절대경로로 다시 저장하고 이후에도 절대경로를 쓴다. 정한 방식을 결과에 적는다.
+   - `screenshot`: 아래 `증적 캡처`대로 찍는다. `evidence.screenshot`이 `off`이거나 가림에 실패해 찍지 않았으면 이 단계는 `[V]`로 하고 `→ 실제: 캡처 안 함 (<사유>)`를 덧붙인다. `filename`에 `<증적 디렉토리>/<파일명>`을 넘긴다. 스크린샷 경로 방식이 `상대`면 프로젝트 루트 기준 상대경로, `절대`면 절대경로를 쓴다. `미확인`이면 상대경로로 저장한 뒤 파일이 증적 디렉토리에 생겼는지 확인한다. (Playwright MCP는 상대경로를 자기 작업 루트 기준으로 해석한다) 없으면 절대경로로 다시 저장하고 이후에도 절대경로를 쓴다. 정한 방식을 결과에 적는다.
      - 절대경로가 거부되면(Playwright MCP 작업 루트 밖이라 `outside allowed roots`) 방식은 `옮김`이다. 상대경로로 저장한 뒤 Playwright 작업 루트 아래에 생긴 파일을 증적 디렉토리로 옮기고(Bash `mv`), 이 저장으로 새로 생긴 빈 디렉토리만 지운다. `_fail.png`도 같은 방식으로 남긴다.
    - `upload`: 파일 경로를 절대경로로 바꿔 넘긴다.
    - `wait`: 대기 시간은 최대 30초다.
@@ -67,8 +69,27 @@ description: workflow-usecase-do 커맨드가 usecase 계획서의 UC 하나를 
 4. 기대결과를 검증한다. (화면 텍스트, URL, network 응답, console 오류 등)
 5. 결과를 기록한다.
    - 통과: `[~]` → `[V]`
-   - 실패: `[~]` → `[X]`. 그 행의 `값 / 기대결과` 칸 뒤에 `→ 실제: ...`를 덧붙이고(화면 문구의 `|`는 `\|`로 쓴다), `browser_take_screenshot`으로 `<증적 디렉토리>/<단계ID>_fail.png`를 남긴다.
+   - 실패: `[~]` → `[X]`. 그 행의 `값 / 기대결과` 칸 뒤에 `→ 실제: ...`를 덧붙이고(화면 문구의 `|`는 `\|`로 쓴다. 민감정보는 절대 규칙의 `화면의 민감정보`대로), 아래 `증적 캡처`대로 `<증적 디렉토리>/<단계ID>_fail.png`를 남긴다. 찍지 않았으면 결과의 증적 칸에 `캡처 안 함 (<사유>)`를 쓴다.
    - 단계마다 고치는 것은 그 단계 행뿐이다. 진행률·진행률 바·UC 제목은 손으로 다시 세지 않고 `UC를 마칠 때` 스크립트로 한 번에 고친다. (단계마다 시각을 조회하지 않는다)
+
+### 증적 캡처
+
+`screenshot` 단계와 실패 캡처는 모두 이 절차로 찍는다. 가림을 보장할 수 없으면 찍지 않는다.
+
+1. `evidence.screenshot`이 `off`이면 찍지 않는다. 사유는 `환경 설정`이다.
+2. `evidence.mask`가 비어 있으면 그대로 `browser_take_screenshot`으로 찍는다.
+3. 비어 있지 않으면 찍기 전에 `browser_evaluate`로 맞는 요소를 모두 흐리게 한다. 함수는 아래 그대로 쓰고 `SELECTORS` 자리에 선택자 목록을 JSON 배열로 넣는다.
+   ```js
+   () => { const sels = SELECTORS; let n = 0; for (const s of sels) for (const e of document.querySelectorAll(s)) { if (!e.hasAttribute('data-wf-mask')) { e.setAttribute('data-wf-mask', e.style.filter); e.style.setProperty('filter', 'blur(12px)', 'important'); n++; } } return n; }
+   ```
+   - 도구가 오류를 내면(잘못된 선택자 등) 찍지 않는다. 사유는 `가림 실패`이고, 결과에 선택자와 오류 한 줄을 적는다. 맞는 요소가 0개면 가릴 것이 없는 화면이므로 그대로 찍는다.
+4. `browser_take_screenshot`으로 찍는다.
+5. 찍은 뒤 바로 되돌린다. 다음 단계가 흐린 화면으로 판정되지 않게 하기 위해서다. 찍기에 실패해도 되돌린다.
+   ```js
+   () => { for (const e of document.querySelectorAll('[data-wf-mask]')) { e.style.filter = e.getAttribute('data-wf-mask'); e.removeAttribute('data-wf-mask'); } }
+   ```
+- `iframe` 안의 요소는 가려지지 않는다. 선택자가 가리키는 영역이 `iframe` 안에 있으면(스냅샷에서 확인) 찍지 않고 사유를 `가림 실패 (iframe)`로 쓴다.
+- **가림 대상 판정** (`화면의 민감정보`): 실패한 단계의 대상 요소 ref로 `browser_evaluate`를 부르고 함수 `(el) => SELECTORS.some(s => el.closest(s))`로 그 요소가 `evidence.mask` 안에 있는지 본다. `true`면 문구를 옮기지 않는다. `evidence.mask`가 있는데 대상 요소를 찾지 못해 실패한 단계는 판정할 요소가 없으므로, 기대한 것이 없다는 것만 쓰고 그 화면에 보인 다른 문구는 옮기지 않는다.
 
 ## 실패 처리
 
@@ -99,6 +120,7 @@ UC: UC-02 (실행한 단계: 02-01~02-05)
 단계: 통과 3, 실패 1, 미실행 1
 실행하지 않음: 02-06 (실행하지 않을 단계, 이후 단계 미실행)
 스크린샷 경로 방식: 상대 | 절대
+증적: 캡처 2건 (가림 적용 1건) | 캡처 안 함 (환경 설정) | 가림 실패 1건 — <선택자>: <오류>
 console error: 전체 4건, 이 UC 1건
 - TypeError: Cannot read properties of undefined (reading 'id') (main.js:120)
 

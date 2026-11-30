@@ -53,7 +53,8 @@ $ARGUMENTS
 | `environment.local.yaml` | 제외 | 개인 PC에서만 다른 값 (포트 등). 공용 파일과 같은 키로 쓴 값만 덮어쓴다 | 사용자 (필요할 때만) |
 | `accounts.yaml` | 제외 | 환경·역할별 실제 아이디·비밀번호. **테스트 전용 계정만** 쓴다 | `workflow-usecase-do`가 뼈대를 만들고 사용자가 채움 |
 
-- 병합 규칙: `environment.local.yaml`의 값이 같은 키의 공용 값을 덮어쓴다. 목록(`services`, `login.steps`)은 항목별로 합치지 않고 통째로 바꾼다.
+- 병합 규칙: `environment.local.yaml`의 값이 같은 키의 공용 값을 덮어쓴다. 목록(`services`, `login.steps`, `evidence.mask`)은 항목별로 합치지 않고 통째로 바꾼다.
+- **증적 설정**(`evidence`): 환경마다 둔다. 실제 고객·운영 데이터가 보이는 환경(공용 dev·스테이징 등)은 `mask`로 그 영역을 가리거나 `screenshot: off`로 끈다. 가림은 찍기 직전에 요소를 흐리게 했다가 찍은 뒤 되돌린다. 가리지 못하면(선택자 오류, iframe) 찍지 않는다. `mask` 안 요소의 화면 문구는 실행 결과(`→ 실제:`, 실패 상세)에도 옮기지 않는다. (`usecase-runner`의 `증적 캡처`) 처음 만들 때는 묻지 않고 주석으로만 둔다.
 - 같은 이름의 개인 파일을 쓰는 다른 플러그인과 섞이지 않도록 이 플러그인의 작업 폴더(`ai-work/`) 아래에 둔다.
 
 ### environment.yaml 형식
@@ -71,12 +72,18 @@ environments:
       - name: app
         health: http://localhost:8080/actuator/health   # 전용 health URL이 없으면 200을 돌려주는 화면 URL을 쓴다 (예: http://localhost:8080/login). 생략하면 web URL로 확인한다
         start: ./gradlew bootRun      # 저장소 루트 기준. Claude가 띄우면 안 되는 서비스는 start를 생략한다
+    # evidence:                       # 증적 스크린샷 설정. 생략하면 screenshot: on, 가림 없음
+    #   screenshot: on                # off면 실패 캡처와 screenshot 단계 모두 찍지 않는다
+    #   mask:                         # 찍기 전에 흐리게 가릴 요소(CSS 선택자). 실제 고객 데이터가 보이는 곳
+    #     - 'table.member-list td'
   # dev:                              # 공용 서버는 start 없이 health만 적는다
   #   web: https://dev.example.com
   #   api: https://dev.example.com
   #   services:
   #     - name: app
   #       health: https://dev.example.com/actuator/health
+  #   evidence:                       # 실제 고객 데이터가 있는 서버는 가리거나 끈다
+  #     screenshot: off
 
 # 공통 로그인 절차. usecase의 login 단계가 이 절차를 그 역할의 계정으로 실행한다.
 # 형식: "액션 | 대상 | 값 / 기대결과" (usecase 단계 표기와 같다)
@@ -194,6 +201,7 @@ accounts:
    - `environment.yaml`을 빼고 커밋했는데 이번에 그 파일에 역할·서비스를 더했으면, 커밋한 usecase 계획서가 커밋되지 않은 설정에 기댄다. 완료 보고에 더한 역할·서비스와, 다른 사람이 이 브랜치로 실행하려면 그 파일을 확인해 직접 커밋해야 한다는 것을 적는다.
    - 이번 실행에서 만들거나 고친 usecase 계획서, 원본 작업계획서, `ai-work/usecase-env/environment.yaml`, 그리고 `ai-work/usecase-env/.gitignore`만 스테이징한다. 전용 무시 파일은 이번에 고치지 않았어도 미추적이거나 수정 상태이면 넣는다. (이전 실행이 커밋하지 못하고 남긴 무시 줄이다. 그대로 두면 `check-ignore`가 작업 트리의 파일로 통과해 어느 커맨드도 다시 커밋하지 않는다) (`git add -A` 쓰지 않음) `environment.local.yaml`·`accounts.yaml`은 절대 넣지 않는다.
    - 메시지: 제목은 프로젝트 규칙(CLAUDE.md 등)의 커밋 형식이 있으면 그것을 따르고, 없으면 `docs(usecase): <작업 제목> usecase 계획서 작성`(기존 문서 갱신이면 `갱신`. 단 `기존 문서 갱신`의 `변경 없음`이면 `작성`)으로 쓴다. 프로젝트 형식에 type·모듈 같은 분류 자리가 있으면 그 프로젝트가 문서 변경에 쓰는 값(`docs`, `[docs]` 등)을 쓰고(정해진 값이 없으면 `docs`), 설명은 위 기본 제목의 설명 부분을 쓴다. 본문 끝 줄 `Plan: <원본 작업계획서 경로>`는 프로젝트 형식이 있어도 붙인다. (프로젝트 규칙이 본문 형식을 따로 정해 막는 경우만 뺀다)
+     - 상단 표 `이슈`에 키가 있으면 본문 끝 `Plan:` 줄 바로 앞에 `Refs: <키>` 줄을 넣는다. (키가 여럿이면 `Refs: #12, #13`. 프로젝트 커밋 형식을 따를 때도 넣는다)
    - 커밋이 실패하면(훅 실패 등) `--no-verify`로 우회하지 않고 원인을 알린다. 이번에 스테이징한 파일은 `git restore --staged -- <경로...>`로 스테이징을 되돌린다. (작업 트리는 그대로다. 남겨 두면 다음 실행에서 뺀다고 알린 파일이 함께 커밋될 수 있다) `자동`이고 작업 브랜치가 기본 브랜치가 아니면, 문서에서 고칠 수 있는 문제(훅이 지적한 포맷 등)는 고쳐 한 번 다시 커밋하고, 다시 실패하면 커밋하지 않는다.
      - 커밋하지 못했으면 완료 보고에 원인과, 원인을 고친 뒤 직접 커밋하는 명령(`git add -- <파일...> && git commit -m "<제목>" -m "Plan: <원본 작업계획서 경로>" -- <파일...>`, 이번에 스테이징하려던 파일 그대로)을 적고 이 명령을 먼저 권한다. 그 파일에 실행 전 사용자 변경이 섞여 있으면 그것도 적는다. (이 커맨드를 다시 실행해도 남은 파일을 이전 실행분으로 함께 커밋하지만, 갱신 기록이 더 남는다)
    - push는 하지 않는다.
