@@ -87,7 +87,7 @@ $ARGUMENTS
 - 외부 WAS에 배포하는 프로젝트(로컬 실행 플러그인이 없음)는 `로컬 실행: (미정)`이다. 추측해 쓰지 않는다.
 
 **git 형식** (M-15)
-- 커밋: `git log --no-merges --format=%s -30`의 제목 중 70% 이상이 Conventional Commits(`^[a-z]+(\([^)]+\))?!?: `)면 `conventional`이다. 70% 이상이 다른 한 가지 모양(`[<값>] `, `<KEY-번호> `, `#<번호> ` 등으로 시작)이면 `project`이고, 그 모양을 `<자리> 설명` 형식 문자열로 정리한다. (예: `[<모듈>] <설명>`) 커밋이 10개 미만이거나 어느 쪽도 아니면 `conventional`이다.
+- 커밋: `git log --no-merges --format=%s -30`의 제목 중 70% 이상이 Conventional Commits(`^[a-z]+(\([^)]+\))?!?: `)면 `conventional`이다. 70% 이상이 다른 한 가지 모양(`[<값>] `, `<KEY-번호> `, `#<번호> ` 등으로 시작)이면 `project`이고, 그 모양을 형식 문자열로 정리한다. 모든 제목에서 같은 글자는 그대로 두고, 바뀌는 숫자는 `<번호>`, 바뀌는 분류 값은 `<모듈>`, 나머지 글은 `<설명>`으로 쓴다. (예: `[<모듈>] <설명>`, `PROJ-<번호> <설명>`, `#<번호> <설명>`) 브랜치 형식도 같은 방법으로 쓰고 이름 부분은 `<이름>`이다. (예: `feature/PROJ-<번호>-<이름>`) 커밋이 10개 미만이거나 어느 쪽도 아니면 `conventional`이다.
 - 브랜치: `git for-each-ref --format='%(refname:short)' refs/heads refs/remotes`에서 기본 브랜치·`HEAD`를 뺀 이름(`origin/` 같은 원격 이름은 떼고 같은 이름은 하나로 센다)을 아래 순서로 본다. 브랜치가 5개 미만이면 `default`다.
   1. 70% 이상이 같은 접두어 뒤에 같은 키 모양(`<KEY-번호>-`, `#<번호>-`, `<번호>-`)으로 시작하면 `project`다. (예: `feature/<KEY-번호>-<이름>`) 접두어가 아래 목록 안이어도 `project`다.
   2. 아니고 70% 이상이 `<접두어>/<이름>`이고 접두어가 `feature`·`fix`·`hotfix`·`refactor`·`docs`·`chore`·`release` 중 하나면 `default`다.
@@ -189,7 +189,9 @@ CLAUDE.md (<경로>, 새로 만듦 | 섹션 추가)
      (Windows PowerShell 5.1은 `utf8NoBOM`이 없으므로 `[IO.File]::WriteAllLines((Resolve-Path .claude).Path + '\workflow-init.yaml', $lines)`로 BOM 없이 쓴다)
    - 복사·삭제·기록 파일 쓰기 중 해당하는 것만 넣는다. (예: 기록 파일이 그대로면 `printf` 부분을 뺀다)
    - 명령이 끝나면 4단계 비교를 다시 해서 복사한 파일이 모두 `같음`인지 확인한다. 아니면 중단하고 알린다.
-3. CLAUDE.md: 없으면 만든다. (AGENTS.md import를 고르면 첫 줄에 `@AGENTS.md`와 빈 줄) 있으면 파일 끝에 빈 줄 하나를 두고 섹션을 덧붙인다. 기존 줄바꿈(CRLF/LF)을 따른다. 이 파일은 Edit·Write 도구로 쓴다. (규칙 파일이 아니다. 대상이 `.claude/CLAUDE.md`면 이것도 승인을 한 번 더 묻는다)
+3. CLAUDE.md: 없으면 만든다. (AGENTS.md import를 고르면 첫 줄에 `@AGENTS.md`와 빈 줄) 있으면 파일 끝에 빈 줄 하나를 두고 섹션을 덧붙인다. 기존 줄바꿈(CRLF/LF)을 따른다. 루트 `CLAUDE.md`는 Edit·Write 도구로 쓴다. (규칙 파일이 아니다)
+   - 대상이 `.claude/CLAUDE.md`면 Edit·Write 도구로 쓰지 않고 2번의 셸 명령 끝에 덧붙이기를 넣는다. (`.claude/` 아래라 따로 쓰면 승인을 한 번 더 받아야 하고, 거부되면 규칙 파일만 적용된다) Bash는 `&& cat >> .claude/CLAUDE.md <<'EOF' … EOF`(CRLF 파일이면 `| sed 's/$//'`를 거쳐), PowerShell은 `[IO.File]::AppendAllText(<경로>, <내용>, (New-Object Text.UTF8Encoding $false))`로 BOM 없이 붙인다. 쓴 뒤 두 제목이 파일에 있는지 확인한다.
+   - CLAUDE.md를 쓰지 못하면(거부, 실패) 커밋하지 않는다. 완료 보고에 `CLAUDE.md를 쓰지 못함 — 규칙 파일만 적용됨, 커밋하지 않음`과 더하려던 섹션을 적는다.
 
 ### 7. 커밋 (M-23~M-26)
 `적용하고 커밋`을 골랐을 때만 한다.
