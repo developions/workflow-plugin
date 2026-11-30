@@ -3,6 +3,7 @@
 - 작성: 2026-11-29 (테스트 결과 반영 8차)
 - 대상 버전: workflow 플러그인 1.10.0
 - 사용: `/workflow:workflow-roadmap @ai-work/requirements/workflow-init.md` (9장의 업무 나누기를 따른다)
+- 상태: **최종 목표 문서.** 1.10.0은 [workflow-init-mvp.md](workflow-init-mvp.md)의 최소 기능으로 먼저 만들고, 이 문서의 나머지는 그 문서 8장의 단계대로 나눠 넣는다. 아래 `1.10.0`은 최초 계획 때의 버전 표기다.
 
 ## 1. 목적
 
