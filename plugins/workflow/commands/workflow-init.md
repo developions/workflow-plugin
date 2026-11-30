@@ -133,7 +133,8 @@ $ARGUMENTS
 - 이름 목록 밖의 파일이 `.claude/rules/workflow/`에 있으면 고치지 않고 알린다.
 - **CLAUDE.md**: 2단계에서 더하기로 한 섹션을 정한다. 내용은 아래 `CLAUDE.md 섹션 형식`이다.
 - **기록 파일**: 아래 `기록 파일 형식`으로 새로 쓸 내용을 만들어 지금 파일과 비교한다. 같으면 쓰지 않는다.
-- 위에서 바꿀 것(`복사`, 업데이트, 되돌림, 삭제, CLAUDE.md 섹션, 기록 파일)이 하나도 없으면 `변경 없음`을 알리고 끝낸다. 질문·커밋을 하지 않는다.
+- **커밋되지 않은 대상 파일**: `.claude/rules/workflow/`의 이름 목록 파일과 기록 파일 중 git이 추적하지 않거나 미커밋 변경이 있는 것(`git status --short -- .claude/rules/workflow .claude/workflow-init.yaml`)은 `그대로`여도 이번 커밋에 넣는다. 앞선 실행이 커밋하지 못했거나 사람이 깔아 두고 커밋하지 않은 것이라, 빼면 규칙이 다른 사람에게 가지 않는다. 미리보기에 `커밋되지 않은 대상 파일 포함: <파일>`로 적는다. (CLAUDE.md는 사람이 쓰는 파일이라 이번에 섹션을 더한 경우에만 넣는다)
+- 위에서 바꿀 것(`복사`, 업데이트, 되돌림, 삭제, CLAUDE.md 섹션, 기록 파일)과 커밋되지 않은 대상 파일이 하나도 없으면 `변경 없음`을 알리고 끝낸다. 질문·커밋을 하지 않는다. 바꿀 것은 없고 커밋되지 않은 대상 파일만 있으면 5단계 선택지를 `커밋 (Recommended)` / `커밋하지 않음`으로 바꿔 묻는다.
 
 ### 5. 미리보기와 확인 (M-22)
 AskUserQuestion 한 번으로 확인받는다. 현재 브랜치가 기본 브랜치이면 같은 호출에 **브랜치** 질문을 함께 넣는다: `새 브랜치 <이름>에서 진행 (Recommended)` / `현재 브랜치(<이름>)에서 진행`. 이름은 정한 브랜치 형식으로 짓는다. (기본 형식이면 `chore/workflow-init`) 미리보기의 `브랜치:` 줄에는 `<새 브랜치 이름> (아래 브랜치 질문에 따름)`을 쓴다.
@@ -165,21 +166,31 @@ CLAUDE.md (<경로>, 새로 만듦 | 섹션 추가)
 - 대상 파일에 실행 전부터 미커밋 변경이 있었으면 `실행 전 변경 포함: <파일>`을 적는다. (함께 커밋한다)
 - `.claude/`가 git에서 무시되면(`git check-ignore -q .claude/rules/workflow/common.md`) `커밋할 수 없음 — .claude/가 무시됨`을 적는다.
 - 선택지: `적용하고 커밋 (Recommended)` / `적용만 (커밋하지 않음)` / `중단`. 커밋할 수 없으면 첫 번째를 빼고 `적용 (Recommended)` / `중단`이다.
+- 질문 본문 끝에 `적용하면 .claude/ 쓰기 승인 창이 한 번 뜹니다 (Claude Code가 .claude/를 보호 경로로 다룬다)`를 적는다. (6단계 2번)
 
 ### 6. 쓰기
 1. 5단계에서 새 브랜치를 골랐으면 `git switch -c <이름>`으로 만든다. (미커밋 변경은 따라온다)
-2. 규칙 파일: 폴더를 만든 뒤(Bash `mkdir -p .claude/rules/workflow` / PowerShell `New-Item -ItemType Directory -Force .claude/rules/workflow`) 정한 파일마다 복사한다.
-   - Bash: `cp "${CLAUDE_PLUGIN_ROOT}/templates/init/rules/<이름>.md" ".claude/rules/workflow/<이름>.md"`
-   - PowerShell: `Copy-Item -LiteralPath "$env:CLAUDE_PLUGIN_ROOT/templates/init/rules/<이름>.md" -Destination ".claude/rules/workflow/<이름>.md" -Force` (`CLAUDE_PLUGIN_ROOT`가 환경 변수로 없으면 이 커맨드 파일이 있는 플러그인 경로를 쓴다)
-   - 삭제로 정한 파일은 `rm` / `Remove-Item`으로 지운다.
-   - 복사한 뒤 4단계 비교를 다시 해서 모두 `같음`인지 확인한다. 아니면 중단하고 알린다.
-3. CLAUDE.md: 없으면 만든다. (AGENTS.md import를 고르면 첫 줄에 `@AGENTS.md`와 빈 줄) 있으면 파일 끝에 빈 줄 하나를 두고 섹션을 덧붙인다. 기존 줄바꿈(CRLF/LF)을 따른다. 이 파일은 Edit·Write 도구로 쓴다. (규칙 파일이 아니다)
-4. 기록 파일을 쓴다. (내용이 바뀐 경우만)
+2. **`.claude/` 아래 쓰기는 셸 명령 하나로 한다.** Claude Code는 `.claude/`를 보호 경로로 보고, 허용된 도구·`acceptEdits` 모드에서도 쓰기마다 승인을 따로 묻는다. 명령을 나누면 승인 창이 파일 수만큼 뜨므로 폴더 만들기, 복사, 삭제, 기록 파일 쓰기를 한 명령에 묶어 승인을 한 번만 받는다. 승인을 받지 못하면(거부, 비대화형 실행) 다른 명령으로 우회하지 않고 아무것도 쓰지 않은 채 멈추고, 완료 보고에 `.claude/ 쓰기 승인을 받지 못해 적용하지 않음 — 대화형 세션에서 다시 실행`을 적는다. CLAUDE.md(3번)도 쓰지 않는다. (절반만 적용되지 않게)
+   - Bash (`<P>`는 `${CLAUDE_PLUGIN_ROOT}/templates/init/rules`):
+     ```bash
+     mkdir -p .claude/rules/workflow \
+       && cp "<P>/common.md" "<P>/java.md" .claude/rules/workflow/ \
+       && rm -f .claude/rules/workflow/egov3.md \
+       && printf '%s\n' '# workflow-init이 쓴다. …' 'version: "<플러그인 버전>"' 'stacks:' '  on: [common, java]' '  off: []' > .claude/workflow-init.yaml
+     ```
+   - PowerShell (`CLAUDE_PLUGIN_ROOT`가 환경 변수로 없으면 이 커맨드 파일이 있는 플러그인 경로를 쓴다):
+     ```powershell
+     $p = "$env:CLAUDE_PLUGIN_ROOT/templates/init/rules"; New-Item -ItemType Directory -Force .claude/rules/workflow | Out-Null; 'common','java' | ForEach-Object { Copy-Item -LiteralPath "$p/$_.md" -Destination ".claude/rules/workflow/$_.md" -Force }; Remove-Item -Force -ErrorAction SilentlyContinue .claude/rules/workflow/egov3.md; Set-Content -Encoding utf8NoBOM .claude/workflow-init.yaml -Value @('# workflow-init이 쓴다. …','version: "<플러그인 버전>"','stacks:','  on: [common, java]','  off: []')
+     ```
+     (Windows PowerShell 5.1은 `utf8NoBOM`이 없으므로 `[IO.File]::WriteAllLines((Resolve-Path .claude).Path + '\workflow-init.yaml', $lines)`로 BOM 없이 쓴다)
+   - 복사·삭제·기록 파일 쓰기 중 해당하는 것만 넣는다. (예: 기록 파일이 그대로면 `printf` 부분을 뺀다)
+   - 명령이 끝나면 4단계 비교를 다시 해서 복사한 파일이 모두 `같음`인지 확인한다. 아니면 중단하고 알린다.
+3. CLAUDE.md: 없으면 만든다. (AGENTS.md import를 고르면 첫 줄에 `@AGENTS.md`와 빈 줄) 있으면 파일 끝에 빈 줄 하나를 두고 섹션을 덧붙인다. 기존 줄바꿈(CRLF/LF)을 따른다. 이 파일은 Edit·Write 도구로 쓴다. (규칙 파일이 아니다. 대상이 `.claude/CLAUDE.md`면 이것도 승인을 한 번 더 묻는다)
 
 ### 7. 커밋 (M-23~M-26)
 `적용하고 커밋`을 골랐을 때만 한다.
 
-- 이번에 만들거나 고치거나 지운 파일(규칙 파일, CLAUDE.md, 기록 파일)만 `git add -A -- <경로...>`(지운 파일도 반영되게 경로를 지정한다) 후 `git commit -- <경로...>`로 커밋한다. 경로 없는 `git add -A`·`git add .`는 쓰지 않는다.
+- 이번에 만들거나 고치거나 지운 파일(규칙 파일, CLAUDE.md, 기록 파일)과 4단계의 커밋되지 않은 대상 파일만 `git add -A -- <경로...>`(지운 파일도 반영되게 경로를 지정한다) 후 `git commit -- <경로...>`로 커밋한다. 경로 없는 `git add -A`·`git add .`는 쓰지 않는다.
 - 제목은 정한 `git` 형식을 따른다. 분류 자리는 문서 변경 값(정해진 값이 없으면 `docs`), 설명은 처음이면 `workflow-init 규칙 적용`, 이미 깔린 것을 바꾸면 `workflow-init 규칙 갱신`이다. (예: `docs: workflow-init 규칙 적용`, `[docs] workflow-init 규칙 갱신`) 본문은 쓰지 않는다. 계획서가 없으므로 `Plan:` 줄도 없다.
 - 커밋하면 `커밋 <해시> <제목>` 한 줄로 알린다. 실행 전 변경이 함께 들어갔으면 `(실행 전 변경 포함: <파일>)`을 붙인다. (다른 workflow 커맨드와 같은 알리는 줄)
 - 훅이 실패하면 `--no-verify`로 우회하지 않는다. 규칙 파일은 고치지 않는다. `git restore --staged -- <경로...>`로 스테이징을 되돌리고, 완료 보고에 원인과 직접 커밋하는 명령(`git add -A -- <경로...> && git commit -m "<제목>" -- <경로...>`)을 적는다.
