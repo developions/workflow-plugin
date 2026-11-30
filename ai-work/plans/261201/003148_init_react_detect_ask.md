@@ -6,13 +6,13 @@
 | 작업 브랜치 | `feat/workflow-init-react` |
 | 커밋 방식 | 자동 |
 | 이슈 | - |
-| 작업상태 | 진행 |
-| 전체진행률 | 53% (7/13) |
-| 최종 갱신 | 2026-12-01 00:40:45 |
+| 작업상태 | 완료 |
+| 전체진행률 | 100% (13/13) |
+| 최종 갱신 | 2026-12-01 00:41:06 |
 
 ## 진행률
 
-`[■■■■■□□□□□] 53%`
+`[■■■■■■■■■■] 100%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -157,12 +157,12 @@
   - fe6: `typescript`만 감지 / fe7: `react`만 감지, `typescript` 감지 안 함 (`vite.config.ts`·`env.d.ts`만 있음)
 
 ## 6. 완료 기준 (Definition of Done)
-- [ ] DoD-1 `workflow-init.md`의 이름 목록(:40 부근)과 기록 파일 순서 문장(:240 부근)이 모두 `common`, `git`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`, `react`, `typescript` 순서다 (확인: 명령 grep -c 'egov4`, `react`, `typescript`' plugins/workflow/commands/workflow-init.md — 2 이상)
-- [ ] DoD-2 6개 시나리오에서 `react`·`typescript` 감지, `next` 알림, 하위 `package.json` 프론트 명령 알림이 2.2의 기대대로 나온다 (확인: 테스트 2.2)
-- [ ] DoD-3 스택 질문이 백엔드·프론트엔드로 나뉘어 한 호출에 들어가고, eGov 4.x + JSP + MyBatis + React와 3.x·4.x 혼재 + React에서도 질문당 선택지·호출당 질문이 4개를 넘지 않는다 (확인: 테스트 2.2)
-- [ ] DoD-4 `workflow-plan.md`의 규칙 읽기 문장이 Read·Write·Edit 시점과 새 파일 Write 뒤를 말하고, `react.md` 적용 범위 문장을 규칙 선택에 쓴다고 적혀 있다 (확인: 명령 grep -n 'Read·Write·Edit' plugins/workflow/commands/workflow-plan.md && grep -n 'react.md' plugins/workflow/commands/workflow-plan.md)
-- [ ] DoD-5 `bash tools/init-test/test-templates.sh`의 FAIL이 02 미완료면 `react.md 없음`·`typescript.md 없음` 두 줄뿐이고 02 완료면 없다 (확인: 명령 bash tools/init-test/test-templates.sh | grep '^FAIL')
-- [ ] DoD-6 로드맵 약속: 샘플 저장소 위치 `C:\intellij\wf-init-test\fe\fixtures\`와 감지 결과 `C:\intellij\wf-init-test\fe\results-01.md`가 있고, 결과에 6개 시나리오(샘플 7개)가 모두 적혀 있다 (확인: 테스트 2.2)
+- [V] DoD-1 `workflow-init.md`의 이름 목록(:40 부근)과 기록 파일 순서 문장(:240 부근)이 모두 `common`, `git`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`, `react`, `typescript` 순서다 (확인: 명령 grep -c 'egov4`, `react`, `typescript`' plugins/workflow/commands/workflow-init.md — 2 이상)
+- [V] DoD-2 6개 시나리오에서 `react`·`typescript` 감지, `next` 알림, 하위 `package.json` 프론트 명령 알림이 2.2의 기대대로 나온다 (확인: 테스트 2.2)
+- [V] DoD-3 스택 질문이 백엔드·프론트엔드로 나뉘어 한 호출에 들어가고, eGov 4.x + JSP + MyBatis + React와 3.x·4.x 혼재 + React에서도 질문당 선택지·호출당 질문이 4개를 넘지 않는다 (확인: 테스트 2.2)
+- [V] DoD-4 `workflow-plan.md`의 규칙 읽기 문장이 Read·Write·Edit 시점과 새 파일 Write 뒤를 말하고, `react.md` 적용 범위 문장을 규칙 선택에 쓴다고 적혀 있다 (확인: 명령 grep -n 'Read·Write·Edit' plugins/workflow/commands/workflow-plan.md && grep -n 'react.md' plugins/workflow/commands/workflow-plan.md)
+- [V] DoD-5 `bash tools/init-test/test-templates.sh`의 FAIL이 02 미완료면 `react.md 없음`·`typescript.md 없음` 두 줄뿐이고 02 완료면 없다 (확인: 명령 bash tools/init-test/test-templates.sh | grep '^FAIL')
+- [V] DoD-6 로드맵 약속: 샘플 저장소 위치 `C:\intellij\wf-init-test\fe\fixtures\`와 감지 결과 `C:\intellij\wf-init-test\fe\results-01.md`가 있고, 결과에 6개 시나리오(샘플 7개)가 모두 적혀 있다 (확인: 테스트 2.2)
 
 ## 7. 리스크 및 고려사항
 - 02가 끝나기 전에 Phase 2를 하면 템플릿 `react.md`·`typescript.md`가 없어 미리보기의 규칙 수·복사가 실패할 수 있다. 판정은 감지·질문·알림(미리보기 전)까지만 하고 적용은 하지 않는다. 템플릿까지 깐 확인은 03이 맡는다. (로드맵 결정 #1)
@@ -189,3 +189,10 @@
 | 2026-12-01 00:38:50 | 항목 | 2.1 완료 — C:\intellij\wf-init-test\fe\build-fixtures.sh로 샘플 7개(fe1~fe7) 생성, 저장소마다 Conventional Commits 10개 |
 | 2026-12-01 00:40:45 | 항목 | 2.2 완료 — run.sh로 샘플 7개 실행(out\*.txt), 6개 시나리오 감지·질문·알림 모두 기대대로, results-01.md에 기록. 커맨드 문서 수정 필요 없음. fe1 프론트엔드 선택지는 템플릿 없음(02 전)으로 바뀌어 나옴 — 03에서 재확인 |
 | 2026-12-01 00:40:45 | Phase | Phase 2 완료 (2/2) |
+| 2026-12-01 00:41:06 | 항목 | DoD-1 확인 — grep -c 이름 순서 2건 |
+| 2026-12-01 00:41:06 | 항목 | DoD-2 확인 — 테스트 2.2: 6개 시나리오 react·typescript 감지, next 알림(fe5), 하위 package.json 알림(fe1·fe3, fe4 dev만이라 없음) 기대대로 |
+| 2026-12-01 00:41:06 | 항목 | DoD-3 확인 — 테스트 2.2: 백엔드·프론트엔드 질문 분리, fe3 백엔드 선택지 4개, fe4 스택 질문 3개(버전·백엔드·프론트엔드) |
+| 2026-12-01 00:41:06 | 항목 | DoD-4 확인 — grep Read·Write·Edit·react.md 모두 workflow-plan.md:200 |
+| 2026-12-01 00:41:06 | 항목 | DoD-5 확인 — test-templates.sh FAIL 2줄(react.md 없음·typescript.md 없음), 02 미완료라 결정 #3대로 충족 |
+| 2026-12-01 00:41:06 | 항목 | DoD-6 확인 — fixtures\ 샘플 7개, results-01.md에 7행(6개 시나리오) |
+| 2026-12-01 00:41:25 | do 종료 | 완료 7건(1.1~2.2), 남음 0건 / 완료 기준 6/6 / 변경 파일 5개(저장소 밖 fe\ 빌더·실행 스크립트·results-01.md 별도) / test-templates.sh 통과 70·실패 2(react.md·typescript.md 없음, 결정 #3), 샘플 7개 감지·질문·알림 통과 / 결정 0건 추가 / 커밋 3회 / 미커밋: 없음 |
