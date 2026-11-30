@@ -1,7 +1,7 @@
 # workflow-init 커맨드 요구사항
 
 - 작성: 2026-11-29 (테스트 결과 반영 8차)
-- 대상 버전: workflow 플러그인 1.9.0
+- 대상 버전: workflow 플러그인 1.10.0
 - 사용: `/workflow:workflow-roadmap @ai-work/requirements/workflow-init.md` (9장의 업무 나누기를 따른다)
 
 ## 1. 목적
@@ -20,7 +20,7 @@
 | F | 기존 코드 적용 범위 | 기준 규칙은 **새로 쓰거나 고치는 코드에만** 적용한다. 기존 코드를 규칙에 맞추려고 요청 범위 밖까지 고치지 않는다. 새 코드에도 기준을 따르지 않기로 한 것만 예외로 등록한다. |
 | G | 결정성 | 같은 템플릿 버전, 같은 스크립트, 같은 선택값 파일이면 어느 프로젝트에서 누가 실행해도 관리 블록 내용이 같아야 한다. 관리 블록과 선택값 파일은 모두 스크립트가 쓴다. 모델은 감지·질문을 하고 정한 값을 스크립트에 넘기기만 하며, 관리 블록 안의 문장을 직접 쓰지 않는다. |
 | H | 다시 실행 | 프로젝트도 플러그인도 바뀌지 않았으면, 다시 실행해도 파일이 바뀌지 않고 질문도 하지 않는다. 그래서 한 번 받은 답은 모두 선택값 파일에 남기고, 감지는 정해진 규칙으로만 한다. |
-| I | 1.9.0 범위 | 단일 모듈 프로젝트만 다룬다. 모노레포·멀티모듈은 감지해서 알리고, 루트 기준으로 진행할지 한 번 묻는다. (R-06, 8장) |
+| I | 1.10.0 범위 | 단일 모듈 프로젝트만 다룬다. 모노레포·멀티모듈은 감지해서 알리고, 루트 기준으로 진행할지 한 번 묻는다. (R-06, 8장) |
 
 ## 3. 요구 항목
 
@@ -31,7 +31,7 @@
 - R-03. 수정 모드의 지시: `선택값 <이름>=<값>`, `명령 <이름>=<값>`, `사실 <이름>=<값>`, `스택 켜기 <스택>`, `스택 끄기 <스택>`, `예외 해제 <규칙 ID>`, `전체 다시 감지`. 지시가 없으면 3.9의 확인만 한다. 지시를 해석할 수 없으면 묻는다. 지시로 바꾼 값 중 감지 대상인 값(빌드 파일로 알 수 있는 선택값, `facts` 감지 값)은 그때의 감지값과 함께 `decisions`에 남긴다. (다음 실행의 재감지가 차이로 보고 다시 묻지 않게)
 - R-04. 대상 CLAUDE.md는 루트 `CLAUDE.md`다. 루트에 없고 `.claude/CLAUDE.md`가 있으면 그 파일을 쓴다. 둘 다 있으면 어느 쪽에 쓸지 묻고 답을 `decisions`에 남긴다.
 - R-05. bash(Windows는 Git Bash)가 없으면 생성·수정 모두 하지 않고 중단한다. 렌더링·해시·선택값 파일 쓰기를 스크립트로만 하기 때문이다. (G) 중단할 때 Git Bash 설치를 안내한다. (bash가 없을 때 직접 세며 진행하는 다른 커맨드와 다르다)
-- R-06. 모노레포·멀티모듈(모듈마다 빌드 파일이 따로 있음)이 감지되면 1.9.0은 다루지 않는다고 알리고, 루트 기준으로 진행할지 중단할지 묻는다. (I) 진행을 고르면 그때의 감지 근거와 함께 `decisions`에 남기고, 근거가 같으면 다시 묻지 않는다.
+- R-06. 모노레포·멀티모듈(모듈마다 빌드 파일이 따로 있음)이 감지되면 1.10.0은 다루지 않는다고 알리고, 루트 기준으로 진행할지 중단할지 묻는다. (I) 진행을 고르면 그때의 감지 근거와 함께 `decisions`에 남기고, 근거가 같으면 다시 묻지 않는다.
 
 ### 3.2 템플릿 형식
 
@@ -61,7 +61,7 @@
 
 - R-16. **선택값**: 프로젝트마다 다른 부분은 정해진 선택지 중 하나로만 고른다. 자유 문장은 받지 않는다. (자유 문장이 필요한 규칙은 `프로젝트 추가 규칙`에 쓴다)
   - 선택지 값은 공백 없는 영문 토큰이다. 화면에 보일 이름은 따로 둔다. (조건 문법이 공백으로 조건을 나누기 때문이다)
-  - 1.9.0 선택값과 딸린 스택: `java`(8/11/17/21/25, Java), `boot`(none/2/3, Spring Boot), `persistence-ns`(javax/jakarta, JPA), `egov`(none/4, eGovFrame), `build`(maven/gradle, Java), `package-style`(layer/feature, Java), `spring-config`(none/xml/java, Spring Framework), `ts-enum`(enum/union, TypeScript), `commit-format`(conventional/project), `branch-format`(default/project), `tools`(checkstyle·spotless·pmd·eslint·prettier·stylelint 중 감지된 것의 목록)
+  - 1.10.0 선택값과 딸린 스택: `java`(8/11/17/21/25, Java), `boot`(none/2/3, Spring Boot), `persistence-ns`(javax/jakarta, JPA), `egov`(none/4, eGovFrame), `build`(maven/gradle, Java), `package-style`(layer/feature, Java), `spring-config`(none/xml/java, Spring Framework), `ts-enum`(enum/union, TypeScript), `commit-format`(conventional/project), `branch-format`(default/project), `tools`(checkstyle·spotless·pmd·eslint·prettier·stylelint 중 감지된 것의 목록)
   - **스택과 선택값**: 딸린 스택이 꺼져 있으면 그 선택값은 `none`(또는 없음)으로 본다. rules 파일은 켠 스택의 것만 만든다. (예: Spring Boot 스택을 끄면 `boot=3`이 감지돼도 Boot 문장을 그리지 않는다. eGovFrame 스택을 켜야 `egov.md`를 만든다)
   - **선택지 밖의 감지값**(예: Java 7, Boot 1.x): 가장 가까운 선택지를 추천해 묻고, 감지값과 함께 `decisions`에 남긴다. (감지하는 업무 04의 일)
   - 선택값 이름·선택지·딸린 스택과 스택 이름(토큰)은 업무 01이 확정한다. 렌더러가 조건 판정과 "딸린 스택이 꺼지면 `none`"을 적용하기 때문이다. 뒤 업무가 새 선택값이 필요하면 로드맵 수정으로 01의 약속을 바꾼다.
@@ -137,7 +137,7 @@
   | TypeScript | `tsconfig.json`, `typescript` 의존성 |
 
   - eGovFrame 4.x의 groupId·버전·패키지 이름은 감지를 만드는 업무(04)가 eGovFrame 공식 문서로 확인하고, eGov 템플릿 업무(07)에 넘긴다.
-  - eGovFrame 3.x 이하가 감지되면 1.9.0은 다루지 않는다고 알리고 eGovFrame 스택을 켜지 않고 진행한다. (Spring Framework 규칙은 그대로 적용된다)
+  - eGovFrame 3.x 이하가 감지되면 1.10.0은 다루지 않는다고 알리고 eGovFrame 스택을 켜지 않고 진행한다. (Spring Framework 규칙은 그대로 적용된다)
 - R-31. 감지는 정해진 규칙으로만 한다. (H) 명령 `facts` 감지 값은 빌드 도구별로 정한 명령과 `package.json` scripts의 정한 키(`build`, `test`, `lint`, `start`/`dev`)에서만 읽는다. 감지 규칙 표는 업무 04가 정한다.
 - R-32. 감지된 스택만 선택지로 보여 주고(근거 `path:line`과 함께) AskUserQuestion(multiSelect)으로 적용할 스택을 확인받는다. 질문 하나의 선택지는 4개까지이므로, 4개를 넘으면 계열별(Java·Spring 계열 / 데이터·화면 계열)로 질문을 나눈다. 끈 스택은 `decisions`에 남긴다.
 - R-33. 선택값과 `facts`를 채운다.
@@ -152,7 +152,7 @@
 
 ### 3.7 rules 파일
 
-- R-37. 1.9.0 rules 파일 (이 표의 순서가 `기술별 규칙`·`stacks` 목록의 순서다)
+- R-37. 1.10.0 rules 파일 (이 표의 순서가 `기술별 규칙`·`stacks` 목록의 순서다)
 
   | 규칙 파일 | 내용 | `paths` 기본 패턴 (예) |
   |-----------|------|------------------------|
@@ -231,7 +231,7 @@
 
 ### 3.11 배포
 
-- R-59. 버전을 1.9.0으로 올린다. (`plugin.json`, marketplace의 두 곳)
+- R-59. 버전을 1.10.0으로 올린다. (`plugin.json`, marketplace의 두 곳)
 - R-60. README를 갱신한다: 커맨드 표, 공통 파일 표(`templates/init/`, `scripts/init-block.sh`), `## 흐름`에 init을 언제 실행하는지, `git 처리`의 시점 표에 init 행, bash가 없을 때 init만 중단한다는 것, 내장 `/init`과의 차이(A), 통일 관리 방식(B·G·H), 관리 블록 규칙(C), 규칙 ID별 출처 표(R-15). 템플릿 형식 절과 `Claude Code 확인 결과` 절은 업무 01이 쓰고, 업무 09는 그 두 절을 두고 나머지를 더한다.
 - R-61. `plugin.json`의 description·keywords와 marketplace의 plugin description(커맨드 나열)에 init·rules를 넣는다. (marketplace에는 keywords 칸이 없다)
 
@@ -303,17 +303,17 @@
   - push·PR 단계는 넣지 않는다.
   - 개인 파일(`~/.claude/`, `CLAUDE.local.md`)은 만들거나 고치지 않는다.
   - checkstyle·eslint 같은 도구 설정 파일은 만들지 않는다. (R-14)
-- 후속 후보 (1.9.0 이후)
+- 후속 후보 (1.10.0 이후)
   - 모노레포·멀티모듈 (모듈별 스택·선택값·`facts`, 모듈별 rules 파일)
   - eGovFrame 3.x
-  - 1.9.0 이후 템플릿: JavaScript, CSS/SCSS, Vue, Thymeleaf, SQL 마이그레이션, 테스트 코드, 빌드 파일, Kotlin
+  - 1.10.0 이후 템플릿: JavaScript, CSS/SCSS, Vue, Thymeleaf, SQL 마이그레이션, 테스트 코드, 빌드 파일, Kotlin
   - 포맷 도구가 없는 프로젝트에 네이버 핵데이 checkstyle·포매터 설정을 넣는 것
   - `workflow-status`에서 CLAUDE.md·rules가 없으면 init을 제안하는 것
   - 설계 skill(`db-design`·`api-design`·`ui-design`)이 `따른 관례`를 찾을 때 rules를 근거로 쓰는 것
 
 ## 9. 업무 나누기 (로드맵)
 
-로드맵 브랜치 하나에서 아래 행 순서로 진행하고, 모든 업무가 끝나면 1.9.0으로 한 번 배포한다. 업무 번호는 식별용이고 진행 순서는 행 순서와 `선행`이다. (10은 04를 나누며 생긴 번호다)
+로드맵 브랜치 하나에서 아래 행 순서로 진행하고, 모든 업무가 끝나면 1.10.0으로 한 번 배포한다. 업무 번호는 식별용이고 진행 순서는 행 순서와 `선행`이다. (10은 04를 나누며 생긴 번호다)
 
 | 업무 | 내용 | 요구 항목 | 선행 |
 |------|------|-----------|------|
@@ -326,7 +326,7 @@
 | 06 수정 모드 | 블록 판정, 유지, 재감지, 스택 변경, 지시 처리, 예외 해제 | R-03의 지시 처리 부분, R-47의 수정 모드 경고 부분, R-48~R-53, 7장 `수정 모드` | 05 |
 | 07 Java 계열 템플릿 | `java.md`(네이버 핵데이), `spring-boot.md`, `spring-framework.md`, `egov.md`(4.x)와 각 출처 확인 | R-37의 해당 4행, 6장의 해당 4행, 7장 `템플릿` | 05 |
 | 08 데이터·화면 템플릿 | `mybatis.md`, `jpa.md`, `jsp.md`, `typescript.md`와 각 출처 확인 | R-37의 해당 4행, 6장의 해당 4행, 7장 `템플릿` | 05 |
-| 09 연동·배포 | 기존 커맨드 연동, README(출처 표 포함), 1.9.0 배포 | R-54~R-61, 7장 `연동` | 06, 07, 08 |
+| 09 연동·배포 | 기존 커맨드 연동, README(출처 표 포함), 1.10.0 배포 | R-54~R-61, 7장 `연동` | 06, 07, 08 |
 
 - 모든 업무가 따르는 기준: 2장 A~I, 8장의 금지.
 - 템플릿을 쓰는 업무(01의 시험용 템플릿, 03, 07, 08)가 따르는 기준: R-15.

@@ -18,7 +18,10 @@ for a in "$@"; do
   prev=$a
 done
 cat > /dev/null   # 표준 입력의 프롬프트를 읽어 버린다
+# 실제 Codex처럼 머리에 제공자·모델을 찍는다. (-m이 없으면 설정의 기본 모델)
+printf -- '--------\nmodel: %s\nprovider: openai\n--------\n' "${model:-fake-default}"
 echo "user prompt echo: secret-file-content"   # 원래 출력에 파일 내용이 섞이는 상황
+echo "model: from-prompt"                       # 머리 밖의 같은 모양 줄은 무시돼야 한다
 case "$FAKE_MODE" in
   ok)      echo '{"findings":[{"location":"1.1","problem":"p","evidence":"e","severity":"중간","action":"사용자에게 물을 것"},{"location":"DoD-1","problem":"p","evidence":"e","severity":"낮음","action":"묻지 않고 고침"}]}' > "$out" ;;
   empty)   : > "$out" ;;
@@ -47,7 +50,7 @@ go() { # 모드, 추가 환경 변수...
 left() { ls -d "$tmp/t"/workflow-codex.* 2>/dev/null | wc -l | tr -d ' '; }
 gone() { [ "$(left)" = 0 ] && ok "$1: 임시 폴더 지움" || bad "$1: 임시 폴더가 남음"; }
 
-go ok; check "성공" 0 '^OK .+findings\.json 2 [0-9]+$'
+go ok; check "성공 (실제 모델 보고)" 0 '^OK .+findings\.json 2 [0-9]+ openai/gpt-6\.2-astra$'
 json=$(echo "$out" | awk '{print $2}')
 [ -s "$json" ] && grep -q '"findings"' "$json" && ok "결과 JSON 남음" || bad "결과 JSON 없음"
 [ ! -e "$(dirname "$json")/codex.log" ] && ok "성공 시 로그 삭제" || bad "성공 시 로그가 남음"
@@ -59,8 +62,12 @@ go autherr; check "인증 실패" 1 '^FAIL [0-9]+ codex 실행 실패\(종료 �
 go limit;   check "사용량 한도 → 짧은 사유" 1 '^FAIL [0-9]+ 사용량 한도 \(다시 가능: Nov 27th, 2026 3:04 AM\)$'
 [[ "$out" != *http* ]] && ok "사유에 URL 없음" || bad "사유에 URL이 남음: $out"
 go slow WORKFLOW_CODEX_TIMEOUT=1; check "시간 초과" 12 '^FAIL [0-9]+ 시간 초과\(1초\)$'; gone "시간 초과"
-go model;   check "모델 사용 불가 → 기본 모델로 재실행" 0 '^OK .+ 0 [0-9]+$'
-go ok WORKFLOW_CODEX_MODEL=; check "모델 빈 값" 0 '^OK '
+go model;   check "모델 사용 불가 → 기본 모델로 재실행" 0 '^OK .+ 0 [0-9]+ openai/fake-default$'
+go model WORKFLOW_CODEX_MODEL=pinned-model; check "고정 모델 사용 불가 → 다시 하지 않음" 1 '^FAIL [0-9]+ codex 실행 실패'; gone "고정 모델"
+go ok WORKFLOW_CODEX_MODEL=pinned-model; check "고정 모델 성공" 0 '^OK .+ openai/pinned-model$'
+go ok WORKFLOW_CODEX_MODEL=; check "모델 빈 값" 0 '^OK .+ openai/fake-default$'
+go ok WORKFLOW_CODEX=off; check "프로젝트 설정으로 꺼짐" 11 '^SKIP 프로젝트 설정으로 꺼짐'; gone "꺼짐"
+go ok WORKFLOW_CODEX=ask; check "WORKFLOW_CODEX=ask는 그대로 실행" 0 '^OK '
 
 if PATH="/usr/bin:/bin" command -v codex >/dev/null 2>&1; then
   echo "SKIP 미설치 시험 (/usr/bin에 codex가 있음)"

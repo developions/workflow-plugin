@@ -3,11 +3,14 @@
 # 사용: run.sh <저장소 루트> <계획서 경로(저장소 기준)>
 # 출력은 한 줄뿐이다. Codex의 원래 출력(읽은 파일 내용이 섞인다)은 임시 폴더의 로그로만 보내고,
 # 끝나면 로그를 지운다. (실패해도 사유 한 줄만 출력하고 임시 폴더를 지운다)
-#   OK <결과 JSON 경로> <지적 수> <초>     — 결과 JSON이 든 임시 폴더는 읽은 쪽이 지운다
+#   OK <결과 JSON 경로> <지적 수> <초> <제공자/모델>  — 결과 JSON이 든 임시 폴더는 읽은 쪽이 지운다
 #   SKIP <사유>
 #   FAIL <초> <사유>
-# 종료 코드: 0 성공 / 10 codex 명령 없음 / 12 시간 초과 / 13 응답 형식 오류 / 1 그 밖 실패(인증·사용량·설정 등)
-# 환경 변수: WORKFLOW_CODEX_MODEL(기본 gpt-6.2-astra, 빈 값이면 Codex 설정의 기본 모델),
+# 종료 코드: 0 성공 / 10 codex 명령 없음 / 11 프로젝트 설정으로 꺼짐 / 12 시간 초과 / 13 응답 형식 오류
+#            / 1 그 밖 실패(인증·사용량·설정·고정 모델 사용 불가 등)
+# 환경 변수: WORKFLOW_CODEX(off면 보내지 않는다. 프로젝트 .claude/settings.json의 env에 둔다),
+#            WORKFLOW_CODEX_MODEL(없으면 gpt-6.2-astra이고, 계정에서 못 쓰면 Codex 기본 모델로 한 번 다시 한다.
+#              값을 지정하면 그 모델로 고정하고 다른 모델로 바꿔 다시 하지 않는다. 빈 값이면 Codex 설정의 기본 모델),
 #            WORKFLOW_CODEX_EFFORT(기본 high), WORKFLOW_CODEX_TIMEOUT(초, 기본 480)
 set -u
 
@@ -19,6 +22,10 @@ if [ -z "$repo" ] || [ -z "$plan" ]; then
   echo "FAIL 0 인자 부족 (사용: run.sh <저장소 루트> <계획서 경로>)"
   exit 1
 fi
+if [ "${WORKFLOW_CODEX:-}" = off ]; then
+  echo "SKIP 프로젝트 설정으로 꺼짐 (WORKFLOW_CODEX=off)"
+  exit 11
+fi
 if ! command -v codex >/dev/null 2>&1; then
   echo "SKIP codex 명령 없음"
   exit 10
@@ -28,6 +35,8 @@ fi
 native() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
 
 model=${WORKFLOW_CODEX_MODEL-gpt-6.2-astra}
+# 프로젝트가 모델을 지정했으면(빈 값이 아닌 WORKFLOW_CODEX_MODEL) 그 모델로 고정한다.
+pinned=; [ -n "${WORKFLOW_CODEX_MODEL:-}" ] && pinned=1
 effort=${WORKFLOW_CODEX_EFFORT:-high}
 limit=${WORKFLOW_CODEX_TIMEOUT:-480}
 
@@ -57,8 +66,8 @@ run_codex() {
 start=$(date +%s)
 if [ -n "$model" ]; then
   run_codex -m "$model"; rc=$?
-  # 지정한 모델을 이 계정에서 쓸 수 없으면 Codex 설정의 기본 모델로 한 번만 다시 한다.
-  if [ $rc -ne 0 ] && [ $rc -ne 124 ] && grep -qiE "model is not supported|model .*not found|unknown model|does not exist" "$log"; then
+  # 기본 모델을 이 계정에서 쓸 수 없으면 Codex 설정의 기본 모델로 한 번만 다시 한다. (고정 모델이면 하지 않는다)
+  if [ -z "$pinned" ] && [ $rc -ne 0 ] && [ $rc -ne 124 ] && grep -qiE "model is not supported|model .*not found|unknown model|does not exist" "$log"; then
     echo "--- $model 사용 불가, 기본 모델로 다시 실행 ---" >> "$log"
     run_codex; rc=$?
   fi
@@ -87,6 +96,11 @@ if [ $rc -ne 0 ]; then fail 1 "$(reason_of)"; fi
 if [ ! -s "$out" ] || ! grep -q '"findings"' "$out"; then fail 13 "응답 형식 오류(빈 출력 또는 findings 없음)"; fi
 
 n=$(grep -o '"location"' "$out" | wc -l | tr -d ' ')
+# 실제로 쓴 제공자·모델은 Codex 출력 머리(`--------` 두 줄 사이)의 `provider:`·`model:` 줄에서 읽는다.
+# (다시 실행했으면 마지막 머리. 머리 밖의 프롬프트·파일 내용은 보지 않는다)
+head_val() { awk -v k="$1:" '/^--------$/{h=!h; next} h && $1==k {v=$2} END{print v}' "$log"; }
+used_model=$(head_val model)
+used_provider=$(head_val provider)
 rm -f "$log" "$prompt"
-echo "OK $(native "$out") $n $sec"
+echo "OK $(native "$out") $n $sec ${used_provider:-unknown}/${used_model:-unknown}"
 exit 0
