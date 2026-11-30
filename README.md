@@ -180,12 +180,12 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
 - **기록 파일** `.claude/workflow-init.yaml`: 켠 스택과 끈 스택만 남긴다. 끈 스택을 다시 켜려면 `off`에서 지우고 다시 실행한다.
 - **승인 창은 많아야 한 번**: 커맨드는 `.claude/` 아래 쓰기(폴더, 복사, 삭제, 기록 파일)를 셸 명령 하나로 묶는다. 권한 설정이 셸 명령마다 승인을 묻더라도 창은 한 번만 뜨고, 거부하면 아무것도 쓰지 않고 멈춘다. (일부만 쓰이지 않는다)
 - **커밋되지 않은 규칙 파일**: 앞선 실행이 커밋하지 못했거나 사람이 깔아 두고 커밋하지 않은 규칙 파일·기록 파일은 내용이 같아도 이번 커밋에 넣는다. (빼면 규칙이 다른 사람에게 가지 않는다)
-- **다루지 않는 것**: eGovFrame 2.x 이하·5.x(알림만), iBATIS 전용 규칙, 멀티모듈의 모듈별 규칙(루트 기준으로만 깐다), Spring Boot·JPA·TypeScript 템플릿, 포맷 규칙(포매터 설정의 몫). 다음 단계는 `ai-work/requirements/workflow-init-mvp.md` 8장.
+- **다루지 않는 것**: eGovFrame 2.x 이하·5.x(알림만), iBATIS 전용 규칙, 멀티모듈의 모듈별 규칙(루트 기준으로만 깐다), Spring Boot·JPA·TypeScript 템플릿, 포맷 규칙(포매터 설정의 몫. 1.14.0부터 `java.md`는 포매터 설정이 없을 때의 들여쓰기·줄 너비·중괄호 기준과 3.4·3.5만 둔다). 다음 단계는 `ai-work/requirements/workflow-init-mvp.md` 8장.
 - 템플릿을 고치면 그 파일의 `tv`를 올리고 `bash tools/init-test/test-templates.sh`로 형식(100줄 이내, 규칙 ID 중복·접두어, 표시 줄 위치, egov3·egov4 번호 일치)을 확인한다. 한 번 쓴 규칙 ID는 다른 규칙에 다시 쓰지 않고, 없앤 ID는 파일 끝 `없앤 규칙:` 줄에 남긴다.
 
 ### 규칙 출처
 
-규칙 문장은 출처 문서를 옮기지 않고 직접 썼다. 출처가 없는 규칙은 `workflow 기준`이다. (2026-11-30 확인. 1.13.0에서 Claude·Codex 교차 검토로 더한 규칙 중 MYBATIS-011·016~019, JAVA-040~043은 `workflow 기준`이다)
+규칙 문장은 출처 문서를 옮기지 않고 직접 썼다. 출처가 없는 규칙은 `workflow 기준`이다. (2026-11-30 확인. 1.13.0에서 Claude·Codex 교차 검토로 더한 규칙 중 MYBATIS-011·016~019, JAVA-040~043은 `workflow 기준`이다. 1.14.0의 JAVA-050 중 기존 파일의 포맷을 따르는 부분도 `workflow 기준`이다)
 
 | 템플릿 | 출처 | 버전·확인 | 라이선스 |
 |--------|------|-----------|----------|
@@ -193,7 +193,7 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
 | `common.md` | [OWASP Top 10 2025](https://top10.owasp.org/2025/) — A01 Broken Access Control (COMMON-016) | 2025 | CC BY 3.0 |
 | `common.md` | [Spring Framework Reference — Using @Transactional](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html) (proxy mode, rollback 규칙. COMMON-033·034) / [Rolling Back a Declarative Transaction](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/rolling-back.html) / [@InitBinder](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-initbinder.html)(COMMON-018) | 7.1 문서 | 페이지에 표시 없음 |
 | `git.md` | [Pro Git 2판](https://git-scm.com/book/en/v2) — Contributing to a Project(Commit Guidelines: 제목 50자 안팎, 명령형. GIT-003), Rebasing(The Perils of Rebasing. GIT-002) / [git-commit 문서](https://git-scm.com/docs/git-commit) `--amend`(GIT-002). GIT-001과 GIT-003의 마침표·한국어 표기는 workflow 기준 | 2판 웹 문서 | 페이지에 표시 없음 |
-| `java.md` | [네이버 캠퍼스 핵데이 Java 코딩 컨벤션](https://naver.github.io/hackday-conventions-java/) 1.1, 2.1~2.13, 3.1~3.3, 3.6~3.9, 5.4 (포맷 규칙 4·6·7·8장과 1.2·1.3·3.4·3.5·5.1~5.3은 뺐다) | v1.2.0 (2020-07-24) | 저장소에 라이선스 없음 — 절 번호만 참조하고 문장은 직접 씀 |
+| `java.md` | [네이버 캠퍼스 핵데이 Java 코딩 컨벤션](https://naver.github.io/hackday-conventions-java/) 1.1, 2.1~2.13, 3.1~3.9, 5.4, 그리고 포맷 규칙 중 4.1·4.2·5.1·5.2·6.1(JAVA-050, 포매터 설정이 없을 때 새 파일에만) (나머지 포맷 규칙 4.3, 6.2~6.4, 7·8장과 1.2·1.3·5.3은 포매터에 맡겨 뺐다) | v1.2.0 (2020-07-24) | 저장소에 라이선스 없음 — 절 번호만 참조하고 문장은 직접 씀 |
 | `mybatis.md` | [MyBatis 3](https://mybatis.org/mybatis-3/) — Mapper XML(String Substitution, select, Result Maps, insert/update/delete), Dynamic SQL(if, choose, trim/where/set, foreach), Getting Started(namespaces), Java API(`@Param`. MYBATIS-007). [MyBatis-Spring](https://mybatis.org/spring/transactions.html) — Transactions | 3.5.19 | 코드 Apache 2.0, 문서는 표시 없음 |
 | `jsp.md` | [Jakarta Standard Tag Library 3.0](https://jakarta.ee/specifications/tags/3.0/) 4.2 `c:out`, 15.5 `fn:escapeXml` / [Jakarta Server Pages 4.0](https://jakarta.ee/specifications/pages/4.0/) 1.1, 3.3.3 / OWASP XSS Prevention(JavaScript·HTML Attribute·URL Contexts), DOM based XSS Prevention, CSRF Prevention / [Spring JSP 태그 라이브러리](https://docs.spring.io/spring-framework/reference/web/webmvc-view/mvc-jsp.html) `escapeBody`(JSP-003). JSTL 7.5 `c:url`(JSP-013) | 3.0 (2022), 4.0 (2024) | Eclipse Foundation Specification License / CC BY-SA 4.0 |
 | `egov4.md` | [eGovFrame 실행환경](https://github.com/eGovFramework/egovframe-runtime) v4.3.2-Final 소스(EgovAbstractServiceImpl, psl.dataaccess, idgnr, cmmn.exception), [공식 웹 샘플](https://github.com/eGovFramework/egovframe-web-sample) v4.3.0(패키지 구조, SampleMapper, context-mapper·transaction.xml, dispatcher-servlet.xml) | 4.3.x | Apache 2.0 |

@@ -2,12 +2,12 @@
 paths:
   - "**/*.java"
 ---
-<!-- workflow-init: java tv=2 -->
+<!-- workflow-init: java tv=3 -->
 # Java 코딩 규칙
 
 출처: 네이버 캠퍼스 핵데이 Java 코딩 컨벤션 v1.2.0(괄호 안 번호는 그 문서의 절. 문장은 직접 썼다), workflow 기준
 
-이 파일은 workflow 플러그인이 관리한다. 고치지 않는다. 프로젝트만의 규칙과 예외는 `.claude/rules/project.md` 같은 다른 파일에 규칙 ID를 들어 쓴다. 들여쓰기·줄 길이·공백 같은 포맷은 프로젝트의 포매터 설정을 따르고 여기서 다루지 않는다. 특정 Java 버전에서만 쓸 수 있는 기능을 요구하는 규칙은 두지 않는다.
+이 파일은 workflow 플러그인이 관리한다. 고치지 않는다. 프로젝트만의 규칙과 예외는 `.claude/rules/project.md` 같은 다른 파일에 규칙 ID를 들어 쓴다. 포맷은 `포맷` 절의 규칙만 두고, 그 밖의 공백·빈 줄·import 순서는 프로젝트의 포매터 설정과 IDE 자동 정리에 맡긴다. 특정 Java 버전에서만 쓸 수 있는 기능을 요구하는 규칙은 두지 않는다.
 
 ## 이름
 
@@ -52,5 +52,13 @@ paths:
 - **JAVA-041** 코드에서 직접 연 파일·네트워크 스트림과 JDBC 자원은 예외가 나도 닫히게 한다. (`finally` 또는 프로젝트의 자원 해제 유틸) 프레임워크가 관리하는 자원은 직접 닫지 않는다. (workflow 기준)
 - **JAVA-042** 금액처럼 10진 값이 정확해야 하는 계산에 `float`·`double`을 쓰지 않고 `BigDecimal`이나 정수 최소 단위를 쓴다. `BigDecimal`은 문자열이나 정수로 만들고 `new BigDecimal(double)`을 쓰지 않는다. 나눗셈에는 자릿수와 반올림 방식을 지정한다. (workflow 기준)
 - **JAVA-043** 문자열 내용을 `==`·`!=`로 비교하지 않고 `equals`로 비교한다. (workflow 기준)
+
+## 포맷
+
+- **JAVA-050** 프로젝트에 Java 포매터 설정(IDE 포매터 설정 파일, `.editorconfig`, Checkstyle 설정)이 있으면 들여쓰기·줄 너비·중괄호 위치는 그 설정을 따른다. 설정이 없으면, 기존 파일을 고칠 때는 그 파일이 쓰는 들여쓰기 문자·크기와 중괄호 위치를 따라 고친 줄만 다른 포맷이 되지 않게 하고, 새 파일은 하드탭(탭 크기 4), 줄 너비 120자, K&R 중괄호로 쓴다. K&R 중괄호는 여는 중괄호를 줄 끝에 두고, `else`·`catch`·`finally`와 `do-while`의 `while`을 닫는 중괄호와 같은 줄에 쓰는 방식이다. (4.1, 4.2, 5.1, 5.2, 6.1. 기존 파일을 따르는 부분은 workflow 기준)
+- **JAVA-051** 한 줄에는 문장을 하나만 쓴다. (3.5)
+  - 좋은 예: `count++;` 다음 줄에 `total += price;` / 나쁜 예: `count++; total += price;`
+- **JAVA-052** 클래스·인터페이스·메서드·생성자에 붙는 애너테이션은 하나마다 줄을 바꿔 쓴다. 파라미터가 없는 애너테이션 하나만 붙을 때는 선언과 같은 줄에 둘 수 있다. (3.4)
+  - 좋은 예: `@Override public String toString()` / 나쁜 예: `@Transactional(readOnly = true) @Override public List<UserVO> selectUserList(...)`
 
 없앤 규칙: 없음
