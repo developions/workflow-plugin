@@ -1,0 +1,142 @@
+# workflow 플러그인 빠른 시작
+
+처음 쓰는 사람을 위한 문서다. 설치하고 작은 작업 하나를 끝까지 해 보는 데 필요한 것만 담았다. 커맨드의 세부 동작과 규칙은 [README](README.md)에 있다.
+
+## 이 플러그인이 하는 일
+
+요구사항을 말하면 Claude Code가 **작업계획서를 먼저 쓰고, 그 계획서대로 구현하고, 브라우저로 검증한다.** 묻고 답한 내용, 진행 상황, 커밋이 모두 계획서(`ai-work/`)에 남는다. 그래서 `/clear`를 하거나 다음 날 이어서 해도, 다른 사람이 이어받아도 맥락이 끊기지 않는다.
+
+```
+workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─▶ workflow-usecase-plan ─▶ workflow-usecase-do
+ 계획서 작성        계획서 리뷰                    구현            브라우저 검증 시나리오      시나리오 실행
+```
+
+## 1. 준비물
+
+| 항목 | 필수 | 확인 방법 |
+|------|------|-----------|
+| Claude Code | 필수 | `claude --version` |
+| Git, 작업할 저장소 | 필수 | 커맨드가 브랜치를 만들고 커밋한다 |
+| Git Bash (Windows만) | 권장 | `bash --version`. 없어도 동작하지만 진행률 확인 스크립트를 못 쓴다 |
+| Playwright MCP | 브라우저 검증(`workflow-usecase-do`)을 쓸 때 | Claude Code에서 `/mcp`로 `playwright`가 연결돼 있는지 확인. 없으면 `claude mcp add playwright -- npx @playwright/mcp@latest` |
+| Codex CLI | 선택 | 계획서 교차 리뷰에 쓴다. 없으면 묻지 않고 넘어간다. **회사 정책상 외부 모델 사용이 허용될 때만 설치한다** |
+
+## 2. 설치
+
+### 팀 프로젝트에 이미 설정되어 있으면
+
+저장소의 `.claude/settings.json`에 플러그인이 등록되어 있으면, 그 저장소에서 Claude Code를 열고 폴더 신뢰를 승인할 때 설치 안내가 나온다. 안내대로 설치한 뒤 재시작하거나 `/reload-plugins`를 실행한다.
+
+### 직접 설치
+
+```
+/plugin marketplace add developions/workflow-plugin
+/plugin install workflow@workspace-workflow
+/reload-plugins
+```
+
+`/workflow:`를 입력했을 때 `workflow-plan` 등이 목록에 보이면 설치된 것이다.
+
+### 팀 프로젝트에 등록하기 (프로젝트 담당자)
+
+적용할 프로젝트의 `.claude/settings.json`에 넣고 커밋한다. `permissions`는 커맨드가 커밋할 때마다 실행 승인을 묻지 않게 하는 설정이다.
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "workspace-workflow": { "source": { "source": "github", "repo": "developions/workflow-plugin" } }
+  },
+  "enabledPlugins": { "workflow@workspace-workflow": true },
+  "permissions": {
+    "allow": ["Bash(git add:*)", "Bash(git commit:*)"]
+  }
+}
+```
+
+## 3. 첫 작업 따라하기
+
+작은 기능 하나로 해 본다. 아래는 "로그인 5회 실패 시 계정 10분 잠금"을 예로 든 흐름이다. **커맨드는 `/`로 직접 입력해야만 실행된다.** 대화로 "계획 세워 줘"라고 하면 실행되지 않는다.
+
+### ① 계획서 만들기
+
+```
+/workflow:workflow-plan 로그인 5회 연속 실패 시 계정을 10분간 잠근다
+```
+
+- Claude가 코드를 살펴본 뒤 애매한 점(잠금 해제 방식, 오류 문구 등)을 선택지로 묻는다. 구현 방법이 갈리면 설계안 2~3개를 보여 주고 고르게 한다.
+- 작업 브랜치 이름을 추천하고 만든다. (예: `feature/login-lock`)
+- 결과: `ai-work/plans/YYMMDD/HHMISS_login-lock.md` 계획서가 만들어지고 작업 브랜치에 커밋된다.
+- 요구사항이 길면 문서로 써 두고 `@`로 넘긴다: `/workflow:workflow-plan @docs/login-lock.md`
+
+### ② (선택) 계획서 리뷰
+
+```
+/workflow:workflow-plan-review @ai-work/plans/YYMMDD/HHMISS_login-lock.md
+```
+
+DB·API·화면이 함께 바뀌는 등 범위가 크면 ①의 완료 보고가 리뷰를 권한다. 작은 작업이면 건너뛴다.
+
+### ③ 구현
+
+```
+/workflow:workflow-do @ai-work/plans/YYMMDD/HHMISS_login-lock.md
+```
+
+- 계획서의 작업항목을 순서대로 구현하고, 항목마다 계획서에 `[~]`(진행 중) → `[V]`(완료)를 표시한다.
+- 시작 전에 계획서에 남은 미결 사항을 묻는다.
+- Phase가 끝날 때마다 커밋한다. 코드를 바꾸는 계획은 마지막에 `/simplify`와 `/code-review`로 정리·리뷰한다.
+- 중간에 멈췄으면 **같은 커맨드를 다시 실행하면 이어서 한다.** 특정 항목만 하려면 뒤에 붙인다: `... 2.1` 또는 `... Phase 2`
+
+### ④ 브라우저 검증 (화면이 있는 작업)
+
+```
+/workflow:workflow-usecase-plan @ai-work/plans/YYMMDD/HHMISS_login-lock.md
+/workflow:workflow-usecase-do @ai-work/usecases/YYMMDD/HHMISS_login-lock.md
+```
+
+- 처음 한 번은 접속 URL·서버 기동 방법을 묻고 `ai-work/usecase-env/environment.yaml`에 저장한다. 다음부터는 묻지 않는다.
+- 로그인 계정은 `ai-work/usecase-env/accounts.yaml`에 **직접** 넣는다. 이 파일은 커밋되지 않는다. 비밀번호를 대화창에 입력하지 않는다.
+- **테스트 전용 계정만 쓴다.** 브라우저에 입력한 값은 모델에 전달되고, 증적 스크린샷에도 찍힐 수 있다.
+- 실패하면 소스를 고치지 않고 보고만 한다. `workflow-do`로 고친 뒤 실패한 UC만 다시 실행한다.
+
+### 다음에 뭘 해야 할지 모르겠으면
+
+```
+/workflow:workflow-status
+```
+
+계획서별 브랜치, 진행률, 미결 항목과 **다음에 실행할 커맨드**를 보여 준다. 아무것도 바꾸지 않는다.
+
+각 커맨드의 완료 보고는 `` 다음: `<커맨드>` `` 한 줄로 끝난다. 입력창에 그 커맨드가 회색으로 제안되면 Tab으로 받아 바로 실행할 수 있다.
+
+## 4. 알아 둘 규칙
+
+- **작업 브랜치에서는 묻지 않고 커밋한다.** 기본 브랜치(`main`, `develop` 등)에서 실행하면 커밋마다 묻는다. 작업은 작업 브랜치에서 하는 것을 권한다.
+- **push는 하지 않는다.** push와 PR은 직접 한다.
+- **물어본 답은 모두 계획서 `2. 결정 사항`에 남는다.** 대화창에 직접 입력한 지시도 남는다. 계획서만 보면 왜 그렇게 만들었는지 알 수 있다.
+- **계획서를 손으로 고쳐도 된다.** 다음 커맨드가 바뀐 내용을 읽고 반영한다.
+- 계획서는 작업 브랜치에 커밋된다. 다른 브랜치에서 커맨드를 실행하면 계획서가 있는 브랜치로 전환할지 묻는다.
+
+## 5. 큰 작업은 로드맵으로
+
+새 프로젝트 생성, 기능 여러 개처럼 계획서 하나에 담기 어려우면 먼저 업무로 나눈다.
+
+```
+/workflow:workflow-roadmap @docs/requirements/v1.md
+/workflow:workflow-plan @ai-work/roadmaps/YYMMDD_v1/01_scaffold.md
+/workflow:workflow-do @<계획서>
+...업무마다 반복
+```
+
+## 6. 자주 묻는 것
+
+| 상황 | 할 일 |
+|------|-------|
+| `/workflow:`를 입력해도 커맨드가 안 보인다 | `/reload-plugins` 또는 Claude Code 재시작. 그래도 없으면 `/plugin`에서 `workflow`가 설치·사용 상태인지 확인 |
+| 새 버전을 받고 싶다 | `/plugin marketplace update workspace-workflow` → `/reload-plugins`. 무엇이 바뀌었는지는 [CHANGELOG](CHANGELOG.md) |
+| 작업이 중간에 끊겼다 | 같은 커맨드를 다시 실행한다. 계획서의 `[~]` 항목부터 이어서 할지 묻는다 |
+| 어디까지 했는지 모르겠다 | `/workflow:workflow-status` |
+| `git add`·`git commit` 승인을 계속 묻는다 | 2장의 `permissions` 설정을 프로젝트에 넣는다 |
+| Codex로 보낼지 묻는다 | 기본은 `보내지 않음`. 보내면 계획서와 소스가 Codex 설정의 모델 제공자(기본 OpenAI)로 전송된다 |
+| `workflow-usecase-do`가 Playwright가 없다며 멈춘다 | 1장의 Playwright MCP 설치 후 재시작 |
+| 구현 결과가 계획과 다르다 | `workflow-do`에 고칠 내용을 덧붙여 실행한다: `/workflow:workflow-do @<계획서> 잠금 시간을 30분으로 바꾼다`. 계획서에 항목을 추가할지 묻고 진행한다 |

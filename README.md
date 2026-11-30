@@ -2,6 +2,9 @@
 
 작업계획서 생성 → 리뷰 → 구현 → Playwright MCP usecase 계획 → usecase 실행까지 이어지는 Claude Code 플러그인. 큰 작업은 로드맵으로 업무를 나눈 뒤 업무마다 이 흐름을 반복한다.
 
+- 처음 쓴다면 [빠른 시작](QUICKSTART.md)부터 본다. 이 README는 커맨드의 세부 동작과 규칙을 다룬다.
+- 버전별 변경 사항은 [CHANGELOG](CHANGELOG.md)에 있다.
+
 ## 설치
 
 ```
@@ -34,6 +37,7 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
    - `.claude-plugin/marketplace.json`의 `metadata.version`과 `plugins[].version`
    - 기준: 커맨드·skill·agent의 동작이 바뀌면 minor(`1.1.0` → `1.2.0`), 문구 수정·버그 수정만이면 patch(`1.1.0` → `1.1.1`). 이전 계획서와 호환되지 않게 형식을 바꾸면 major.
    - 새 커맨드·skill·agent를 추가했으면 `marketplace.json`·`plugin.json`의 `description`도 함께 고친다.
+   - `CHANGELOG.md` 맨 위에 같은 버전 번호로 절을 추가한다. 계획서 템플릿·규칙 블록이 바뀌었으면 `계획서 형식` 줄을 쓴다.
 2. 커밋하고 GitHub `main`에 push한다. (버전을 올린 커밋이 push되어 있어야 한다)
 3. 쓰는 쪽에서 받는다.
    ```
