@@ -2,7 +2,7 @@
 paths:
   - "**/*.java"
 ---
-<!-- workflow-init: java tv=1 -->
+<!-- workflow-init: java tv=2 -->
 # Java 코딩 규칙
 
 출처: 네이버 캠퍼스 핵데이 Java 코딩 컨벤션 v1.2.0(괄호 안 번호는 그 문서의 절. 문장은 직접 썼다), workflow 기준
@@ -16,8 +16,8 @@ paths:
   - 좋은 예: `moneyAmount` / 나쁜 예: `donAek`
 - **JAVA-003** 패키지 이름은 소문자로만 쓰고 밑줄과 대문자를 쓰지 않는다. (2.4)
 - **JAVA-004** 클래스·인터페이스 이름은 UpperCamelCase로 쓴다. 클래스는 명사, 인터페이스는 명사나 형용사로 짓는다. (2.5, 2.6, 2.7)
-- **JAVA-005** 약어는 첫 글자만 대문자로 쓴다. 모두 대문자로 쓸 약어는 프로젝트가 정한 목록에 있는 것만이다. (2.3)
-  - 좋은 예: `HttpApiUrl` / 나쁜 예: `HTTPAPIURL`
+- **JAVA-005** 약어는 첫 글자만 대문자로 쓰고, lowerCamelCase 이름의 첫 단어이면 모두 소문자로 쓴다. 모두 대문자로 쓸 약어는 프로젝트가 정한 목록에 있는 것과, 프로젝트 클래스 이름에 이미 쓰는 접미어(`VO`, `DAO` 등)만이다. (2.3)
+  - 좋은 예: `HttpApiUrl`, `httpClient` / 나쁜 예: `HTTPAPIURL`, `HttpClient`(변수 이름)
 - **JAVA-006** 테스트 클래스 이름은 `Test`로 끝낸다. (2.8)
 - **JAVA-007** 메서드 이름은 lowerCamelCase로 쓰고 동사로 시작한다. 변환 메서드(`toString`)와 빌더 메서드(`withName`)는 전치사로 시작할 수 있다. 테스트 메서드 이름에는 밑줄을 쓸 수 있다. (2.9, 2.10)
 - **JAVA-008** 상수(값이 바뀌지 않는 `static final` 필드)는 대문자와 밑줄로 쓴다. (2.11)
@@ -45,5 +45,12 @@ paths:
 - **JAVA-031** 컬렉션을 돌려주는 메서드는 결과가 없을 때 `null` 대신 빈 컬렉션을 돌려준다. (workflow 기준)
 - **JAVA-032** 문자열 상수와 비교할 때는 상수 쪽에서 `equals`를 부른다. (workflow 기준)
   - 좋은 예: `"Y".equals(useAt)` / 나쁜 예: `useAt.equals("Y")`
+
+## 상태와 자원
+
+- **JAVA-040** Controller·Service·DAO처럼 Spring이 하나만 만들어 여러 요청이 함께 쓰는 Bean의 인스턴스 필드와 `static` 필드에 요청별 값(사용자 정보, 검색 VO, 중간 결과)을 두지 않는다. 메서드 인자와 지역 변수로 넘긴다. `SimpleDateFormat`처럼 스레드에 안전하지 않은 객체를 공유 필드에 두지 않는다. (workflow 기준)
+- **JAVA-041** 코드에서 직접 연 파일·네트워크 스트림과 JDBC 자원은 예외가 나도 닫히게 한다. (`finally` 또는 프로젝트의 자원 해제 유틸) 프레임워크가 관리하는 자원은 직접 닫지 않는다. (workflow 기준)
+- **JAVA-042** 금액처럼 10진 값이 정확해야 하는 계산에 `float`·`double`을 쓰지 않고 `BigDecimal`이나 정수 최소 단위를 쓴다. `BigDecimal`은 문자열이나 정수로 만들고 `new BigDecimal(double)`을 쓰지 않는다. 나눗셈에는 자릿수와 반올림 방식을 지정한다. (workflow 기준)
+- **JAVA-043** 문자열 내용을 `==`·`!=`로 비교하지 않고 `equals`로 비교한다. (workflow 기준)
 
 없앤 규칙: 없음

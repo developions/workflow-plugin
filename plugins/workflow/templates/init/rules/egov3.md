@@ -4,7 +4,7 @@ paths:
   - "**/egovframework/**/*.xml"
   - "**/WEB-INF/config/**/*.xml"
 ---
-<!-- workflow-init: egov3 tv=1 -->
+<!-- workflow-init: egov3 tv=2 -->
 # 전자정부 표준프레임워크 3.x 규칙
 
 출처: eGovFrame 4.x 실행환경 소스 v4.3.2-Final과 공식 웹 샘플 v4.3.0의 구조에 4.0의 패키지 이름 변경(`egovframework.rte` → `org.egovframe.rte`)을 거꾸로 적용, workflow 기준. 3.x 공식 문서로는 확인하지 못했다.
@@ -27,7 +27,7 @@ paths:
 
 ## 예외와 검증
 
-- **EGOV3-020** 업무 오류는 ServiceImpl에서 `throw processException("<메시지 키>")`로 던진다. `processException`은 예외를 돌려주기만 하므로 `throw`를 붙인다. 문구는 메시지 프로퍼티에 키로 두고 코드에 쓰지 않는다.
+- **EGOV3-020** 업무 오류는 ServiceImpl에서 `throw processException("<메시지 키>")`로 던진다. `processException`은 예외를 돌려주기만 하므로 `throw`를 붙인다. 문구는 메시지 프로퍼티에 키로 두고 코드에 쓰지 않는다. 이 예외(`EgovBizException`)는 checked 예외라서, 트랜잭션 설정에 `rollback-for`(`Exception` 등)가 없거나 `@Transactional`에 `rollbackFor`가 없으면 롤백되지 않는다. 새 Service 메서드에 적용되는 롤백 설정을 확인한다. (COMMON-034)
 - **EGOV3-021** Controller에서 예외를 잡아 오류 문구를 직접 만들지 않는다. 프로젝트의 예외 화면 매핑(`SimpleMappingExceptionResolver`의 `EgovBizException`, `DataAccessException` 매핑 등)에 맡긴다. (COMMON-015)
 - **EGOV3-022** 요청 값 검증은 프로젝트가 쓰는 검증기(`DefaultBeanValidator`와 `validator.xml` 등)로 Controller에서 하고, 오류가 있으면 입력 화면을 다시 보여 준다.
 
