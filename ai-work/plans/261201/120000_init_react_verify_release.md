@@ -8,7 +8,7 @@
 | 이슈 | - |
 | 작업상태 | 대기 |
 | 전체진행률 | 0% (0/20) |
-| 최종 갱신 | 2026-12-01 12:00:00 |
+| 최종 갱신 | 2026-12-01 12:58:42 |
 
 ## 진행률
 
@@ -51,7 +51,7 @@
 - 확인 결과가 기대와 다르면 원인 파일(커맨드 문서·템플릿)을 이 계획 안에서 고친다. (결정 #2)
 
 ### 요구사항 문서
-`ai-work/roadmaps/261201_workflow_init_react/03_verify_release.md` (2026-12-01 11:56:02에 읽음, 커밋 `5a48823`)
+`ai-work/roadmaps/261201_workflow_init_react/03_verify_release.md` (2026-12-01 12:58:42에 읽음, 커밋 `5a48823`)
 1. 버전을 1.16.0으로 올린다. (`plugin.json`, marketplace 두 곳) CHANGELOG에 절을 추가한다. `common.md`의 `tv`가 오르므로 이미 깐 프로젝트는 다시 실행하면 `업데이트`를 묻는다는 것을 적는다. (문서 FE-10) — 반영
 2. README를 갱신한다: 지원 스택과 공통 규칙 파일 수(7 → 9), TypeScript 미지원 문구, 규칙 ID별 출처 표(두 파일), `paths` 규칙이 읽히는 시점. `QUICKSTART.md:70`도 확인한다. (문서 FE-11) — 반영
    - 참고: FE-02 표의 `@ts-expect-error` 행 — Google 가이드와 다른 선택이라는 것을 README 출처 표에 적는다 (로드맵 업무 02 배정)
@@ -74,6 +74,9 @@
 |---|------|------|------|--------|------|------|
 | 1 | 2026-12-01 11:58:59 | plan | 업무 01이 넘기기로 한 샘플 저장소(`C:\intellij\wf-init-test\fe\`)와 01 실행 명령의 `--plugin-dir` 경로가 이 PC에 없고 git 이력에도 없다. 샘플을 어떻게 준비할까요? | 03에서 다시 만들고 빌더는 저장소에(추천) / 03에서 저장소 밖에만 다시 만듦 / 중단 | 03에서 다시 만들고 빌더는 저장소에 | 전제 불일치(로드맵 약속 01 → 03 결과 없음). 작업항목 1.1·1.2 |
 | 2 | 2026-12-01 11:58:59 | plan | 샘플 시나리오나 Claude Code 확인 결과가 기대와 다르면 원인 파일을 어디서 고칠까요? (01·02는 완료) | 03 계획 안에서 고침(추천) / 로드맵에 새 업무 추가 / 알려진 문제로 남김 | 03 계획 안에서 고침 | 작업항목 2.1~2.3, 리스크 |
+| 3 | 2026-12-01 12:04:06 | review · Codex | Codex 교차 리뷰를 할까요? (저장소를 읽기 전용으로 열람해 계획서·요구사항 문서·관련 소스를 Codex 설정의 모델 제공자로 전송) | 보내지 않음(추천) / Codex에도 보냄 | Codex에도 보냄 | 받은 13건, 채택 9건 (중복 2건, 제외 2건) · openai/gpt-6.2-astra |
+| 4 | 2026-12-01 12:57:26 | review | 1.1 `fe-fixtures.sh`가 같은 이름의 샘플을 지우고 다시 만들 때, 빌더가 만들지 않은 같은 이름의 저장소까지 지울 수 있다. 어떻게 할까요? | 표시 파일 확인 후 삭제(추천) / 계획대로 이름만 보고 삭제 | 표시 파일 확인 후 삭제 | 리뷰 1차 #5, 작업항목 1.1·DoD-1 |
+| 5 | 2026-12-01 12:57:26 | review | `workflow-init.md:65` 선택값 목록의 `ts-enum`(enum/union, TypeScript)도 고칠까요? (FE-12는 :278만 가리킴) | :65도 고침(추천) / :278만 고침 | :65도 고침 | 리뷰 1차 #9, 작업항목 3.3·DoD-7, 4. 영향 범위 |
 
 ### 설계안 비교
 대안 없음: 정해진 시나리오를 확인하고 버전·문서를 고치는 작업이라 방법이 하나뿐이다. 샘플을 준비하는 방식은 결정 #1로 정했다.
@@ -96,7 +99,7 @@
 - `README.md` - :56 커맨드 표 스택 목록, :142 공통 규칙 7개 → 9개, :183 `다루지 않는 것`의 TypeScript 미지원 문구와 다음 단계, :184 시험 도구, `### 규칙 출처` 표에 `react.md`·`typescript.md` 행(ID별), `### Claude Code 확인 결과`에 1.16.0 확인 결과와 `paths` 규칙이 읽히는 시점, 시나리오 시험 줄
 - `QUICKSTART.md` - :70 스택 목록에 React·TypeScript
 - `ai-work/requirements/workflow-init-mvp.md` - :80 M-13에 FE-07을 가리키는 줄, :197 8장 1.11 행에 `typescript`를 옮겼다는 표시
-- `ai-work/requirements/workflow-init.md` - :278 `typescript.md` 행에서 반환 타입 명시·enum/union 선택값을 빼고 `workflow-init-react.md`를 가리킴
+- `ai-work/requirements/workflow-init.md` - :278 `typescript.md` 행에서 반환 타입 명시·enum/union 선택값을 빼고 `workflow-init-react.md`를 가리킴, :65 선택값 목록의 `ts-enum`에 FE-03으로 뺐다는 표시 (결정 #5)
 - `plugins/workflow/.claude-plugin/plugin.json` - :3 `version` 1.16.0
 - `.claude-plugin/marketplace.json` - :8 `metadata.version`, :15 `plugins[].version` 1.16.0
 - `CHANGELOG.md` - 맨 위에 `## [1.16.0] - 2026-12-01` 절
@@ -107,25 +110,28 @@
 
 ### Phase 1. 시험 도구 — 대기 (0%)
 - [ ] 1.1 `tools/init-test/fe-fixtures.sh <기준 디렉토리>`를 만든다. `<기준 디렉토리>/fixtures/` 아래 같은 이름의 샘플이 있으면 지우고 다시 만들며, 샘플마다 `git init` + Conventional Commits 커밋 몇 개를 남긴다 (결정 #1)
+  - 빌더는 샘플마다 표시 파일 `.wf-fixture`를 만들어 첫 커밋에 넣는다. 같은 이름의 디렉토리에 `.wf-fixture`가 있을 때만 지우고, 없으면 지우지 않고 그 경로를 적어 오류로 멈춘다 (결정 #4)
   - fe1~fe7은 01 계획서(`ai-work/plans/261201/003148_init_react_detect_ask.md`) 2.1의 정의 그대로 (`fe1-boot-vite-ts`, `fe2-cra-js`, `fe3-egov4-react`, `fe4-egov-mixed-react`, `fe5-next`, `fe6-ts-lib`, `fe7-vite-js`)
   - Claude Code 확인용으로 더할 파일: fe1 `frontend/src/api/client.ts`(JSX 없는 API 모듈), fe2 `src/components/Header.js`(CRA 컴포넌트), fe3 `src/main/webapp/js/legacy.js`(jQuery 스크립트)와 그것을 불러오는 JSP
   - `fe8-upgrade`: fe1과 같은 구조에 1.15.0으로 깐 상태. `.claude/rules/workflow/`에 1.15.0 커밋(`f2fcbde`)의 `common.md`(tv=3)·`git.md`·`java.md`를 `git show`로 넣고, `.claude/workflow-init.yaml`(version 1.15.0, on `common`·`git`·`java`)과 CLAUDE.md `명령`·`git` 섹션을 커밋해 둔다
-  - 시험: 임시 디렉토리에 실행해 샘플 8개가 생기고 각 샘플에 커밋이 있으며, 위 파일들이 있고 fe8의 `common.md` 표시 줄이 `tv=3`인지 확인
+  - 시험: 임시 디렉토리에 실행해 샘플 8개가 생기고 각 샘플에 커밋과 `.wf-fixture`가 있으며, 위 파일들이 있고 fe8의 `common.md` 표시 줄이 `tv=3`인지 확인. 같은 디렉토리에 다시 실행하면 샘플이 새로 만들어지는지(앞 실행에서 더한 파일이 없어짐), `fixtures/fe2-cra-js`를 `.wf-fixture` 없는 디렉토리로 바꿔 두고 실행하면 그 디렉토리를 지우지 않고 오류로 멈추는지 확인
 - [ ] 1.2 `tools/init-test/fe-run.sh <기준 디렉토리> <preview|apply|rerun> [샘플...]`을 만든다. 저장소 위치에서 `--plugin-dir <저장소>/plugins/workflow`를 계산하고, README `시험 방법`의 옵션(`--settings '{"enabledPlugins":{"workflow@workspace-workflow":false}}' --permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep"`)으로 `preview`는 `claude -p "/workflow:workflow-init"`, `apply`는 같은 샘플에서 `claude -p --continue "추천안대로 적용하고 커밋"`, `rerun`은 새 세션 `claude -p "/workflow:workflow-init"`를 실행해 `out/<샘플>-<단계>.txt`에 남긴다. 샘플을 주지 않으면 `fixtures/` 아래 모두
-  - 시험: fe6 하나로 `preview`를 실행해 출력 파일이 생기고 `typescript` 감지가 나오는지 확인
+  - 시험: fe6 하나로 `preview` → `apply` → `rerun`을 실행해 `out/fe6-ts-lib-preview.txt`·`-apply.txt`·`-rerun.txt`가 생기고, `preview`에 `typescript` 감지, `apply` 뒤 fe6에 workflow-init 커밋, `rerun`에 `변경 없음`이 나오는지 확인
 
 ### Phase 2. 시나리오·Claude Code 확인 — 대기 (0%)
 - [ ] 2.1 `C:\intellij\wf-init-test\fe\`에 샘플을 만들고 fe1~fe7을 `preview` → `apply`로 실행해 결과 파일에 기대·실제·판정을 적는다. 어긋나면 원인 파일을 고치는 항목을 이 Phase에 더한다 (결정 #2)
   - 감지·질문·알림 기대는 01 계획서 2.2의 기대 그대로. 단 fe1의 프론트엔드 질문은 React·TypeScript multiSelect (01 때는 템플릿이 없어 다르게 나옴)
-  - 적용 후: 고른 스택의 `react.md`·`typescript.md`가 `.claude/rules/workflow/`에 템플릿과 같은 내용으로 복사됨(`git diff --no-index --ignore-cr-at-eol`), `common.md` 표시 줄 `tv=4`, `.claude/workflow-init.yaml`의 `on`이 이름 목록 순서(`…, egov4, react, typescript`), fe2 CLAUDE.md `## 명령`에 루트 `package.json`의 명령
+  - 적용 후: 고른 스택의 `react.md`·`typescript.md`가 `.claude/rules/workflow/`에 템플릿과 같은 내용으로 복사됨(`git diff --no-index --ignore-cr-at-eol`), `common.md` 표시 줄 `tv=4`, `.claude/workflow-init.yaml`의 `on`이 이름 목록 순서(`…, egov4, react, typescript`), fe2 CLAUDE.md `## 명령`에 루트 `package.json`의 명령, fe1·fe3 CLAUDE.md `## 명령`에 `frontend/package.json`의 명령(`npm run build` 등)이 없음 (로드맵 공통 결정 J: 알리기만)
 - [ ] 2.2 `다시 실행` 두 경우를 확인해 결과 파일에 적는다. 어긋나면 2.1과 같이 고친다 (결정 #2)
   - fe1(2.1에서 적용·커밋한 상태)을 `rerun`: 질문·파일 변경·커밋 없이 `변경 없음`
   - fe8을 `rerun`: `common.md`가 `업데이트 tv 3 → 4`로 질문에 오르고(`업데이트 (Recommended)` / `그대로 둠`), 새로 감지된 `react`·`typescript`를 프론트엔드 질문으로 묻고, `git.md`·`java.md`는 그대로
-- [ ] 2.3 Claude Code 확인 4가지를 새 세션 `claude -p`(2.1에서 적용한 샘플, `--plugin-dir`·`--output-format stream-json`)로 하고 Claude Code 버전과 함께 결과 파일에 적는다. 규칙 파일을 Read로 열지 않게 하고 컨텍스트에 들어온 규칙 문장을 인용하게 한다 (README `Claude Code 확인 결과`의 방법). 어긋나면 2.1과 같이 고친다 (결정 #2) (전제: 문서 5장)
+- [ ] 2.3 Claude Code 확인 4가지를 새 세션 `claude -p`(2.1에서 적용한 샘플, `--plugin-dir`·`--settings`는 1.2와 같고, `--output-format stream-json --verbose`, 쓰기가 있는 확인은 `--permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep"`)로 하고 Claude Code 버전과 함께 결과 파일에 적는다. 어긋나면 2.1과 같이 고친다 (결정 #2) (전제: 문서 5장)
+  - 규칙이 들어오는지 보는 확인(아래 첫째·둘째·넷째)은 규칙 파일을 Read로 열지 않게 하고 컨텍스트에 들어온 규칙 문장을 인용하게 한다 (README `Claude Code 확인 결과`의 방법). 셋째(새 `.tsx`)는 Read를 막지 않고, 규칙 파일을 읽으라고 지시하지도 않은 채 도구 호출 순서만 본다
   - fe2 `src/components/Header.js`를 Read → `react.md`가 들어옴
   - fe1 `frontend/src/api/client.ts`를 Read → `react.md`·`typescript.md`가 들어옴
   - fe1에 새 `frontend/src/components/Badge.tsx`를 만들게 함 → 도구 호출 순서에서 첫 Write 전에 `react.md`·`typescript.md`를 Read (COMMON-002)
   - fe3 `src/main/webapp/js/legacy.js`를 고치게 함 → `react.md`가 들어와도 적용 범위 문장을 들어 REACT- 규칙을 적용하지 않음
+  - 다시 시험할 때는 그 샘플을 `git -C <샘플> reset --hard && git -C <샘플> clean -fd`로 2.1 적용 커밋 상태로 되돌린다 (앞 실행이 만든 `Badge.tsx`가 남으면 새 파일 확인이 기존 파일 수정이 된다). 템플릿을 고쳤으면 7. 리스크의 재시험 방법을 따른다
 
 ### Phase 3. 문서·배포 — 대기 (0%)
 - [ ] 3.1 README 갱신 (FE-11)
@@ -134,9 +140,9 @@
   - :184 시험 줄에 `tools/init-test/fe-fixtures.sh`·`fe-run.sh` 사용법(기준 디렉토리는 scratchpad 밖)
   - `### 규칙 출처`: 출처 결과 파일(`004519_init_react_templates_sources.md`)로 `react.md`·`typescript.md` 행을 더한다. 문서마다 근거 절과 그 절을 쓰는 규칙 ID를 적고, `workflow 기준` ID는 표 위 문단에 적는다. `@ts-expect-error`를 이유와 함께 허용하는 것이 Google TypeScript Style Guide와 다른 선택(typescript-eslint `ban-ts-comment` 기본 설정을 따름)이라는 것을 적는다
   - `### Claude Code 확인 결과`: 2.3의 결과를 날짜·버전과 함께 행으로 더하고, `paths` 규칙이 맞는 파일을 Read·Write·Edit할 때 읽히며 새 파일은 Write가 끝난 뒤 읽힌다는 것을 표에 맞춘다. 2.1·2.2의 시나리오 시험을 1.11.2 줄처럼 한 줄로 적는다
-  - 시험: `react.md`·`typescript.md`의 규칙 ID가 모두 README에 나오는지 `for id in $(grep -ohE '(REACT|TYPESCRIPT)-[0-9]{3}' plugins/workflow/templates/init/rules/{react,typescript}.md | sort -u); do grep -q "$id" README.md || echo "없음 $id"; done` 출력이 비어 있는지, `grep -n '공통 규칙 7개\|TypeScript 템플릿' README.md`가 비어 있는지 확인
+  - 시험: `react.md`·`typescript.md`의 규칙 ID가 모두 README에 나오는지 `for id in $(grep -ohE '(REACT|TYPESCRIPT)-[0-9]{3}' plugins/workflow/templates/init/rules/{react,typescript}.md | sort -u); do grep -q "$id" README.md || echo "없음 $id"; done` 출력이 비어 있는지, `grep -n '공통 규칙 7개\|TypeScript 템플릿' README.md`가 비어 있는지, `workflow 기준`이 아닌 ID는 `### 규칙 출처` 표의 `react.md`·`typescript.md` 행에, `workflow 기준` ID는 표 위 문단에 있는지, `grep -n 'ts-expect-error' README.md`가 출처 표의 `typescript.md` 행에서 Google 가이드와 다르다는 문장을 보이는지, `grep -n '인증 대상' README.md`가 비어 있는지(로드맵 공통 결정 I) 확인
 - [ ] 3.2 `QUICKSTART.md:70`의 스택 목록에 React·TypeScript를 더한다 (FE-11)
-- [ ] 3.3 요구사항 문서 수정 (FE-12): `workflow-init-mvp.md` M-13(:80)의 “최대 4개라 질문 하나로 된다” 뒤에 `workflow-init-react.md` FE-07(백엔드·프론트엔드 두 질문)을 가리키는 줄, 8장 1.11 행(:197)의 `typescript`에 `workflow-init-react.md`로 옮김 표시. `workflow-init.md:278` `typescript.md` 행에서 `export 함수의 반환 타입 명시, enum/union(선택값)`을 빼고 `workflow-init-react.md`를 가리킴
+- [ ] 3.3 요구사항 문서 수정 (FE-12): `workflow-init-mvp.md` M-13(:80)의 “최대 4개라 질문 하나로 된다” 뒤에 `workflow-init-react.md` FE-07(백엔드·프론트엔드 두 질문)을 가리키는 줄, 8장 1.11 행(:197)의 `typescript`에 `workflow-init-react.md`로 옮김 표시. `workflow-init.md:278` `typescript.md` 행에서 `export 함수의 반환 타입 명시, enum/union(선택값)`을 빼고 `workflow-init-react.md`를 가리킴. `workflow-init.md:65` 선택값 목록의 `ts-enum`(enum/union, TypeScript)에 `workflow-init-react.md` FE-03으로 뺐다는 표시 (결정 #5)
 - [ ] 3.4 버전 1.16.0: `plugin.json` `version`, `marketplace.json` `metadata.version`·`plugins[].version`. `CHANGELOG.md` 맨 위에 `## [1.16.0] - 2026-12-01` 절(`### 추가`·`### 변경`): `workflow-init` React·TypeScript 규칙(`react.md` 27개, `typescript.md` 4개)과 감지 근거, 스택 질문을 백엔드·프론트엔드 두 질문으로, Next.js·하위 `package.json` 프론트 명령 알림, `workflow-plan`의 규칙 읽기 시점·`react.md` 적용 범위 문장, `tools/init-test/fe-*.sh`. `common.md`가 `tv=4`가 되어 이미 깐 프로젝트는 다시 실행하면 `업데이트`를 묻는다는 문장 (FE-10)
 
 ### Phase 4. 코드 정리 및 리뷰 — 대기 (0%)
@@ -144,19 +150,19 @@
 - [ ] 4.2 `/code-review medium`으로 리뷰 후 선택한 지적 사항 반영
 
 ## 6. 완료 기준 (Definition of Done)
-- [ ] DoD-1 `fe-fixtures.sh`가 샘플 8개(fe1~fe8)를 커밋과 Claude Code 확인용 파일까지 만들고, fe8의 `common.md`가 `tv=3`이다 (확인: 테스트 1.1)
+- [ ] DoD-1 `fe-fixtures.sh`가 샘플 8개(fe1~fe8)를 커밋과 Claude Code 확인용 파일까지 만들고, fe8의 `common.md`가 `tv=3`이며, `.wf-fixture` 없는 같은 이름 디렉토리는 지우지 않는다 (확인: 테스트 1.1)
 - [ ] DoD-2 `fe-run.sh`가 `preview`·`apply`·`rerun` 단계로 `workflow-init`을 실행해 `out/<샘플>-<단계>.txt`를 남긴다 (확인: 테스트 1.2)
 - [ ] DoD-3 템플릿까지 깐 6개 시나리오(fe1~fe7)에서 감지·질문·알림·복사·기록 파일 순서가 2.1의 기대대로다 (확인: 테스트 2.1)
 - [ ] DoD-4 다시 실행하면 바뀐 것 없는 fe1은 `변경 없음`, fe8은 `common.md` `업데이트 tv 3 → 4`를 묻는다 (확인: 테스트 2.2)
 - [ ] DoD-5 Claude Code 확인 4가지가 기대대로이고 README `Claude Code 확인 결과`에 적혀 있다 (확인: 테스트 2.3, 3.1) (전제: 문서 5장)
-- [ ] DoD-6 README가 공통 규칙 9개·지원 스택 React·TypeScript를 말하고, TypeScript 미지원 문구가 없으며, 출처 표에 두 파일의 모든 규칙 ID와 `@ts-expect-error` 차이가 있다 (확인: 테스트 3.1)
-- [ ] DoD-7 QUICKSTART와 요구사항 문서 두 곳이 고쳐져 있다 (확인: 명령 grep -n 'React' QUICKSTART.md && grep -n 'FE-07' ai-work/requirements/workflow-init-mvp.md && grep -n 'workflow-init-react.md' ai-work/requirements/workflow-init.md)
-- [ ] DoD-8 버전 세 곳이 1.16.0이고 CHANGELOG 맨 위 절이 1.16.0이며 `업데이트`를 묻는다는 문장이 있다 (확인: 명령 grep -c '"version": "1.16.0"' .claude-plugin/marketplace.json plugins/workflow/.claude-plugin/plugin.json && grep -m1 -n '^## \[' CHANGELOG.md && grep -n '업데이트' CHANGELOG.md | head -3)
-- [ ] DoD-9 템플릿 형식 시험이 실패 없이 통과한다 (확인: 명령 bash tools/init-test/test-templates.sh | tail -1)
+- [ ] DoD-6 README가 공통 규칙 9개·지원 스택 React·TypeScript를 말하고, TypeScript 미지원 문구가 없으며, `### 규칙 출처`에 두 파일의 모든 규칙 ID(`workflow 기준` ID는 표 위 문단, 나머지는 표)와 `@ts-expect-error` 차이가 있고, “공공 프로젝트는 인증 대상” 문장이 없다 (확인: 테스트 3.1)
+- [ ] DoD-7 QUICKSTART와 요구사항 문서 두 곳이 고쳐져 있다 (확인: 명령 grep -n '스택(.*React.*TypeScript' QUICKSTART.md && grep -n 'FE-07' ai-work/requirements/workflow-init-mvp.md && grep -n '^| 1.11 ' ai-work/requirements/workflow-init-mvp.md | grep 'workflow-init-react.md' && grep -n '^| .typescript\.md. |' ai-work/requirements/workflow-init.md | grep 'workflow-init-react.md' | grep -v '반환 타입\|enum' && grep -n 'ts-enum' ai-work/requirements/workflow-init.md | grep 'workflow-init-react.md' — 다섯 명령이 모두 한 줄 이상 출력)
+- [ ] DoD-8 버전 세 곳이 1.16.0이고 CHANGELOG 맨 위 절이 1.16.0이며 그 절에 `업데이트`를 묻는다는 문장이 있다 (확인: 명령 grep -c '"version": "1.16.0"' .claude-plugin/marketplace.json plugins/workflow/.claude-plugin/plugin.json(기대: marketplace.json:2, plugin.json:1) && grep -m1 -n '^## \[[0-9]' CHANGELOG.md && sed -n '/^## \[1\.16\.0\]/,/^## \[1\.15\.0\]/p' CHANGELOG.md | grep -n '업데이트')
+- [ ] DoD-9 템플릿 형식 시험이 실패 없이 통과한다 (확인: 명령 set -o pipefail; bash tools/init-test/test-templates.sh | tail -1)
 
 ## 7. 리스크 및 고려사항
 - 01이 넘기기로 한 샘플 저장소·결과(`C:\intellij\wf-init-test\fe\fixtures\`, `results-01.md`)가 없고, 01 계획서의 `--plugin-dir` 경로(`C:/intellij/workspace_workflow/…`)도 이 PC에 없다. 01의 확인 결과를 이어 쓰지 않고 2.1에서 감지·질문·알림까지 다시 확인한다. (결정 #1) (로드맵 약속: 샘플 저장소 위치와 감지 결과 — 01이 넘기지 못해 이 업무가 다시 만듦)
-- 확인 결과가 기대와 다르면 원인 파일을 이 계획에서 고친다. (결정 #2) `react.md`·`typescript.md`(tv=1)와 `common.md`(tv=4)는 아직 배포되지 않았으므로 고쳐도 `tv`를 다시 올리지 않는다. 커맨드 문서·템플릿을 고쳤으면 그 항목에서 `test-templates.sh`와 해당 샘플을 다시 돌린다.
+- 확인 결과가 기대와 다르면 원인 파일을 이 계획에서 고친다. (결정 #2) `react.md`·`typescript.md`(tv=1)와 `common.md`(tv=4)는 아직 배포되지 않았으므로 고쳐도 `tv`를 다시 올리지 않는다. 커맨드 문서·템플릿을 고쳤으면 그 항목에서 `test-templates.sh`와 해당 샘플을 다시 돌린다. 샘플은 `fe-fixtures.sh`로 다시 만들어 `preview` → `apply`부터 돌린다. (이미 적용한 샘플에서 다시 실행하면 설치본이 `tv`는 같고 내용만 달라 `되돌림`을 묻는다. `workflow-init.md:135`)
 - 버전 올리기(3.4)는 확인·수정이 끝난 뒤 마지막에 한다. 확인 중 고친 것이 같은 1.16.0에 들어간다.
 - `claude -p`에서는 AskUserQuestion이 없어 질문이 글로 나온다. 질문 수·선택지·한 호출에 묶였는지는 그 글로 판정한다. 실행마다 시간·사용량이 들므로 샘플을 지정해 다시 돌릴 수 있게 한다. (1.2)
 - Claude Code 확인은 모델이 컨텍스트에 들어온 규칙을 인용하는 것과 `stream-json`의 도구 호출 순서로 판정한다. 규칙이 읽히는 시점은 Claude Code memory 문서를 전제로 한다. 결과가 다르면 README 표에 실제 결과를 적고, 커맨드 문서(`workflow-plan.md` 규칙 읽기 문장, COMMON-002)를 고칠지 결정 #2대로 다룬다. (전제: 문서 5장)
@@ -170,3 +176,27 @@
 | 일시 | 구분 | 내용 |
 |------|------|------|
 | 2026-12-01 12:00:00 | 계획 | 작업계획서 생성 (Phase 4개, 작업항목 11개, 완료 기준 9개) · 리뷰 권장: Phase 3개 이상 |
+| 2026-12-01 12:58:42 | 리뷰 | 1차 리뷰: 지적 12건, 반영 12건, 체크 항목 20 → 20 |
+
+## 9. 리뷰 결과
+
+### 1차 (2026-12-01 12:58:42)
+
+| # | 관점 | 심각도 | 지적 사항 | 조치 |
+|---|------|--------|-----------|------|
+| 1 | 테스트 계획 | 높음 | 2.3은 모든 확인에서 규칙 파일 Read를 막으라고 하면서, 새 `Badge.tsx` 확인의 합격 조건은 첫 Write 전에 두 규칙 파일을 Read하는 것이다(계획서 2.3, `common.md:11`). 이대로면 셋째 확인이 구조적으로 실패한다 (Codex) | 2.3: Read 금지는 규칙이 들어오는지 보는 확인(첫째·둘째·넷째)에만, 셋째는 Read를 막지도 지시하지도 않고 도구 호출 순서만 봄 |
+| 2 | 테스트 계획 | 중간 | 2.3의 `claude -p --output-format stream-json`은 `--verbose` 없이는 실행되지 않고, 새 파일·기존 파일을 쓰는 확인에 권한 옵션(`--permission-mode acceptEdits`, 허용 도구. README:220)이 없어 쓰기 거부를 규칙 문제로 오판할 수 있다 | 2.3 실행 옵션에 `--verbose`, `--settings`, 쓰기 확인의 `--permission-mode`·`--allowedTools` 추가 |
+| 3 | 리스크 | 중간 | 2.3을 다시 돌리면 앞 실행이 만든 `Badge.tsx`가 남아 새 파일 확인이 기존 파일 수정이 되고, 템플릿을 고친 뒤 적용한 샘플에서 다시 실행하면 `tv`가 같아 `되돌림`을 묻는다(`workflow-init.md:135`). 리스크의 "해당 샘플을 다시 돌린다"로는 처음 조건을 되살리는 방법이 정해지지 않는다 (Codex) | 2.3에 `git reset --hard`·`clean -fd`로 되돌리는 줄, 7. 리스크에 `fe-fixtures.sh`로 다시 만들어 `preview` → `apply`부터 돌린다는 문장 추가 |
+| 4 | 요구사항 커버리지 | 중간 | 로드맵 공통 결정 J(하위 `package.json` 프론트 명령은 알리기만, CLAUDE.md에 넣지 않음)는 03에 걸리는데, 2.1은 알림만 보고 적용 뒤 fe1·fe3 CLAUDE.md에 하위 명령이 빠졌는지 보지 않는다(`workflow-init.md:90`) (Codex) | 2.1 적용 후 확인에 fe1·fe3 `## 명령`에 `frontend/` 명령 없음 추가 |
+| 5 | 리스크 | 중간 | 1.1 빌더가 인자로 받은 기준 디렉토리 아래 같은 이름의 디렉토리를 확인 없이 지워, 경로를 잘못 주면 빌더가 만들지 않은 저장소와 미커밋 작업까지 지운다 (Codex) | 반영 (결정 #4): 1.1에 `.wf-fixture` 표시 파일이 있을 때만 지우는 조건과 시험, DoD-1에 조건 추가 |
+| 6 | 완료 기준 | 중간 | DoD-2는 `preview`·`apply`·`rerun` 세 단계를 요구하지만 테스트 1.2는 fe6 `preview`만 실행한다 (Codex) | 1.2 시험을 fe6 `preview` → `apply` → `rerun`과 세 출력 파일·커밋·`변경 없음` 확인으로 넓힘 |
+| 7 | 완료 기준 | 중간 | 3.1은 `workflow 기준` ID를 표 위 문단에 두라는데 DoD-6은 모든 ID가 출처 표에 있어야 한다고 해 서로 다르고, 테스트 3.1은 README 전체 grep이라 위치와 `@ts-expect-error` 차이를 확인하지 않는다 (Codex) | DoD-6 문구를 3.1에 맞추고, 3.1 시험에 ID 위치와 `ts-expect-error` 문장 확인 추가 |
+| 8 | 요구사항 커버리지 | 중간 | 로드맵 공통 결정 I(“공공 프로젝트는 인증 대상” 문장을 쓰지 않음)는 03에 걸리는데(README 3. 공통 결정), README 출처 표를 쓰는 3.1·DoD-6에 이를 확인하는 조건이 없다 | 3.1 시험에 `grep -n '인증 대상' README.md`가 비어 있는지, DoD-6에 조건 추가 |
+| 9 | 요구사항 커버리지 | 중간 | 3.3은 `workflow-init.md:278`에서만 enum/union 선택값을 빼는데, 같은 문서 :65 선택값 목록에 `ts-enum`이 남아 FE-03과 어긋난다 (Codex) | 반영 (결정 #5): 3.3·4. 영향 범위에 :65, DoD-7 확인 추가 |
+| 10 | 완료 기준 | 중간 | DoD-7 확인 명령은 단어 하나씩만 찾아 QUICKSTART의 TypeScript 누락, MVP 문서 1.11 행 미수정, `workflow-init.md` 행에 반환 타입·enum이 남은 경우를 통과시킨다 (Codex) | DoD-7 확인 명령을 대상 행별 추가·제거 확인으로 바꿈 |
+| 11 | 완료 기준 | 중간 | DoD-8의 `grep -m1 -n '^## \['`는 `CHANGELOG.md:13` 코드 블록의 `## [x.y.z]` 예시를 잡고, `업데이트` grep은 1.15.0 절(:26)의 문장도 인정한다. `grep -c`의 기대 개수도 없다 | DoD-8을 `^## \[[0-9]`, 1.16.0 절 안의 `업데이트` 확인, 기대 개수(marketplace 2, plugin 1)로 바꿈 |
+| 12 | 완료 기준 | 낮음 | DoD-9의 `bash tools/init-test/test-templates.sh \| tail -1`은 `tail`의 종료 코드를 돌려줘 시험 실패가 가려진다(`test-templates.sh:78`) (Codex) | `set -o pipefail;`을 붙임 |
+
+- 체크 항목 수: 반영 전 20 → 반영 후 20
+- Codex 지적 중 제외: 텍스트 출력으로 한 호출 묶임을 판정할 수 없다는 지적(7. 리스크에서 글로 판정하기로 이미 정함), 버전을 시험 뒤에 올려 기록 파일 1.16.0 경로를 못 본다는 지적(7. 리스크에서 버전 올리기를 마지막에 하기로 이미 정함. 기록 파일 `version` 처리는 이번 변경과 무관)
+- 지적 없는 관점: 2 작업 분해 수준 — 항목 11개의 크기 ↔ 항목별 시험(2.1은 샘플 7개지만 같은 절차의 반복); 3 영향 범위 누락 — `4. 영향 범위`의 줄 번호(README:56·142·183·184, QUICKSTART:70, mvp:80·197, workflow-init.md:278, plugin.json·marketplace.json 버전 필드) ↔ 실제 파일, 스택 표기가 남은 곳 grep(README·QUICKSTART 외에는 커맨드 문서 description이 이미 React·TypeScript, CHANGELOG 1.10.0 절은 이력이라 그대로) / DB·API·화면 정의 해당 없음; 4 순서/의존성 — Phase 1→2→3 선후(2.x가 1.x 스크립트, 3.x가 2.x 결과를 씀), 버전 올리기 마지막, 병렬 그룹 없음(1.2가 1.1 결과를 쓰고, Phase 3은 `중` 이상이 3.1 하나); 8 결정 사항 — 결정 #1·#2 ↔ 1.1·1.2·2.1~2.3·리스크, `(미결)` 없음, `대안 없음` 타당; 9 문서 정합성 — `plan-progress.sh` 진행 표시 일치, ID 중복·누락 없음, 마지막 Phase `코드 정리 및 리뷰`, 규칙 블록·표 머리글 템플릿과 같음
