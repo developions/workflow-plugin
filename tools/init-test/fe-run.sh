@@ -13,6 +13,9 @@ base=$(cd "$1" && pwd)
 stage=$2
 shift 2
 case "$stage" in preview|apply|rerun) ;; *) echo "단계는 preview, apply, rerun 중 하나다: $stage" >&2; exit 2 ;; esac
+# Git Bash는 "/"로 시작하는 인자를 Windows 경로로 바꾼다. "/workflow:workflow-init"이 깨지지 않게 끄고,
+# 대신 --plugin-dir는 pwd -W로 처음부터 Windows 경로(C:/...)를 넘긴다. (둘은 함께 있어야 한다)
+export MSYS_NO_PATHCONV=1
 root=$(cd "$(dirname "$0")/../.." && (pwd -W 2>/dev/null || pwd))
 plugin_dir="$root/plugins/workflow"
 fx="$base/fixtures"
@@ -32,15 +35,15 @@ opts=(--plugin-dir "$plugin_dir"
       --permission-mode acceptEdits
       --allowedTools "Bash PowerShell Read Write Edit Glob Grep")
 
+case "$stage" in
+  apply) prompt=(--continue "추천안대로 적용하고 커밋") ;;
+  *)     prompt=("/workflow:workflow-init") ;;
+esac
+
 run_one() {
-  local s=$1 t0 rc=0
-  t0=$(date +%s)
-  # MSYS_NO_PATHCONV: Git Bash가 "/workflow:..." 인자를 Windows 경로로 바꾸지 않게 한다
-  case "$stage" in
-    apply) (cd "$fx/$s" && MSYS_NO_PATHCONV=1 claude -p --continue "추천안대로 적용하고 커밋" "${opts[@]}" < /dev/null > "$out/$s-$stage.txt" 2>&1) || rc=$? ;;
-    *)     (cd "$fx/$s" && MSYS_NO_PATHCONV=1 claude -p "/workflow:workflow-init" "${opts[@]}" < /dev/null > "$out/$s-$stage.txt" 2>&1) || rc=$? ;;
-  esac
-  echo "$s-$stage exit=$rc $(( $(date +%s) - t0 ))초 → $out/$s-$stage.txt"
+  local s=$1 rc=0 t0=$SECONDS log="$out/$1-$stage.txt"
+  (cd "$fx/$s" && claude -p "${prompt[@]}" "${opts[@]}" < /dev/null > "$log" 2>&1) || rc=$?
+  echo "$s-$stage exit=$rc $((SECONDS - t0))초 → $log"
 }
 
 running=0

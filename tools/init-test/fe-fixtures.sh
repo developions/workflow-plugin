@@ -13,7 +13,8 @@ mkdir -p "$1/fixtures"
 base=$(cd "$1" && pwd)
 fx="$base/fixtures"
 samples="fe1-boot-vite-ts fe2-cra-js fe3-egov4-react fe4-egov-mixed-react fe5-next fe6-ts-lib fe7-vite-js fe8-upgrade"
-old_ref=f2fcbde   # 1.15.0 (common tv=3)
+old_ref=f2fcbde              # 1.15.0 커밋 (common tv=3). fe8을 이 커밋의 규칙 파일로 깐 상태로 만든다
+old_stacks="common git java" # fe8에 깔아 둔 스택
 marker=.wf-fixture
 
 # 지우기 전에 모두 확인한다. (하나라도 표시 파일이 없으면 아무것도 지우지 않는다)
@@ -24,12 +25,15 @@ for s in $samples; do
     exit 1
   fi
 done
-for n in common git java; do
-  git -C "$root" cat-file -e "$old_ref:plugins/workflow/templates/init/rules/$n.md" 2>/dev/null || {
-    echo "오류: 저장소에 $old_ref(1.15.0) 커밋의 $n.md가 없다. 저장소 이력이 바뀌었으면 old_ref를 1.15.0 커밋으로 고친다." >&2
-    exit 1
-  }
+old_version=$(git -C "$root" show "$old_ref:plugins/workflow/.claude-plugin/plugin.json" 2>/dev/null \
+  | sed -n 's/.*"version": "\([^"]*\)".*/\1/p') || true
+for n in $old_stacks; do
+  git -C "$root" cat-file -e "$old_ref:plugins/workflow/templates/init/rules/$n.md" 2>/dev/null || old_version=
 done
+[ -n "$old_version" ] || {
+  echo "오류: 저장소에 $old_ref(1.15.0) 커밋의 plugin.json이나 규칙 파일($old_stacks)이 없다. 저장소 이력이 바뀌었으면 old_ref를 1.15.0 커밋으로 고친다." >&2
+  exit 1
+}
 
 # w <파일> : 표준 입력을 파일로 쓴다 (LF)
 w() { mkdir -p "$(dirname "$1")"; cat > "$1"; }
@@ -197,20 +201,23 @@ export async function getNotices(): Promise<Notice[]> {
 EOF
 }
 
-# fe1: Spring Boot(Maven) 루트 + frontend/ Vite React TS
-build_fe1() {
-  start fe1-boot-vite-ts
+# fe1·fe8 공통: Spring Boot(Maven) 루트 + frontend/ Vite React TS
+boot_vite_base() {
   boot_pom
   c "chore: Spring Boot 프로젝트 생성"
   vite_ts_frontend
   c "feat: frontend Vite React TS 앱 추가"
+}
+
+# fe1: Spring Boot(Maven) 루트 + frontend/ Vite React TS
+build_fe1() {
+  boot_vite_base
   printf '# demo\n\nSpring Boot API + frontend/ React 화면\n' | w README.md
   c "docs: README 추가"
 }
 
 # fe2: CRA React JS 단독 (루트 package.json)
 build_fe2() {
-  start fe2-cra-js
   w package.json <<'EOF'
 {
   "name": "cra-app",
@@ -272,7 +279,6 @@ EOF
 
 # fe3: eGovFrame 4.x + JSP + MyBatis + frontend/ React
 build_fe3() {
-  start fe3-egov4-react
   w pom.xml <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -412,7 +418,6 @@ EOF
 
 # fe4: eGovFrame 3.x·4.x 혼재 + frontend/ React
 build_fe4() {
-  start fe4-egov-mixed-react
   w pom.xml <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -477,7 +482,6 @@ EOF
 
 # fe5: Next.js
 build_fe5() {
-  start fe5-next
   w package.json <<'EOF'
 {
   "name": "next-app",
@@ -539,7 +543,6 @@ EOF
 
 # fe6: React 없는 TS (Node 라이브러리)
 build_fe6() {
-  start fe6-ts-lib
   w package.json <<'EOF'
 {
   "name": "ts-lib",
@@ -588,7 +591,6 @@ EOF
 
 # fe7: vite.config.ts만 있는 JS 앱
 build_fe7() {
-  start fe7-vite-js
   w package.json <<'EOF'
 {
   "name": "vite-js",
@@ -646,22 +648,12 @@ EOF
 
 # fe8: fe1 구조에 1.15.0으로 깐 상태 (common tv=3)
 build_fe8() {
-  start fe8-upgrade
-  boot_pom
-  c "chore: Spring Boot 프로젝트 생성"
-  vite_ts_frontend
-  c "feat: frontend Vite React TS 앱 추가"
-  mkdir -p .claude/rules/workflow
-  for n in common git java; do
-    git -C "$root" show "$old_ref:plugins/workflow/templates/init/rules/$n.md" > ".claude/rules/workflow/$n.md"
+  boot_vite_base
+  for n in $old_stacks; do
+    git -C "$root" show "$old_ref:plugins/workflow/templates/init/rules/$n.md" | w ".claude/rules/workflow/$n.md"
   done
-  w .claude/workflow-init.yaml <<'EOF'
-# workflow-init이 쓴다. 끈 스택을 다시 켜려면 off에서 지운 뒤 /workflow:workflow-init을 실행한다.
-version: "1.15.0"
-stacks:
-  on: [common, git, java]
-  off: []
-EOF
+  printf '%s\n' '# workflow-init이 쓴다. 끈 스택을 다시 켜려면 off에서 지운 뒤 /workflow:workflow-init을 실행한다.' \
+    "version: \"$old_version\"" 'stacks:' "  on: [${old_stacks// /, }]" '  off: []' | w .claude/workflow-init.yaml
   w CLAUDE.md <<'EOF'
 ## 명령
 
@@ -680,7 +672,7 @@ EOF
 }
 
 for s in $samples; do
-  n=${s%%-*}
-  "build_$n"
+  start "$s"
+  "build_${s%%-*}"
   echo "만듦 $fx/$s ($(git -C "$fx/$s" rev-list --count HEAD) 커밋)"
 done

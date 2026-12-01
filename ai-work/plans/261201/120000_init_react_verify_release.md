@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 45% (9/20) |
-| 최종 갱신 | 2026-12-01 13:17:22 |
+| 전체진행률 | 50% (10/20) |
+| 최종 갱신 | 2026-12-01 13:21:09 |
 
 ## 진행률
 
-`[■■■■□□□□□□] 45%`
+`[■■■■■□□□□□] 50%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -145,8 +145,8 @@
 - [V] 3.3 요구사항 문서 수정 (FE-12): `workflow-init-mvp.md` M-13(:80)의 “최대 4개라 질문 하나로 된다” 뒤에 `workflow-init-react.md` FE-07(백엔드·프론트엔드 두 질문)을 가리키는 줄, 8장 1.11 행(:197)의 `typescript`에 `workflow-init-react.md`로 옮김 표시. `workflow-init.md:278` `typescript.md` 행에서 `export 함수의 반환 타입 명시, enum/union(선택값)`을 빼고 `workflow-init-react.md`를 가리킴. `workflow-init.md:65` 선택값 목록의 `ts-enum`(enum/union, TypeScript)에 `workflow-init-react.md` FE-03으로 뺐다는 표시 (결정 #5)
 - [V] 3.4 버전 1.16.0: `plugin.json` `version`, `marketplace.json` `metadata.version`·`plugins[].version`. `CHANGELOG.md` 맨 위에 `## [1.16.0] - 2026-12-01` 절(`### 추가`·`### 변경`): `workflow-init` React·TypeScript 규칙(`react.md` 27개, `typescript.md` 4개)과 감지 근거, 스택 질문을 백엔드·프론트엔드 두 질문으로, Next.js·하위 `package.json` 프론트 명령 알림, `workflow-plan`의 규칙 읽기 시점·`react.md` 적용 범위 문장, `tools/init-test/fe-*.sh`. `common.md`가 `tv=4`가 되어 이미 깐 프로젝트는 다시 실행하면 `업데이트`를 묻는다는 문장 (FE-10)
 
-### Phase 4. 코드 정리 및 리뷰 — 대기 (0%)
-- [ ] 4.1 `/simplify`로 변경 코드 정리
+### Phase 4. 코드 정리 및 리뷰 — 진행 (50%)
+- [V] 4.1 `/simplify`로 변경 코드 정리
 - [ ] 4.2 `/code-review medium`으로 리뷰 후 선택한 지적 사항 반영
 
 ## 6. 완료 기준 (Definition of Done)
@@ -190,6 +190,7 @@
 | 2026-12-01 13:16:24 | 항목 | 3.3 완료 — workflow-init-mvp.md M-13 아래 FE-07 줄, 8장 1.11 행 typescript를 workflow-init-react.md로 옮김 표시. workflow-init.md:278 typescript.md 행에서 반환 타입·enum/union 빼고 workflow-init-react.md(FE-02·FE-03), :65 ts-enum에 FE-03으로 뺌 표시 (검증: DoD-7 명령 다섯 개 모두 출력) |
 | 2026-12-01 13:17:22 | 항목 | 3.4 완료 — plugin.json·marketplace.json(metadata·plugins[]) 1.16.0, CHANGELOG 맨 위 [1.16.0] 절(추가: react.md 27개·typescript.md 4개·감지 근거·Next.js와 하위 package.json 알림·fe-*.sh / 변경: 두 질문, common.md tv=4로 다시 실행하면 업데이트를 묻는다는 문장, workflow-plan 규칙 읽기 시점·적용 범위 문장) (검증: DoD-8 명령 — 1.16.0 marketplace 2·plugin 1, 첫 절 1.16.0, 절 안 업데이트 문장 / test-templates.sh 통과 88·실패 0) |
 | 2026-12-01 13:17:22 | Phase | Phase 3 완료 (4/4) |
+| 2026-12-01 13:21:09 | 항목 | 4.1 완료 — simplify(관점 4개): fe-run.sh 단계별 claude 명령 두 개를 프롬프트 배열 하나로, 출력 경로 변수·$SECONDS, MSYS_NO_PATHCONV를 위에서 한 번 export하고 pwd -W와의 관계를 주석으로. fe-fixtures.sh 샘플 이름을 samples 한 곳에서만(메인 루프가 start 호출), fe1·fe8 공통 boot_vite_base, 1.15.0 스택 old_stacks 한 곳, 기록 파일 version을 f2fcbde plugin.json에서 읽음. 미반영: w()·git config 프로세스 수(드문 실행이라 이득 작음), 동시 실행 카운터 방식, MSYS2_ARG_CONV_EXCL로 바꾸기(검증된 방식 유지) (검증: 새 빌더 샘플이 이전과 파일·커밋 제목 같음, .wf-fixture 없는 디렉토리 exit 1, fe7 preview·apply(--continue) 실행) |
 
 ## 9. 리뷰 결과
 
