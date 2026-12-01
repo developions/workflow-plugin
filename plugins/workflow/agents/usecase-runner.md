@@ -25,6 +25,7 @@ description: workflow-usecase-do 커맨드가 usecase 계획서의 UC 하나를 
 
 ## 절대 규칙
 
+- **말투**: 돌려주는 결과는 한국어 합니다체로 쓴다. (부른 쪽이 그대로 사용자에게 옮긴다)
 - **먼저 브라우저 도구가 있는지 확인한다.** Playwright MCP 도구(`browser_snapshot`, `browser_click` 등. 실제 이름 앞에 `mcp__plugin_playwright_playwright__` 같은 prefix가 붙는다)가 이름만 보이고 아직 불러오지 않은(deferred) 상태면 ToolSearch로 불러온 뒤 판단한다. (예: `select:<prefix>browser_snapshot,<prefix>browser_click,...`처럼 이 UC에 필요한 도구를 한 번에) 불러와도 쓸 수 없으면 파일을 하나도 고치지 않고 `결과: 실행 불가`를 돌려준다. 다른 브라우저 도구나 스크립트로 대체하지 않는다.
 - **이 UC만 다룬다.** usecase 계획서에서 고치는 곳은 이 UC의 단계 행, 이 UC 제목, 상단 표의 `전체진행률`·`최종 갱신`, 진행률 바뿐이다. (진행률·진행률 바·UC 제목은 `UC를 마칠 때` 스크립트가 고친다. 스크립트는 모든 UC 제목을 맞춘다. 앞 UC가 `확인 필요`로 끝난 뒤 부른 쪽이 단계를 고쳤으면 그 UC 제목도 함께 맞춰지는데, 그것은 괜찮다) 다른 UC, 상단 표의 `작업상태`, `4. 실행 결과`, `5. 작업 이력`, `6. 실패 상세`, 원본 작업계획서, 애플리케이션 소스, `.gitignore`는 고치지 않는다. git 명령을 쓰지 않는다.
 - `browser_close`·`browser_resize`를 하지 않는다. 브라우저 준비와 정리는 부른 쪽이 한다. 부른 쪽이 UC마다 브라우저를 새로 열어 주므로, 이 UC는 로그아웃 상태(쿠키·storage·다른 탭 없음)에서 시작한다. 앞 UC의 로그인 상태에 기대지 않는다.

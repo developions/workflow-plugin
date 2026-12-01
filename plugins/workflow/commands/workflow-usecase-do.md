@@ -20,6 +20,7 @@ $ARGUMENTS
 
 ## 절대 규칙
 
+- **보고 말투**: 사용자에게 하는 질문(AskUserQuestion의 질문·선택지 포함)과 완료 보고는 한국어 합니다체로 쓴다. 불러 쓴 skill(`/simplify`, `/code-review` 등)·agent의 결과가 영어이거나 말투가 달라도 옮길 때 바꿔 쓴다.
 - 브라우저 조작은 **Playwright MCP 도구로만** 한다. (`browser_navigate`, `browser_navigate_back`, `browser_snapshot`, `browser_find`, `browser_click`, `browser_hover`, `browser_type`, `browser_fill_form`, `browser_select_option`, `browser_press_key`, `browser_wait_for`, `browser_handle_dialog`, `browser_file_upload`, `browser_take_screenshot`, `browser_network_requests`, `browser_console_messages`, `browser_evaluate`, `browser_resize`, `browser_close` 등)
   - `browser_run_code_unsafe`는 usecase 계획서의 `run_code_unsafe` 단계에만 쓴다. 그 단계의 코드가 브라우저 안 조작(`page.route`·`page.unroute`)이 아니면(서버·파일을 바꾸거나 외부로 요청을 보냄) 실행하지 않고 계획서 오류로 확인한다. (`workflow-usecase-plan`의 `run_code_unsafe` 조건)
   - 실제 도구 이름 앞에는 설치 방식에 따라 `mcp__plugin_playwright_playwright__` 같은 prefix가 붙는다. 이 문서는 뒷부분 이름만 쓴다.
@@ -237,7 +238,7 @@ UC는 번호 순서가 아니라 `3. Usecase`에 나온 순서대로 실행한�
    - 커밋할 수 있는 파일에 실행 전부터 미커밋 변경이 있었는지는 준비 1의 `실행 전 미커밋 변경 확인` 결과로 본다. (파일 단위로 스테이징되므로, 사용자가 고쳐 둔 내용도 함께 들어간다)
    - Playwright MCP는 작업 루트에 `.playwright-mcp/`(화면 구조·console 로그 파일)를 만든다. `git status --short`에 `.playwright-mcp/`가 미추적으로 보이면 `git rev-parse --git-path info/exclude`가 가리키는 파일(이 PC에서만 쓰는 git 무시 목록, 커밋되지 않는다)에 `/<저장소 루트 기준 경로>/` 한 줄(루트에 있으면 `/.playwright-mcp/`)을 추가한다. Playwright MCP를 쓰는 PC마다 생기는 도구 파일이라 커밋할 무시 줄이 아니다. (증적 제외 줄과 같은 예외다. 지우지는 않는다)
    - 원본 작업계획서 상단 표의 `커밋 방식`을 따른다. 값이 없거나 원본 계획서를 읽을 수 없으면 `확인`으로 본다.
-     - `자동`: 묻지 않고 커밋한 뒤 `커밋 <해시> <제목>` 한 줄로 알린다. 스테이징할 파일에 실행 전부터 미커밋 변경이 있었어도 묻지 않고 아래 질문의 추천대로 처리한다. 그 파일(usecase 계획서, 원본 작업계획서, 로드맵 README, 전용 무시 파일)을 함께 커밋한다. 알리는 줄은 모든 workflow 커맨드가 같은 형식이다: `커밋 <해시> <제목>`에 해당하는 것을 `(실행 전 변경 포함: <파일>)`(사용자 변경)·`(이전 실행분 포함: <파일>)`로 붙인다. (아래 스테이징 줄의 구분) (커밋하지 못하면 `커밋 안 함 — <사유>`) 완료 보고에도 적는다. 브랜치 불일치로 계속한 실행이거나 작업 브랜치가 기본 브랜치일 때만 질문 본문 첫 줄에 그 사유(`작업 브랜치가 기본 브랜치(<이름>)라 커밋마다 확인합니다`)를 적고 아래 `확인`과 같은 질문·선택지·기록으로 묻는다.
+     - `자동`: 묻지 않고 커밋한 뒤 `커밋 <해시> <제목>` 한 줄로 알린다. 스테이징할 파일에 실행 전부터 미커밋 변경이 있었어도 묻지 않고 아래 질문의 추천대로 처리한다. 그 파일(usecase 계획서, 원본 작업계획서, 로드맵 README, 전용 무시 파일)을 함께 커밋한다. 알리는 줄은 모든 workflow 커맨드가 같은 형식이다: `커밋 <해시> <제목>`에 해당하는 것을 `(실행 전 변경 포함: <파일>)`(사용자 변경)·`(이전 실행분 포함: <파일>)`로 붙인다. (아래 스테이징 줄의 구분) (커밋하지 못하면 `커밋 안 함 — <사유>`) 완료 보고에도 적는다. 브랜치 불일치로 계속한 실행이거나 작업 브랜치가 기본 브랜치일 때만 질문 본문 첫 줄에 그 사유(`작업 브랜치가 기본 브랜치(<이름>)라 커밋마다 확인합니다`)를 적고 아래 `확인`과 같은 질문·선택지·기록으로 묻는다. 작업 브랜치가 `해당 없음 (detached HEAD)`이면(커밋할 브랜치가 정해지지 않은 계획서) 기본 브랜치일 때와 같이 커밋 시점마다 묻고, 질문 본문 첫 줄에 `작업 브랜치가 detached HEAD로 기록돼 있어 커밋마다 확인합니다 (현재 브랜치: <이름, 없으면 detached HEAD>)`를 적는다.
      - `확인`·`끝에 한꺼번에`: AskUserQuestion으로 묻는다.
    - 질문: 선택지는 커밋 메시지 초안을 보여 주고 커밋 / 커밋하지 않음. 평소에는 커밋을 첫 번째에 두고 `(Recommended)`를 붙인다.
      - 브랜치 불일치로 계속한 실행이면 질문 본문에 현재 브랜치가 작업 브랜치와 다르다는 것을 적고, `커밋하지 않음`을 첫 번째에 두고 `(Recommended)`를 붙인다.

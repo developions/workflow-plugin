@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 23% (7/30) |
-| 최종 갱신 | 2026-12-01 20:10:54 |
+| 전체진행률 | 46% (14/30) |
+| 최종 갱신 | 2026-12-01 20:16:23 |
 
 ## 진행률
 
-`[■■□□□□□□□□] 23%`
+`[■■■■□□□□□□] 46%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -140,7 +140,7 @@
 - `plugins/workflow/commands/workflow-plan.md` - 이슈 키 규칙(21)에 조회 금지, 결정 사항 `단계` 목록(386)에 `usecase-do · 반영`·`usecase-do · 서버` 추가(1.4), 말투
 - `plugins/workflow/commands/workflow-roadmap.md`, `workflow-init.md` - 말투 한 줄
 - `plugins/workflow/agents/item-implementer.md` - 말투 한 줄
-- `plugins/workflow/templates/plan-template.md` - `진행 관리 규칙`의 이슈 줄(26)에 조회 금지 (규칙 블록 문구 변경 → 진행 중 계획서는 다음 do·review 실행 때 묻지 않고 갱신)
+- `plugins/workflow/templates/plan-template.md` - `진행 관리 규칙`의 이슈 줄(26)에 조회 금지, `자동` 예외 줄(27)에 detached HEAD(2.4) (규칙 블록 문구 변경 → 진행 중 계획서는 다음 do·review 실행 때 묻지 않고 갱신)
 - `plugins/workflow/scripts/plan-progress.sh` - `lastsep` 기반 제목 고치기(73-78, 150-156)를 상태 꼬리 판정으로
 - `tools/plan-progress-test/test.sh` (새 파일) - 제목 보존·추가와 기존 계산 시험
 - `tools/flow-test/fixtures.sh`, `tools/flow-test/run.sh` (새 파일) - memo·auth 샘플, `claude -p` 실행 (`tools/init-test/fe-run.sh` 방식)
@@ -159,14 +159,14 @@
 - [V] 1.6 usecase-do 마지막 줄 (UR-06): 실패 원인이 usecase 문서면 `/workflow:workflow-usecase-plan @<원본 계획서>`, 반영 질문을 못 해 남은 기준이면 같은 usecase-do, 매핑되지 않은 `(확인: usecase)` 기준이면 usecase-plan. 원인 판정은 `확인 필요` 처리의 정의 대조(usecase-do 150-153: 실제 화면이 정의와 같으면 usecase 문서 쪽 오류)와 `6. 실패 상세`의 추정 원인을 따른다. 완료 보고의 수정 방법 안내(232)도 원인별로 나눔
 - [V] 1.7 비대화형 대체 동작 표 (UR-07): usecase-do 절대 규칙 32행을 표로 넓힘 — 브랜치 다름 → 중단 / 환경 없음 → 중단 / `accounts.yaml` 없음·빈 값 → 뼈대 만들고 중단 / 서버 꺼짐 → 중단(`start`가 있어도 기동하지 않음) / 선행·딸린 정리 UC → 함께 실행 / 되돌리기 어려운 단계 → 실행 안 함(1.3대로 그 UC는 시작 안 함. 유형 `정리` UC의 단계는 실행, 결정 #10) / 선행 UC 미통과 → 건너뜀 / 원본 계획서 반영 → 하지 않고 보고 / 커밋 → 커밋 방식대로. 사용자 답 없이 정한 처리는 원본 계획서 `2. 결정 사항`에 그 질문의 단계(`usecase-do · 준비` 등)로 한 행씩 남기고 `선택`을 `<처리> (사용자 답 아님 — 비대화형)`으로 쓴다. `4. 실행 결과` 비고와 완료 보고에도 적음 (결정 #9)
 
-### Phase 2. plan·review·do — 대기 (0%)
-- [ ] 2.1 다음 커맨드 순환 끊기 (PD-01): do 입력(69-71)에 "남은 항목·기준이 없고 `(미결)`만 남았으면 준비 3번(미결 확정)까지 하고 종료". do 마지막 줄(436-437)과 workflow-status `다음 커맨드 정하기` 표(63-68)를 같은 순서로 — usecase 기준만 남았고 usecase 문서가 그 기준을 매핑하면 usecase-do, 매핑하지 않으면 usecase-plan. workflow-status 표에는 지금 없는 "연결된 usecase의 단계가 모두 `[V]`인데 매핑된 기준이 `[V]`가 아님(반영 질문을 못 함) → usecase-do" 행을 더함 (`workflow-status.md:66-69`)
-- [ ] 2.2 이슈 트래커 조회 금지 (PD-02): 템플릿 `진행 관리 규칙` 이슈 줄(26), workflow-plan 이슈 키 규칙(21), workflow-plan-review(212)·workflow-do(153)의 이슈 줄에 "사용자가 시키지 않으면 이슈 트래커(MCP 포함)를 조회하지 않는다"
-- [ ] 2.3 보고 말투 (PD-03, 결정 #4): 커맨드 8개와 agent 2개의 절대 규칙에 "사용자에게 하는 질문·완료 보고는 한국어 합니다체로 쓴다. 내장 skill·agent 결과가 영어거나 말투가 달라도 바꿔 쓴다" 한 줄 (agent는 "돌려주는 결과는 한국어 합니다체로 쓴다")
-- [ ] 2.4 detached HEAD 계획서의 커밋 확인 (PD-04, 결정 #5): review 8단계, do 커밋 방식(126-127), usecase-plan 커밋, usecase-do 종료 처리 8(207)의 `자동` 규칙에 "작업 브랜치가 `해당 없음 (detached HEAD)`이면 커밋 시점마다 현재 브랜치를 질문 본문에 적고 `확인`과 같이 묻는다"
-- [ ] 2.5 review의 원격 뒤처짐 (PD-05): review 입력(19-21)과 처리 절차 1 `계획서가 작업 트리에 없을 때`(102-106)에 do 19행과 같은 "찾은 브랜치가 현재 브랜치뿐 → `git pull --ff-only 후 진행 (Recommended)` / `중단`" 분기
-- [ ] 2.6 review의 미추적 요구사항 문서 (PD-06): 5단계(62)에서 미추적 문서는 `(미커밋 변경 포함)`을 붙이지 않고 머리 줄의 `git 추적 안 함`을 유지. 8단계 `바뀐 요구사항 문서`에서 머리 줄이 `git 추적 안 함 (민감정보)`인 문서는 커밋하지 않음
-- [ ] 2.7 `plan-progress.sh` 제목 보존 (PD-07): 마지막 ` — ` 뒤가 `대기`·`진행`·`완료` 상태 형식(`<상태>( …)? (<n>%)`)일 때만 바꾸고, 아니면 제목 끝에 ` — <상태> (<n>%)`를 붙임. `tools/plan-progress-test/test.sh`에 Phase·UC 제목(상태 꼬리 있음 / 없음 / 이름에 ` — ` 있음 / ` — ` 없음)과 기존 계산(진행률·바·작업상태·`[x]` 고치기) 시험
+### Phase 2. plan·review·do — 완료 (100%)
+- [V] 2.1 다음 커맨드 순환 끊기 (PD-01): do 입력(69-71)에 "남은 항목·기준이 없고 `(미결)`만 남았으면 준비 3번(미결 확정)까지 하고 종료". do 마지막 줄(436-437)과 workflow-status `다음 커맨드 정하기` 표(63-68)를 같은 순서로 — usecase 기준만 남았고 usecase 문서가 그 기준을 매핑하면 usecase-do, 매핑하지 않으면 usecase-plan. workflow-status 표에는 지금 없는 "연결된 usecase의 단계가 모두 `[V]`인데 매핑된 기준이 `[V]`가 아님(반영 질문을 못 함) → usecase-do" 행을 더함 (`workflow-status.md:66-69`)
+- [V] 2.2 이슈 트래커 조회 금지 (PD-02): 템플릿 `진행 관리 규칙` 이슈 줄(26), workflow-plan 이슈 키 규칙(21), workflow-plan-review(212)·workflow-do(153)의 이슈 줄에 "사용자가 시키지 않으면 이슈 트래커(MCP 포함)를 조회하지 않는다"
+- [V] 2.3 보고 말투 (PD-03, 결정 #4): 커맨드 8개와 agent 2개의 절대 규칙에 "사용자에게 하는 질문·완료 보고는 한국어 합니다체로 쓴다. 내장 skill·agent 결과가 영어거나 말투가 달라도 바꿔 쓴다" 한 줄 (agent는 "돌려주는 결과는 한국어 합니다체로 쓴다")
+- [V] 2.4 detached HEAD 계획서의 커밋 확인 (PD-04, 결정 #5): review 8단계, do 커밋 방식(126-127), usecase-plan 커밋, usecase-do 종료 처리 8(207)의 `자동` 규칙에 "작업 브랜치가 `해당 없음 (detached HEAD)`이면 커밋 시점마다 현재 브랜치를 질문 본문에 적고 `확인`과 같이 묻는다"
+- [V] 2.5 review의 원격 뒤처짐 (PD-05): review 입력(19-21)과 처리 절차 1 `계획서가 작업 트리에 없을 때`(102-106)에 do 19행과 같은 "찾은 브랜치가 현재 브랜치뿐 → `git pull --ff-only 후 진행 (Recommended)` / `중단`" 분기
+- [V] 2.6 review의 미추적 요구사항 문서 (PD-06): 5단계(62)에서 미추적 문서는 `(미커밋 변경 포함)`을 붙이지 않고 머리 줄의 `git 추적 안 함`을 유지. 8단계 `바뀐 요구사항 문서`에서 머리 줄이 `git 추적 안 함 (민감정보)`인 문서는 커밋하지 않음
+- [V] 2.7 `plan-progress.sh` 제목 보존 (PD-07): 마지막 ` — ` 뒤가 `대기`·`진행`·`완료` 상태 형식(`<상태>( …)? (<n>%)`)일 때만 바꾸고, 아니면 제목 끝에 ` — <상태> (<n>%)`를 붙임. `tools/plan-progress-test/test.sh`에 Phase·UC 제목(상태 꼬리 있음 / 없음 / 이름에 ` — ` 있음 / ` — ` 없음)과 기존 계산(진행률·바·작업상태·`[x]` 고치기) 시험
 
 ### Phase 3. 시험 도구와 E2E 확인 — 대기 (0%)
 - [ ] 3.1 `tools/flow-test/fixtures.sh <기준 디렉토리>`(memo·auth 샘플 생성, git 초기화. auth는 로그인 상태에서 `/login`을 열면 홈으로 리다이렉트. 시나리오별 계획서·usecase 문서 사본 포함)와 `tools/flow-test/run.sh <기준 디렉토리> <시나리오> [이어서 보낼 말]`(`claude -p --plugin-dir`, `--session-id`·`--resume`, 결과 `out/<시나리오>.jsonl`·`.txt`, 끝난 뒤 남은 서버 포트 확인)
@@ -221,6 +221,14 @@
 | 2026-12-01 20:10:54 | 항목 | 1.6 완료 — usecase-do 마지막 줄을 원인별로: 코드 쪽 실패 → workflow-do, usecase 문서 쪽 실패만 → usecase-plan @원본 계획서, 단계 남음 → usecase-do, 반영 못 한 기준 → usecase-do, 매핑 안 된 usecase 기준 → usecase-plan, 그 밖 → workflow-do. 수정 방법 안내도 원인(정의 대조) 기준으로 나눔 / 검증: 지시문 대조 |
 | 2026-12-01 20:10:54 | 항목 | 1.7 완료 — usecase-do 절대 규칙에 `비대화형 대체 동작` 표(질문 14가지), 사용자 대화 지시 우선, 결정 사항에 `<처리> (사용자 답 아님 — 비대화형)`으로 기록(결정 #9), 문서 고치기 전 중단은 완료 보고에만 / 검증: 지시문 대조 |
 | 2026-12-01 20:10:54 | Phase | Phase 1 완료 (7/7) |
+| 2026-12-01 20:11:52 | 항목 | 2.1 완료 — workflow-do: 남은 항목·기준 없이 `(미결)`만 남으면 준비 3번까지 하고 종료, 마지막 줄을 usecase 기준 매핑 여부로 나누고 `(미결)`만 남은 경우 자기 자신을 안내하지 않음. workflow-status 다음 커맨드 표: 매핑 안 된 usecase 기준 → usecase-plan, usecase 단계 모두 [V]인데 기준 미반영 → usecase-do 행 추가, 실패 원인별 안내 / 검증: do·status·usecase-do 마지막 줄 대조 |
+| 2026-12-01 20:12:13 | 항목 | 2.2 완료 — 템플릿 `진행 관리 규칙` 이슈 줄, workflow-plan 이슈 키 규칙, workflow-plan-review·workflow-do 커밋의 이슈 줄에 "이슈 키는 커밋을 잇는 데만 쓰고, 사용자가 시키지 않으면 이슈 트래커(MCP 도구 포함)를 조회하지 않는다" / 검증: 지시문 대조 |
+| 2026-12-01 20:12:30 | 항목 | 2.3 완료 — 커맨드 8개 절대 규칙 첫 줄에 `보고 말투`(질문·완료 보고는 한국어 합니다체, skill·agent 결과도 바꿔 씀), agent 2개에 `말투`(돌려주는 결과는 합니다체) / 검증: 10개 파일 diff 확인 |
+| 2026-12-01 20:12:55 | 항목 | 2.4 완료 — workflow-do·workflow-plan-review·workflow-usecase-plan·workflow-usecase-do의 `자동` 커밋 규칙에 작업 브랜치 `해당 없음 (detached HEAD)`이면 커밋 시점마다 묻는 문장, 템플릿 `진행 관리 규칙`의 `자동` 예외 줄에도 추가 / 검증: 지시문 대조 |
+| 2026-12-01 20:13:26 | 항목 | 2.5 완료 — workflow-plan-review 처리 절차 1 `계획서가 작업 트리에 없을 때`에 찾은 브랜치가 현재 브랜치뿐이면 `git pull --ff-only 후 진행`/`중단` 분기, 입력의 대상 선택에서 그 브랜치가 현재 브랜치면 pull 선택지 / 검증: workflow-do 19행과 대조 |
+| 2026-12-01 20:13:34 | 항목 | 2.6 완료 — workflow-plan-review 5단계: 추적하지 않는 문서에는 `(미커밋 변경 포함)`을 붙이지 않고 `git 추적 안 함` 유지. 8단계 `바뀐 요구사항 문서`: 머리 줄이 `git 추적 안 함`(특히 `(민감정보)`)인 문서는 커밋하지 않음 / 검증: 지시문 대조 |
+| 2026-12-01 20:16:23 | 항목 | 2.7 완료 — plan-progress.sh: 마지막 ` — ` 뒤가 상태 꼬리(대기·진행·완료 … (n%))일 때만 바꾸고 아니면 제목 끝에 상태를 붙임(` — `가 없어도). tools/plan-progress-test/test.sh 새로 작성(Phase·UC 제목 네 경우, 개수·[x]·상단 표·바·CRLF·두 번째 --fix) / bash tools/plan-progress-test/test.sh 17건 통과(고치기 전 스크립트로는 4건 실패), codex-test 23건·init-test 88건 통과 |
+| 2026-12-01 20:16:23 | Phase | Phase 2 완료 (7/7) |
 
 ## 9. 리뷰 결과
 
