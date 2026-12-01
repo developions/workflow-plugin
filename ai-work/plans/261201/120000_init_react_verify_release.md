@@ -6,13 +6,13 @@
 | 작업 브랜치 | `feat/workflow-init-react` |
 | 커밋 방식 | 자동 |
 | 이슈 | - |
-| 작업상태 | 진행 |
-| 전체진행률 | 55% (11/20) |
-| 최종 갱신 | 2026-12-01 14:01:24 |
+| 작업상태 | 완료 |
+| 전체진행률 | 100% (20/20) |
+| 최종 갱신 | 2026-12-01 14:05:49 |
 
 ## 진행률
 
-`[■■■■■□□□□□] 55%`
+`[■■■■■■■■■■] 100%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -152,15 +152,15 @@
 - [V] 4.2 `/code-review medium`으로 리뷰 후 선택한 지적 사항 반영
 
 ## 6. 완료 기준 (Definition of Done)
-- [ ] DoD-1 `fe-fixtures.sh`가 샘플 8개(fe1~fe8)를 커밋과 Claude Code 확인용 파일까지 만들고, fe8의 `common.md`가 `tv=3`이며, `.wf-fixture` 없는 같은 이름 디렉토리는 지우지 않는다 (확인: 테스트 1.1)
-- [ ] DoD-2 `fe-run.sh`가 `preview`·`apply`·`rerun` 단계로 `workflow-init`을 실행해 `out/<샘플>-<단계>.txt`를 남긴다 (확인: 테스트 1.2)
-- [ ] DoD-3 템플릿까지 깐 6개 시나리오(fe1~fe7)에서 감지·질문·알림·복사·기록 파일 순서가 2.1의 기대대로다 (확인: 테스트 2.1)
-- [ ] DoD-4 다시 실행하면 바뀐 것 없는 fe1은 `변경 없음`, fe8은 `common.md` `업데이트 tv 3 → 4`를 묻는다 (확인: 테스트 2.2)
-- [ ] DoD-5 Claude Code 확인 4가지가 기대대로이고 README `Claude Code 확인 결과`에 적혀 있다 (확인: 테스트 2.3, 3.1) (전제: 문서 5장)
-- [ ] DoD-6 README가 공통 규칙 9개·지원 스택 React·TypeScript를 말하고, TypeScript 미지원 문구가 없으며, `### 규칙 출처`에 두 파일의 모든 규칙 ID(`workflow 기준` ID는 표 위 문단, 나머지는 표)와 `@ts-expect-error` 차이가 있고, “공공 프로젝트는 인증 대상” 문장이 없다 (확인: 테스트 3.1)
-- [ ] DoD-7 QUICKSTART와 요구사항 문서 두 곳이 고쳐져 있다 (확인: 명령 grep -n '스택(.*React.*TypeScript' QUICKSTART.md && grep -n 'FE-07' ai-work/requirements/workflow-init-mvp.md && grep -n '^| 1.11 ' ai-work/requirements/workflow-init-mvp.md | grep 'workflow-init-react.md' && grep -n '^| .typescript\.md. |' ai-work/requirements/workflow-init.md | grep 'workflow-init-react.md' | grep -v '반환 타입\|enum' && grep -n 'ts-enum' ai-work/requirements/workflow-init.md | grep 'workflow-init-react.md' — 다섯 명령이 모두 한 줄 이상 출력)
-- [ ] DoD-8 버전 세 곳이 1.16.0이고 CHANGELOG 맨 위 절이 1.16.0이며 그 절에 `업데이트`를 묻는다는 문장이 있다 (확인: 명령 grep -c '"version": "1.16.0"' .claude-plugin/marketplace.json plugins/workflow/.claude-plugin/plugin.json(기대: marketplace.json:2, plugin.json:1) && grep -m1 -n '^## \[[0-9]' CHANGELOG.md && sed -n '/^## \[1\.16\.0\]/,/^## \[1\.15\.0\]/p' CHANGELOG.md | grep -n '업데이트')
-- [ ] DoD-9 템플릿 형식 시험이 실패 없이 통과한다 (확인: 명령 set -o pipefail; bash tools/init-test/test-templates.sh | tail -1)
+- [V] DoD-1 `fe-fixtures.sh`가 샘플 8개(fe1~fe8)를 커밋과 Claude Code 확인용 파일까지 만들고, fe8의 `common.md`가 `tv=3`이며, `.wf-fixture` 없는 같은 이름 디렉토리는 지우지 않는다 (확인: 테스트 1.1)
+- [V] DoD-2 `fe-run.sh`가 `preview`·`apply`·`rerun` 단계로 `workflow-init`을 실행해 `out/<샘플>-<단계>.txt`를 남긴다 (확인: 테스트 1.2)
+- [V] DoD-3 템플릿까지 깐 6개 시나리오(fe1~fe7)에서 감지·질문·알림·복사·기록 파일 순서가 2.1의 기대대로다 (확인: 테스트 2.1)
+- [V] DoD-4 다시 실행하면 바뀐 것 없는 fe1은 `변경 없음`, fe8은 `common.md` `업데이트 tv 3 → 4`를 묻는다 (확인: 테스트 2.2)
+- [V] DoD-5 Claude Code 확인 4가지가 기대대로이고 README `Claude Code 확인 결과`에 적혀 있다 (확인: 테스트 2.3, 3.1) (전제: 문서 5장)
+- [V] DoD-6 README가 공통 규칙 9개·지원 스택 React·TypeScript를 말하고, TypeScript 미지원 문구가 없으며, `### 규칙 출처`에 두 파일의 모든 규칙 ID(`workflow 기준` ID는 표 위 문단, 나머지는 표)와 `@ts-expect-error` 차이가 있고, “공공 프로젝트는 인증 대상” 문장이 없다 (확인: 테스트 3.1)
+- [V] DoD-7 QUICKSTART와 요구사항 문서 두 곳이 고쳐져 있다 (확인: 명령 grep -n '스택(.*React.*TypeScript' QUICKSTART.md && grep -n 'FE-07' ai-work/requirements/workflow-init-mvp.md && grep -n '^| 1.11 ' ai-work/requirements/workflow-init-mvp.md | grep 'workflow-init-react.md' && grep -n '^| .typescript\.md. |' ai-work/requirements/workflow-init.md | grep 'workflow-init-react.md' | grep -v '반환 타입\|enum' && grep -n 'ts-enum' ai-work/requirements/workflow-init.md | grep 'workflow-init-react.md' — 다섯 명령이 모두 한 줄 이상 출력)
+- [V] DoD-8 버전 세 곳이 1.16.0이고 CHANGELOG 맨 위 절이 1.16.0이며 그 절에 `업데이트`를 묻는다는 문장이 있다 (확인: 명령 grep -c '"version": "1.16.0"' .claude-plugin/marketplace.json plugins/workflow/.claude-plugin/plugin.json(기대: marketplace.json:2, plugin.json:1) && grep -m1 -n '^## \[[0-9]' CHANGELOG.md && sed -n '/^## \[1\.16\.0\]/,/^## \[1\.15\.0\]/p' CHANGELOG.md | grep -n '업데이트')
+- [V] DoD-9 템플릿 형식 시험이 실패 없이 통과한다 (확인: 명령 set -o pipefail; bash tools/init-test/test-templates.sh | tail -1)
 
 ## 7. 리스크 및 고려사항
 - 01이 넘기기로 한 샘플 저장소·결과(`C:\intellij\wf-init-test\fe\fixtures\`, `results-01.md`)가 없고, 01 계획서의 `--plugin-dir` 경로(`C:/intellij/workspace_workflow/…`)도 이 PC에 없다. 01의 확인 결과를 이어 쓰지 않고 2.1에서 감지·질문·알림까지 다시 확인한다. (결정 #1) (로드맵 약속: 샘플 저장소 위치와 감지 결과 — 01이 넘기지 못해 이 업무가 다시 만듦)
@@ -195,6 +195,16 @@
 | 2026-12-01 13:21:09 | 항목 | 4.1 완료 — simplify(관점 4개): fe-run.sh 단계별 claude 명령 두 개를 프롬프트 배열 하나로, 출력 경로 변수·$SECONDS, MSYS_NO_PATHCONV를 위에서 한 번 export하고 pwd -W와의 관계를 주석으로. fe-fixtures.sh 샘플 이름을 samples 한 곳에서만(메인 루프가 start 호출), fe1·fe8 공통 boot_vite_base, 1.15.0 스택 old_stacks 한 곳, 기록 파일 version을 f2fcbde plugin.json에서 읽음. 미반영: w()·git config 프로세스 수(드문 실행이라 이득 작음), 동시 실행 카운터 방식, MSYS2_ARG_CONV_EXCL로 바꾸기(검증된 방식 유지) (검증: 새 빌더 샘플이 이전과 파일·커밋 제목 같음, .wf-fixture 없는 디렉토리 exit 1, fe7 preview·apply(--continue) 실행) |
 | 2026-12-01 14:01:24 | 항목 | 4.2 완료 — code-review medium: 지적 6건(모두 nit), 반영 5건 — fe-run.sh 실패 샘플이 있으면 exit 1(#1), apply는 샘플을 만든 뒤의 preview가 마지막 실행일 때만(#2), 기본 목록은 .wf-fixture가 있는 디렉토리만·없으면 오류(#3), FE_RUN_JOBS는 1 이상 정수(#4), fe-fixtures.sh 샘플 삭제 때 표시 파일을 마지막에(#5) (미반영: #6 표시 파일을 커밋에서 빼기 — 결정 #4) (검증: 가짜 claude로 기본 목록·실패 exit 1·JOBS four/0 exit 2·apply preview 뒤 실행·rerun 뒤와 preview 없음은 건너뜀·빈 fixtures 오류, 가짜 rm으로 삭제 중간 실패 시 표시 파일 유지 후 다시 실행 성공. 첫 시험에서 PATH 설정 실수로 scratchpad 샘플 7개 preview가 실제 claude로 실행됨 — 쓰기 없음) |
 | 2026-12-01 14:01:24 | Phase | Phase 4 완료 (2/2) |
+| 2026-12-01 14:05:43 | 항목 | DoD-1 확인 — 테스트 1.1을 최종 fe-fixtures.sh로 C:\intellij\wf-init-test\fe-dod에 다시 실행: 샘플 8개, 커밋 2~3개와 .wf-fixture, 확인용 파일 3개, fe8 common tv=3, 다시 실행하면 더한 파일 없어짐, .wf-fixture 없는 fe2 디렉토리는 지우지 않고 exit 1 |
+| 2026-12-01 14:05:44 | 항목 | DoD-2 확인 — 테스트 1.2를 최종 fe-run.sh로 fe-dod에서 fe6 preview(typescript 감지) → apply(docs: workflow-init 규칙 적용 커밋) → rerun(질문·파일·커밋 없음, 문구는 "변경할 것이 없어서"), out/fe6-ts-lib-{preview,apply,rerun}.txt 생성 |
+| 2026-12-01 14:05:45 | 항목 | DoD-3 확인 — 테스트 2.1: fe1~fe7 감지·질문·알림·복사·기록 파일 순서 기대대로 (결과 파일 1장) |
+| 2026-12-01 14:05:45 | 항목 | DoD-4 확인 — 테스트 2.2: fe1 rerun 변경 없음, fe8 rerun common.md 업데이트 tv 3 → 4 질문 (결과 파일 2장) |
+| 2026-12-01 14:05:46 | 항목 | DoD-5 확인 — 테스트 2.3 4가지 통과(결과 파일 3장), README Claude Code 확인 결과에 1.16.0 행 4개 |
+| 2026-12-01 14:05:47 | 항목 | DoD-6 확인 — 테스트 3.1: 규칙 ID 모두 있음, 공통 규칙 9개·지원 스택 React·TypeScript, 7개·TypeScript 템플릿·인증 대상 없음, workflow 기준 ID는 문단·나머지는 표, ts-expect-error 차이 문장 |
+| 2026-12-01 14:05:47 | 항목 | DoD-7 확인 — grep 명령 다섯 개 모두 출력 |
+| 2026-12-01 14:05:48 | 항목 | DoD-8 확인 — version 1.16.0 marketplace 2·plugin 1, CHANGELOG 첫 절 [1.16.0], 절 안 업데이트 문장 1건 |
+| 2026-12-01 14:05:49 | 항목 | DoD-9 확인 — set -o pipefail; test-templates.sh 통과 88, 실패 0 |
+| 2026-12-01 14:06:09 | do 종료 | 완료 11건(1.1~4.2), 남음 0건 / 완료 기준 9/9 / 변경 파일 12개(tools/init-test/fe-fixtures.sh·fe-run.sh, README.md, QUICKSTART.md, CHANGELOG.md, plugin.json, marketplace.json, 요구사항 문서 2개, 결과 파일, 계획서, 로드맵 README) + 저장소 밖 C:\intellij\wf-init-test\fe·fe-dod 샘플과 실행 결과 / test-templates.sh 통과 88·실패 0, fe1~fe8 시나리오·다시 실행·Claude Code 확인 4가지 통과, DoD-1·2는 최종 스크립트로 fe-dod에서 다시 확인 / 계획 변경 0건, 결정 2건 추가(#6·#7) / 커밋 6회 / 로드맵 README 03 완료 / 미커밋: 없음 |
 
 ## 9. 리뷰 결과
 
