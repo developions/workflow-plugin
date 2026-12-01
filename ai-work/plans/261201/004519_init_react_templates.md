@@ -6,13 +6,13 @@
 | 작업 브랜치 | `feat/workflow-init-react` |
 | 커밋 방식 | 자동 |
 | 이슈 | - |
-| 작업상태 | 진행 |
-| 전체진행률 | 46% (6/13) |
-| 최종 갱신 | 2026-12-01 11:03:22 |
+| 작업상태 | 완료 |
+| 전체진행률 | 100% (13/13) |
+| 최종 갱신 | 2026-12-01 11:07:13 |
 
 ## 진행률
 
-`[■■■■□□□□□□] 46%`
+`[■■■■■■■■■■] 100%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -128,6 +128,8 @@
 | 2 | 2026-12-01 00:44:41 | plan | 업무 03에 넘길 규칙 ID별 출처 확인 결과를 어디에 둘까요? | 계획서 옆 별도 파일(추천) / 02가 README 출처 표에 직접 씀 / 저장소 밖 파일 | 계획서 옆 별도 파일 | 업무 파일 `정하지 않은 것` 2번. `ai-work/plans/261201/004519_init_react_templates_sources.md` |
 | 3 | 2026-12-01 10:53:53 | do · 1.1 | KWCAG 2.2 원문을 WebFetch로 열지 못했습니다(wa.or.kr 등 연결 끊김). 어떻게 할까요? | Chrome으로 원문 확인(추천) / 이름만 남김 (2차 출처 확인) / 출처에서 뺌 | Chrome으로 원문 확인 | Chrome 확장이 연결되지 않아 로컬 Playwright 브라우저로 kwacc.or.kr 인증 안내를 엶. 결과 파일 `KWCAG 2.2` |
 | 4 | 2026-12-01 10:57:58 | do · 1.1 | 지침 본문은 kwacc.or.kr의 PDF(`WA_품질인증심사_세부지표(KWCAG2.2).pdf`)로만 볼 수 있습니다. 내려받아 검사 항목을 확인할까요? | 받지 않고 이름만 출처로(추천) / PDF를 내려받아 확인 | PDF를 내려받아 확인 | scratchpad에 받음(약 408KB, 29쪽). 검사 항목 1·10·11·28·29를 REACT-040·041 근거로 씀 |
+| 5 | 2026-12-01 11:07:04 | do · DoD-6 | DoD-6: react.md·typescript.md가 초안의 모든 행과 허용 예외를 담고 문서 2장 E·G·H·I와 FE-03을 지키나요? | 충족 — [V]로 표시 / 미충족 — 수정 작업항목 추가 / 나중에 확인 ([ ] 유지) | 충족 — [V]로 표시 | DoD-6 |
+| 6 | 2026-12-01 11:07:04 | do · DoD-7 | DoD-7: 결과 파일에 다른 곳 D1~D17과 처리, 5장 확인하지 못한 것 4건 결과가 있고 규칙 뜻을 바꾼 곳이 없나요? | 충족 — [V]로 표시 / 미충족 — 수정 작업항목 추가 / 나중에 확인 ([ ] 유지) | 충족 — [V]로 표시 | DoD-7 |
 
 ### 설계안 비교
 대안 없음: 파일 구성(M-07, 문서 FE-01), `paths`(문서 2장 B·C), 규칙 초안(FE-01·02)과 넣지 않을 것(FE-03)이 요구사항에 정해져 있고, 규칙 줄 형식·ID 번호·출처 괄호는 기존 템플릿(`java.md`, `jsp.md`, `common.md`) 관례를 따르므로 구현 방법이 하나다.
@@ -166,13 +168,13 @@
 - [V] 2.4 결과 파일에 규칙 ID 열을 채워 초안 행과 2.1·2.2에서 정한 ID를 잇고, 확인 결과가 템플릿의 출처 괄호·`출처:` 줄과 맞는지 맞춘다. 템플릿의 모든 `REACT-`·`TYPESCRIPT-` ID가 결과 파일에 있고 결과 파일에 템플릿에 없는 ID가 없는지 DoD-5의 명령으로 확인한다. (로드맵 약속: 규칙 ID별 출처 확인 결과)
 
 ## 6. 완료 기준 (Definition of Done)
-- [ ] DoD-1 템플릿 형식 검사가 모두 통과한다. (100줄 이내, LF, 표시 줄, `paths` 따옴표, ID 접두어 `REACT-`·`TYPESCRIPT-`, ID 중복 없음) (확인: 명령 bash tools/init-test/test-templates.sh)
-- [ ] DoD-2 로드맵 약속의 `react.md`: `paths`가 `"**/*.{js,jsx,ts,tsx}"`, 표시 줄 `<!-- workflow-init: react tv=1 -->`, 관리 문장 다음에 문서 2장 B의 적용 범위 문장이 원문 그대로 있고, 규칙 25~29개, 마지막 줄 `없앤 규칙: 없음` (확인: 명령 sed -n 1,12p plugins/workflow/templates/init/rules/react.md && grep -cE '^- \*\*REACT-[0-9]{3}\*\*' plugins/workflow/templates/init/rules/react.md && tail -1 plugins/workflow/templates/init/rules/react.md)
-- [ ] DoD-3 로드맵 약속의 `typescript.md`: `paths`가 `"**/*.{ts,tsx,mts,cts}"`, 표시 줄 `<!-- workflow-init: typescript tv=1 -->`, 규칙 4개, 마지막 줄 `없앤 규칙: 없음` (확인: 명령 sed -n 1,6p plugins/workflow/templates/init/rules/typescript.md && grep -cE '^- \*\*TYPESCRIPT-[0-9]{3}\*\*' plugins/workflow/templates/init/rules/typescript.md && tail -1 plugins/workflow/templates/init/rules/typescript.md)
-- [ ] DoD-4 로드맵 약속의 COMMON-002 파일 목록에 `react.md`·`typescript.md`가 있고 `common.md`가 `tv=4`다 (확인: 명령 grep -n 'workflow-init: common tv=4\|COMMON-002.*react.md.*typescript.md' plugins/workflow/templates/init/rules/common.md)
-- [ ] DoD-5 로드맵 약속의 규칙 ID별 출처 확인 결과(URL, 확인 날짜, 근거 절)가 `ai-work/plans/261201/004519_init_react_templates_sources.md`에 템플릿의 모든 `REACT-`·`TYPESCRIPT-` ID에 대해 있다 (확인: 명령 diff <(grep -ohE '^- \*\*(REACT|TYPESCRIPT)-[0-9]{3}' plugins/workflow/templates/init/rules/react.md plugins/workflow/templates/init/rules/typescript.md | sed 's/^- \*\*//' | sort) <(grep -oE '(REACT|TYPESCRIPT)-[0-9]{3}' ai-work/plans/261201/004519_init_react_templates_sources.md | sort -u))
-- [ ] DoD-6 `react.md`·`typescript.md`가 초안의 모든 행과 `허용` 예외를 담고, 문서 2장 E·G·H·I와 FE-03(넣지 않는 것)을 지킨다 (React 19 전용 기능·Server Components·React Compiler 전제 규칙, `인증 대상` 문장, 반환 타입·enum/union 규칙이 없다) (확인: 사용자)
-- [ ] DoD-7 결과 파일에 초안과 원문이 다른 곳과 그 처리(출처 수정 또는 사용자 확인), 문서 5장 `확인하지 못한 것` 4건의 결과가 있고, 규칙 뜻을 바꾼 곳은 모두 사용자 확인을 거쳤다 (결정 #1) (확인: 사용자)
+- [V] DoD-1 템플릿 형식 검사가 모두 통과한다. (100줄 이내, LF, 표시 줄, `paths` 따옴표, ID 접두어 `REACT-`·`TYPESCRIPT-`, ID 중복 없음) (확인: 명령 bash tools/init-test/test-templates.sh)
+- [V] DoD-2 로드맵 약속의 `react.md`: `paths`가 `"**/*.{js,jsx,ts,tsx}"`, 표시 줄 `<!-- workflow-init: react tv=1 -->`, 관리 문장 다음에 문서 2장 B의 적용 범위 문장이 원문 그대로 있고, 규칙 25~29개, 마지막 줄 `없앤 규칙: 없음` (확인: 명령 sed -n 1,12p plugins/workflow/templates/init/rules/react.md && grep -cE '^- \*\*REACT-[0-9]{3}\*\*' plugins/workflow/templates/init/rules/react.md && tail -1 plugins/workflow/templates/init/rules/react.md)
+- [V] DoD-3 로드맵 약속의 `typescript.md`: `paths`가 `"**/*.{ts,tsx,mts,cts}"`, 표시 줄 `<!-- workflow-init: typescript tv=1 -->`, 규칙 4개, 마지막 줄 `없앤 규칙: 없음` (확인: 명령 sed -n 1,6p plugins/workflow/templates/init/rules/typescript.md && grep -cE '^- \*\*TYPESCRIPT-[0-9]{3}\*\*' plugins/workflow/templates/init/rules/typescript.md && tail -1 plugins/workflow/templates/init/rules/typescript.md)
+- [V] DoD-4 로드맵 약속의 COMMON-002 파일 목록에 `react.md`·`typescript.md`가 있고 `common.md`가 `tv=4`다 (확인: 명령 grep -n 'workflow-init: common tv=4\|COMMON-002.*react.md.*typescript.md' plugins/workflow/templates/init/rules/common.md)
+- [V] DoD-5 로드맵 약속의 규칙 ID별 출처 확인 결과(URL, 확인 날짜, 근거 절)가 `ai-work/plans/261201/004519_init_react_templates_sources.md`에 템플릿의 모든 `REACT-`·`TYPESCRIPT-` ID에 대해 있다 (확인: 명령 diff <(grep -ohE '^- \*\*(REACT|TYPESCRIPT)-[0-9]{3}' plugins/workflow/templates/init/rules/react.md plugins/workflow/templates/init/rules/typescript.md | sed 's/^- \*\*//' | sort) <(grep -oE '(REACT|TYPESCRIPT)-[0-9]{3}' ai-work/plans/261201/004519_init_react_templates_sources.md | sort -u))
+- [V] DoD-6 `react.md`·`typescript.md`가 초안의 모든 행과 `허용` 예외를 담고, 문서 2장 E·G·H·I와 FE-03(넣지 않는 것)을 지킨다 (React 19 전용 기능·Server Components·React Compiler 전제 규칙, `인증 대상` 문장, 반환 타입·enum/union 규칙이 없다) (확인: 사용자)
+- [V] DoD-7 결과 파일에 초안과 원문이 다른 곳과 그 처리(출처 수정 또는 사용자 확인), 문서 5장 `확인하지 못한 것` 4건의 결과가 있고, 규칙 뜻을 바꾼 곳은 모두 사용자 확인을 거쳤다 (결정 #1) (확인: 사용자)
 
 ## 7. 리스크 및 고려사항
 - 출처 원문은 웹에서 가져와 확인한다. (`workflow-do`에서 web-fetch agent 등) 사이트가 자동 접근을 막거나(법령 사이트, KWCAG PDF 등) 페이지가 잘리면 확인되지 않은 것으로 보고 출처에서 뺀다. 그 규칙에 남는 근거가 없으면 `workflow 기준`으로 둔다. (M-10 `확인되지 않은 문서는 쓰지 않는다`, 결정 #1) (전제: 문서 5장)
@@ -199,3 +201,11 @@
 | 2026-12-01 11:03:10 | 항목 | 2.3 완료 — `common.md` COMMON-002 파일 목록에 `react.md`·`typescript.md`를 더하고 표시 줄 `tv=3` → `tv=4` (다른 줄 변경 없음, 2줄). 검증: test-templates.sh 통과 88, 실패 0, DoD-4 명령으로 두 줄 확인. 약속 대조: COMMON-002 파일 목록·`common.md` `tv=4` 일치 |
 | 2026-12-01 11:03:22 | 항목 | 2.4 완료 — 결과 파일의 규칙 ID 열(REACT 27개, TYPESCRIPT 4개)을 템플릿 ID와 대조, 출처 괄호·`출처:` 줄의 문서가 결과 파일 문서 목록에 있음을 확인 (TYPESCRIPT-002 행의 Google 가이드는 다른 선택의 비교 대상, D11). 검증: DoD-5 명령 diff 차이 없음. 약속 대조: 규칙 ID별 출처 확인 결과 파일 경로 일치 |
 | 2026-12-01 11:03:22 | Phase | Phase 2 완료 (4/4) |
+| 2026-12-01 11:03:57 | 항목 | DoD-1 확인 — test-templates.sh 통과 88, 실패 0 |
+| 2026-12-01 11:03:57 | 항목 | DoD-2 확인 — react.md paths·표시 줄·적용 범위 문장(관리 문장 다음), 규칙 27개, 마지막 줄 `없앤 규칙: 없음` |
+| 2026-12-01 11:03:57 | 항목 | DoD-3 확인 — typescript.md paths·표시 줄, 규칙 4개, 마지막 줄 `없앤 규칙: 없음` |
+| 2026-12-01 11:03:57 | 항목 | DoD-4 확인 — common.md 표시 줄 `tv=4`, COMMON-002 줄에 react.md·typescript.md (2줄 일치) |
+| 2026-12-01 11:03:57 | 항목 | DoD-5 확인 — 템플릿 ID 31개와 결과 파일 ID diff 차이 없음 |
+| 2026-12-01 11:07:04 | 항목 | DoD-6 확인 — 사용자 확인 |
+| 2026-12-01 11:07:04 | 항목 | DoD-7 확인 — 사용자 확인 |
+| 2026-12-01 11:07:13 | do 종료 | 완료 13건(1.1~2.4, DoD-1~7), 남음 0건 / 변경 파일 6개 (react.md·typescript.md·common.md, 출처 결과 파일, 계획서, 로드맵 README) / test-templates.sh 통과 88, 실패 0 (기존 실패 2건 해소) / 결정 4건 추가(#3~#6) / 커밋 3회 / 미커밋: 없음 |
