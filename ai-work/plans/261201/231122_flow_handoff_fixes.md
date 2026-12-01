@@ -6,13 +6,13 @@
 | 작업 브랜치 | `fix/flow-handoff` |
 | 커밋 방식 | 자동 |
 | 이슈 | - |
-| 작업상태 | 대기 |
-| 전체진행률 | 0% (0/26) |
-| 최종 갱신 | 2026-12-01 23:29:14 |
+| 작업상태 | 진행 |
+| 전체진행률 | 11% (3/26) |
+| 최종 갱신 | 2026-12-01 23:39:53 |
 
 ## 진행률
 
-`[□□□□□□□□□□] 0%`
+`[■□□□□□□□□□] 11%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -159,10 +159,10 @@
 
 ## 5. 작업 항목
 
-### Phase 1. 스크립트 실행 — 대기 (0%)
-- [ ] 1.1 `scripts/run-bash.ps1` 작성(Git Bash 찾기, WSL 제외, 실행·종료 코드 전달, 못 찾으면 `bash 없음`·127, PowerShell 5.1 호환, bash 실행 전에 `[Console]::OutputEncoding`을 UTF-8로 두어 한글 출력이 깨지지 않게 함)과 `tools/run-bash-test/test.ps1` 시험 추가(정상 실행, 인자·종료 코드 전달, 한글 출력·한글 인자, PortableGit 배치(`git --exec-path`가 `<루트>\mingw64\libexec\git-core`), `System32`·`WindowsApps` 후보 제외, 못 찾음)
-- [ ] 1.2 스크립트를 부르는 커맨드 7개·agent 1개의 실행 문장을 "Bash 도구, 없으면 `powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" <스크립트> <인자>`"로 맞춘다. PowerShell 쪽 경로는 `workflow-init.md:192`의 PowerShell 예시와 같은 규칙(`$env:CLAUDE_PLUGIN_ROOT`, 환경 변수가 없으면 커맨드 파일이 있는 플러그인 경로)으로 쓴다. review의 Codex 단계는 Bash 도구가 없다는 이유로 건너뛰지 않고 래퍼가 127일 때만 `Git Bash 없음`. 래퍼 자체를 실행하지 못하면(실행 정책 차단 등, 127이 아닌 PowerShell 오류) 사유를 `run-bash.ps1 실행 불가 — <오류 요지>`로 따로 적고 지금의 `bash 없음` 대체 동작(직접 세기 / Codex 건너뜀)을 한다. Bash 도구가 없을 때 `codex` 명령 확인은 PowerShell `Get-Command codex`로 한다. `codex-review/SKILL.md`도 맞춤 (HF-02)
-- [ ] 1.3 `plan-progress.sh` 상태 꼬리 판정을 상태 단어 뒤가 공백이나 `(`일 때만으로 좁히고, `tools/plan-progress-test/test.sh`에 `### Phase 1. 통계 — 완료율 계산 (100%)` 사례 추가 (HF-11)
+### Phase 1. 스크립트 실행 — 완료 (100%)
+- [V] 1.1 `scripts/run-bash.ps1` 작성(Git Bash 찾기, WSL 제외, 실행·종료 코드 전달, 못 찾으면 `bash 없음`·127, PowerShell 5.1 호환, bash 실행 전에 `[Console]::OutputEncoding`을 UTF-8로 두어 한글 출력이 깨지지 않게 함)과 `tools/run-bash-test/test.ps1` 시험 추가(정상 실행, 인자·종료 코드 전달, 한글 출력·한글 인자, PortableGit 배치(`git --exec-path`가 `<루트>\mingw64\libexec\git-core`), `System32`·`WindowsApps` 후보 제외, 못 찾음)
+- [V] 1.2 스크립트를 부르는 커맨드 7개·agent 1개의 실행 문장을 "Bash 도구, 없으면 `powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" <스크립트> <인자>`"로 맞춘다. PowerShell 쪽 경로는 `workflow-init.md:192`의 PowerShell 예시와 같은 규칙(`$env:CLAUDE_PLUGIN_ROOT`, 환경 변수가 없으면 커맨드 파일이 있는 플러그인 경로)으로 쓴다. review의 Codex 단계는 Bash 도구가 없다는 이유로 건너뛰지 않고 래퍼가 127일 때만 `Git Bash 없음`. 래퍼 자체를 실행하지 못하면(실행 정책 차단 등, 127이 아닌 PowerShell 오류) 사유를 `run-bash.ps1 실행 불가 — <오류 요지>`로 따로 적고 지금의 `bash 없음` 대체 동작(직접 세기 / Codex 건너뜀)을 한다. Bash 도구가 없을 때 `codex` 명령 확인은 PowerShell `Get-Command codex`로 한다. `codex-review/SKILL.md`도 맞춤 (HF-02)
+- [V] 1.3 `plan-progress.sh` 상태 꼬리 판정을 상태 단어 뒤가 공백이나 `(`일 때만으로 좁히고, `tools/plan-progress-test/test.sh`에 `### Phase 1. 통계 — 완료율 계산 (100%)` 사례 추가 (HF-11)
 
 ### Phase 2. init·plan·review 넘겨주기 — 대기 (0%)
 - [ ] 2.1 init 완료 보고: 새 브랜치에 커밋했으면 "기본 브랜치에 합친 뒤 plan을 시작한다"와 브랜치 이름을 적고, 마지막 줄 규칙(`다음: /workflow:workflow-plan <요구사항>`, 커밋하지 않았거나 `변경 없음`일 때도 같은 줄)을 더한다. 지금 마지막 줄인 `project.md` 안내는 그 앞으로 옮긴다 (HF-01)
@@ -218,6 +218,11 @@
 |------|------|------|
 | 2026-12-01 23:11:22 | 계획 | 작업계획서 생성 (Phase 7개, 작업항목 19개, 완료 기준 7개) · 리뷰 권장: Phase 3개 이상, 작업항목 10개 이상 |
 | 2026-12-01 23:29:14 | 리뷰 | 1차 리뷰: 지적 18건, 반영 18건, 체크 항목 26 → 26 |
+| 2026-12-01 23:33:07 | do 시작 | 범위: 전체 / 브랜치: fix/flow-handoff / 기준 커밋: 370846b / 진행률 0% (0/26) / 시작 전 미커밋 변경 1개(ai-work/tests/, 커밋에서 뺌) / 미결 없음 / 기준 상태: plan-progress-test 19·codex-test 23·init-test 88 통과 |
+| 2026-12-01 23:37:53 | 항목 | 1.1 완료 — `scripts/run-bash.ps1`(git exec-path에서 루트까지 거슬러 찾기, System32·WindowsApps 제외, UTF-8 출력, 못 찾으면 127, 스크립트 없음 2, `--find`)과 `tools/run-bash-test/test.ps1` 14건 통과. 두 파일은 PowerShell 5.1이 한글을 읽도록 UTF-8 BOM으로 저장 |
+| 2026-12-01 23:38:18 | 항목 | 1.2 완료 — 커맨드 7개·agent 1개의 `plan-progress.sh`·`run.sh` 실행 문장 9곳에 `run-bash.ps1` 문장(경로 규칙, 127·실행 불가 구별) 추가. review Codex: Bash 도구 없음만으로 건너뛰지 않고 `run-bash.ps1 --find`로 확인, `Get-Command codex`. `codex-review/SKILL.md` 맞춤. 검증: 호출 문장 9곳 대조, `--find` 실행 |
+| 2026-12-01 23:39:53 | 항목 | 1.3 완료 — 상태 꼬리를 상태 단어 뒤가 공백·`(`일 때만으로 좁힘. plan-progress-test에 3건 추가(완료율 계산·진행률 표시·`진행 중` 꼬리), 22건 통과(새 1건은 이전 스크립트에서 실패 확인). codex-test 23·init-test 88 통과 |
+| 2026-12-01 23:39:53 | Phase | Phase 1 완료 (3/3) |
 
 ## 9. 리뷰 결과
 

@@ -223,7 +223,7 @@ accounts:
   - 완료: 모든 단계가 `[V]`
   - 진행: 그 외
 - UC 제목에도 같은 규칙으로 그 UC의 상태와 진행률을 표시한다. (분모는 그 UC의 단계 수)
-- **진행 표시 확인**: 진행률·진행률 바·작업상태·UC 제목의 상태는 손으로 다시 세지 않는다. Bash 도구로 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" "<usecase 계획서 경로>"`를 실행한다. 스크립트가 적힌 값과 다른 곳만 `적힌 값 → 맞는 값`으로 출력하면 체크 표기는 그대로 두고 그 값으로 고친다. (`진행 표시 일치`면 고칠 곳 없음) 스크립트를 실행할 수 없으면 위 규칙대로 직접 센다.
+- **진행 표시 확인**: 진행률·진행률 바·작업상태·UC 제목의 상태는 손으로 다시 세지 않는다. Bash 도구로 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" "<usecase 계획서 경로>"`를 실행한다. Bash 도구가 없으면 PowerShell로 `powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" "<usecase 계획서 경로>"`를 실행한다. (PowerShell에서 `bash`를 바로 부르지 않는다. WSL bash가 잡힐 수 있다. 경로가 치환되지 않은 변수 그대로면 `$env:CLAUDE_PLUGIN_ROOT`, 그것도 비어 있으면 이 문서가 있는 플러그인 경로를 쓴다) 래퍼가 127(`bash 없음`)로 끝나거나 래퍼를 실행하지 못하면(실행 정책 차단 등. 완료 보고에 `run-bash.ps1 실행 불가 — <오류 요지>`로 적는다) 스크립트를 실행할 수 없는 것으로 본다. 스크립트가 적힌 값과 다른 곳만 `적힌 값 → 맞는 값`으로 출력하면 체크 표기는 그대로 두고 그 값으로 고친다. (`진행 표시 일치`면 고칠 곳 없음) 스크립트를 실행할 수 없으면 위 규칙대로 직접 센다.
 
 ## Playwright MCP 액션 표기
 

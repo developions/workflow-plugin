@@ -356,9 +356,9 @@ DB 스키마, API, 화면이 바뀌는 계획이면 4단계에서 이 플러그�
 
 ### 진행 표시 확인
 진행률·진행률 바·작업상태·Phase 제목의 상태는 손으로 다시 세지 않고 스크립트로 확인한다.
-- Bash 도구로 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" "<계획서 경로>"`를 실행한다. (PowerShell에서 `bash`를 부르면 WSL bash가 잡힐 수 있으니 Bash 도구를 쓴다)
+- Bash 도구로 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" "<계획서 경로>"`를 실행한다. Bash 도구가 없으면 PowerShell로 `powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" "<계획서 경로>"`를 실행한다. (PowerShell에서 `bash`를 바로 부르지 않는다. WSL bash가 잡힐 수 있다. 래퍼가 Git Bash를 찾는다. 경로가 치환되지 않은 변수 그대로면 `$env:CLAUDE_PLUGIN_ROOT`, 그것도 비어 있으면 이 문서가 있는 플러그인 경로를 쓴다) 래퍼가 127(`bash 없음`)로 끝나거나 래퍼를 실행하지 못하면(실행 정책 차단 등. 완료 보고에 `run-bash.ps1 실행 불가 — <오류 요지>`로 적는다) 스크립트를 실행할 수 없는 것으로 본다.
 - 스크립트는 체크 표기를 세어 맞는 값을 계산하고, 적힌 값과 다른 곳만 `적힌 값 → 맞는 값`으로 출력한다. 체크 표기는 그대로 두고 출력된 값으로 고친다. `진행 표시 일치`가 나오면 고칠 곳이 없다.
-- `최종 갱신` 시각은 확인하지 않는다. 스크립트를 실행할 수 없으면(`실행 오류` 출력, bash 없음) 위 규칙대로 직접 센다.
+- `최종 갱신` 시각은 확인하지 않는다. 스크립트를 실행할 수 없으면(`실행 오류` 출력, `bash 없음`, `run-bash.ps1 실행 불가`) 위 규칙대로 직접 센다.
 
 ## 작업계획서 템플릿
 

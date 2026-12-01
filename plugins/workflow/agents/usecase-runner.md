@@ -110,7 +110,7 @@ description: workflow-usecase-do 커맨드가 usecase 계획서의 UC 하나를 
    - 응답 상태 오류(`Failed to load resource: … status of 401` 등)는 URL과 상태 코드를 함께 적는다. (메시지에 URL이 없으면 `browser_network_requests`에서 같은 상태 코드의 요청을 찾는다) 이 UC의 단계가 그 응답을 기대했으면(`network` 단계의 기대 상태 코드, 기대결과에 적힌 오류 응답. 예: 잠금 상태 로그인의 `423`) 줄 끝에 `(기대한 응답)`을 붙인다. usecase 계획서 `1. 사전 조건`의 `기대한 응답`에 적힌 요청(같은 메서드·경로·상태 코드)도 같이 붙인다. 브라우저는 일부러 받은 4xx도 error로 남기기 때문이다.
    - 브라우저가 스스로 보내는 요청(`/favicon.ico`)의 404는 줄 끝에 `(브라우저 자동 요청)`을 붙인다. 화면 코드가 부른 요청이 아니다.
 2. 현재 시각(Bash `date '+%Y-%m-%d %H:%M:%S'`)으로 상단 표의 `최종 갱신`을 고친다.
-3. Bash 도구로 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" --fix "<usecase 계획서 경로>"`를 실행한다. 스크립트가 전체진행률·진행률 바·UC 제목을 고친다. usecase 계획서의 작업상태는 스크립트가 고치지 않는다. (부른 쪽이 정한다) 스크립트를 실행할 수 없으면 전체진행률·진행률 바·이 UC 제목을 직접 세어 고친다.
+3. Bash 도구로 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" --fix "<usecase 계획서 경로>"`를 실행한다. Bash 도구가 없으면 PowerShell로 `powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" --fix "<usecase 계획서 경로>"`를 실행한다. (PowerShell에서 `bash`를 바로 부르지 않는다. WSL bash가 잡힐 수 있다. 경로가 치환되지 않은 변수 그대로면 `$env:CLAUDE_PLUGIN_ROOT`, 그것도 비어 있으면 이 agent 파일이 있는 플러그인 경로를 쓴다) 래퍼가 127(`bash 없음`)로 끝나거나 래퍼를 실행하지 못하면(실행 정책 차단 등. 돌려줄 결과에 `run-bash.ps1 실행 불가 — <오류 요지>`로 적는다) 스크립트를 실행할 수 없는 것으로 본다. 스크립트가 전체진행률·진행률 바·UC 제목을 고친다. usecase 계획서의 작업상태는 스크립트가 고치지 않는다. (부른 쪽이 정한다) 스크립트를 실행할 수 없으면 전체진행률·진행률 바·이 UC 제목을 직접 세어 고친다.
    - `확인 필요`·`실행 불가`로 멈출 때는 이 절을 하지 않으므로, 그때의 진행 표시는 부른 쪽이 고친다.
 
 ## 돌려줄 것
