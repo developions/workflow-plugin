@@ -21,6 +21,7 @@ $ARGUMENTS
 
 ## 절대 규칙
 
+- **보고 말투**: 사용자에게 하는 질문(AskUserQuestion의 질문·선택지 포함)과 완료 보고는 한국어 합니다체로 쓴다. 불러 쓴 skill(`/simplify`, `/code-review` 등)·agent의 결과가 영어이거나 말투가 달라도 옮길 때 바꿔 쓴다.
 - **읽기 전용이다.** 파일을 만들거나 고치지 않는다. 브랜치를 바꾸지 않고, 커밋·stash 등 git 상태를 바꾸는 명령을 쓰지 않는다. 진행 표시가 틀린 계획서를 찾아도 고치지 않고 알리기만 한다.
 - 다른 브랜치의 계획서는 작업 트리에 없다. (`workflow-plan`은 작업 브랜치에서 계획서를 만들고 커밋한다) 브랜치를 바꾸지 말고 `git grep`·`git show <브랜치>:<경로>`로 읽는다.
 - 계획서 전체를 읽지 않는다. 아래 명령으로 필요한 줄만 뽑는다. (`상세 보기`는 예외)
@@ -64,8 +65,10 @@ $ARGUMENTS
 |------|-------------|
 | 작업계획서에 `[~]` 항목이 있다 (중단된 작업) | `/workflow:workflow-do @<계획서>` (이어서 진행) |
 | `(미결)`이 있거나 `[ ]` 작업항목이 남았다 | `/workflow:workflow-do @<계획서>` |
-| 작업항목은 모두 `[V]`인데 완료 기준이 남았고, 연결된 usecase가 없다 | 화면 검증이 필요한 기준이면 `/workflow:workflow-usecase-plan @<계획서>`, 아니면 `/workflow:workflow-do @<계획서>` (완료 기준 확인) |
-| 연결된 usecase에 `[X]`·`[ ]`·`[~]` 단계가 있다 | `/workflow:workflow-usecase-do @<usecase>` (실패가 있으면 먼저 `/workflow:workflow-do @<계획서> <수정 지시>`) |
+| 작업항목은 모두 `[V]`인데 `(확인: usecase)` 완료 기준이 남았고, 연결된 usecase가 없거나 연결된 usecase의 `2. 작업계획서 매핑`에 그 기준이 없다 | `/workflow:workflow-usecase-plan @<계획서>` (없으면 새로 작성, 있으면 기존 문서 갱신) |
+| 연결된 usecase에 `[X]`·`[ ]`·`[~]` 단계가 있다 | `/workflow:workflow-usecase-do @<usecase>` (실패가 있으면 먼저 원인에 따라 `/workflow:workflow-do @<계획서> <수정 지시>`(코드 쪽) 또는 `/workflow:workflow-usecase-plan @<계획서>`(usecase 문서 쪽)) |
+| 연결된 usecase의 단계는 모두 `[V]`인데, 매핑된 완료 기준이 원본 계획서에서 `[V]`가 아니다 (반영 질문을 하지 못함) | `/workflow:workflow-usecase-do @<usecase>` (대화형으로 다시 실행하면 반영을 묻는다) |
+| 작업항목은 모두 `[V]`인데 그 밖의 완료 기준(`테스트`·`명령`·`사용자`)이 남았다 | `/workflow:workflow-do @<계획서>` (완료 기준 확인) |
 | 모든 항목이 `[V]` | 없음 (완료) |
 
 - `회귀` 계획서는 위 표의 `연결된 usecase에 [X]` 행에 걸린다. 다음 칸은 그 행의 것을 그대로 쓰고 앞에 `회귀 — `만 붙인다.

@@ -20,6 +20,7 @@ $ARGUMENTS
 
 ## 절대 규칙
 
+- **보고 말투**: 사용자에게 하는 질문(AskUserQuestion의 질문·선택지 포함)과 완료 보고는 한국어 합니다체로 쓴다. 불러 쓴 skill(`/simplify`, `/code-review` 등)·agent의 결과가 영어이거나 말투가 달라도 옮길 때 바꿔 쓴다.
 - **규칙 파일은 셸 복사로만 쓴다.** `.claude/rules/workflow/` 아래 파일은 템플릿을 Bash `cp` 또는 PowerShell `Copy-Item`으로 복사해서만 만든다. Write·Edit 도구로 규칙 내용을 쓰거나 고치지 않는다. (같은 버전이면 어느 프로젝트에서나 같은 파일이어야 한다)
 - **파일 단위 소유.** `.claude/rules/workflow/`는 이 커맨드 소유다. 그 밖의 `.claude/rules/` 파일(사람이 만든 것)은 읽기만 하고 고치지 않는다.
 - **CLAUDE.md는 `## 명령`·`## git` 두 섹션만 더한다.** 기존 내용은 지우거나 고치지 않는다. 같은 제목이 이미 있으면 그 섹션도 고치지 않는다.

@@ -105,6 +105,8 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
 
 - `usecase-runner`: 화면 구조(snapshot) 같은 큰 Playwright 응답이 메인 대화에 쌓이지 않아, UC가 많아도 컨텍스트가 덜 찬다.
 - `usecase-runner`: 브라우저 창은 그대로 보인다. (같은 Playwright MCP 서버를 쓴다) 터미널에는 UC마다 agent 하나로 접혀 보인다.
+- `usecase-runner`: 브라우저는 UC마다 새로 연다. `workflow-usecase-do`가 UC를 시작하기 전에 예외 없이 `browser_close`하고 해상도를 다시 맞춘다. (직접 실행도 같다) 앞 UC의 로그인 세션·탭·storage·라우트는 다음 UC로 이어지지 않고, `선행:` UC가 이어 주는 것은 서버의 데이터뿐이다. console error도 UC마다 0건에서 센다.
+- `usecase-runner`: 브라우저·환경을 바꾸는 단계(`run_code_unsafe`로 건 라우트 등)를 되돌리는 단계에는 `(정리)`가 붙는다. UC가 실패로 멈춰도 그 UC의 `(정리)` 단계는 실행하고 기록한다. `run_code_unsafe`는 브라우저 안 라우트·응답 가로채기(`page.route`·`unroute`)에만 쓰고, 서버·파일·외부 요청은 바꾸지 않는다.
 - `usecase-runner`는 사용자에게 묻지 못한다. 요소가 애매하거나, 되돌리기 어려운 동작이거나, 버그인지 계획서 오류인지 판단이 필요하면 그 단계에서 멈추고 `확인 필요`로 돌려준다. 커맨드가 묻고 결정 사항에 기록한 뒤 그 단계부터 agent를 다시 실행한다.
 - `usecase-runner`: 계정 값은 agent 프롬프트로 넘기지 않는다. agent가 `accounts.yaml`을 직접 읽어 도구 인자에만 넣는다.
 - `item-implementer`는 같은 작업 트리에서 그룹 항목 수만큼(최대 3개) 동시에 실행된다. 그룹끼리는 동시에 돌지 않고 하나씩 실행한다. 손으로 고친 계획서에 한 그룹이 3개를 넘으면 `workflow-do`가 3개씩 나누어 차례로 실행한다. 항목마다 고칠 파일이 겹치지 않으므로 worktree를 쓰지 않는다. (Phase 커밋과 스테이징 규칙을 그대로 쓰기 위해서다) 검증(빌드·테스트·정의 대조)과 `[V]` 기록은 모든 agent가 끝난 뒤 메인이 항목마다 한다. agent가 애매한 점을 만나면 멈추고 `확인 필요`로 돌려주고, 커맨드가 물은 뒤 그 항목은 메인이 직접 이어서 구현한다.
@@ -145,6 +147,8 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
 
 - 스크립트는 bash로 실행한다. (Windows는 Git Bash) bash가 없으면 커맨드가 예전처럼 직접 센다. 직접 실행할 수도 있다: `bash plugins/workflow/scripts/plan-progress.sh ai-work/plans/YYMMDD/HHMISS_xxx.md`
 - `.sh` 파일은 `.gitattributes`로 LF로 고정한다. (CRLF로 받으면 bash에서 깨진다)
+- `plan-progress.sh --fix`는 Phase·UC 제목 끝이 상태 꼬리(`— 대기 (0%)` 형식)일 때만 바꾸고, 꼬리가 없으면 제목 이름을 지우지 않고 끝에 붙인다. 스크립트를 고치면 `bash tools/plan-progress-test/test.sh`로 확인한다. (제목 네 경우, 개수·`[x]`·상단 표·바·CRLF)
+- **커맨드 E2E 시험** (`tools/flow-test/`): `bash tools/flow-test/fixtures.sh <기준 디렉토리>`로 memo·auth 샘플 앱과 시나리오 S1~S6(UC 사이 세션, `(정리)` 단계, 비대화형 삭제 승인 없음, 서버 꺼짐, 원인별 다음 커맨드, 이슈 조회·보고 말투) 저장소를 만들고, `bash tools/flow-test/run.sh <기준 디렉토리> <시나리오> [이어서 보낼 말]`로 이 저장소의 커맨드를 `claude -p --plugin-dir`로 실행한다. 결과는 `<기준 디렉토리>/out/<시나리오>-N.jsonl`과 판정용 요약 `.txt`(마지막 보고, 도구 호출 순서, 비용, 끝난 뒤 health·남은 데이터)다. 시나리오당 $1~$10이 들고, 기준 디렉토리는 Claude Code 세션의 scratchpad 밖에 둔다. 1.17.0 확인 결과는 `ai-work/plans/261201/190951_usecase_run_plan_do_results.md`.
 - `workflow-do`·`workflow-plan-review`는 계획서를 템플릿과 비교해 예전 형식인지 본다.
   - 두 규칙 블록(`진행 관리 규칙`·`결정 · 이력 기록 규칙`)의 문구만 바꾸면, 진행 중인 계획서는 두 커맨드를 다음에 실행할 때 묻지 않고 새 문구로 바뀐다. (`8. 작업 이력`에 `계획 변경 — 규칙 블록 갱신`이 남는다)
   - 상단 표 행이나 `2. 결정 사항`·`8. 작업 이력` 표 머리글을 바꾸면 두 커맨드가 형식 올리기를 묻는다. 이때는 두 커맨드의 예전 형식 조건과 열 옮기는 규칙(`확정 내용` → `선택` 등)도 함께 고친다.
@@ -163,6 +167,11 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
 
 - 어디까지 했는지 모르겠으면 언제든 `/workflow:workflow-status`로 계획서별 진행 현황과 다음 커맨드를 본다.
 - 커맨드는 완료 보고를 `` 다음: `<커맨드>` `` 한 줄로 끝낸다. 실제 경로를 넣은 커맨드 하나이고, Claude Code의 prompt suggestion이 이 줄을 다음 프롬프트로 제안하게 해 Tab으로 받아 실행할 수 있게 한다. (제안은 Claude Code가 대화를 보고 정하므로 뜨지 않을 수 있다. `/config`의 Prompt suggestions가 꺼져 있거나 plan mode면 뜨지 않는다) 그대로 실행할 수 없으면(브랜치 전환이 먼저 필요하거나 할 일이 없으면) 이 줄을 쓰지 않는다.
+- `workflow-do`·`workflow-usecase-do`·`workflow-status`의 다음 커맨드는 같은 상태에서 같은 것을 가리키고 서로를 되돌려 가리키지 않는다.
+  - 작업항목은 모두 `[V]`이고 `(확인: usecase)` 기준만 남았으면: usecase 문서가 그 기준을 매핑하면 `workflow-usecase-do`, 매핑하지 않으면(또는 문서가 없으면) `workflow-usecase-plan`.
+  - usecase 실행이 실패하면 원인으로 나눈다. 실제 화면이 정의와 같아 usecase 문서 쪽(단계 누락, 대상 이름, 전제)이면 `workflow-usecase-plan @<원본 계획서>`(기존 문서 갱신), 코드 쪽이면 `workflow-do @<원본 계획서> <수정 지시>`.
+  - usecase 단계는 모두 `[V]`인데 반영 질문을 하지 못해(비대화형) 완료 기준이 남았으면 같은 `workflow-usecase-do`를 다시 안내한다.
+  - 남은 항목·기준 없이 `(미결)`만 남았으면 `workflow-do`가 미결 확정까지 하고 끝낸다.
 - `workflow-plan`은 리뷰 권장 조건(Phase 3개 이상, 작업항목 10개 이상, DB·API·화면 변경 모두 있음, 전제 불일치로 요구사항 줄임. `코드 정리 및 리뷰` Phase는 빼고 센다)에 맞으면 `workflow-plan-review`를, 아니면 `workflow-do`를 마지막 줄에 둔다. 판정은 `8. 작업 이력` 첫 행에 `리뷰 권장: <조건>`(또는 `없음`)으로 남기고, `workflow-status`·`workflow-roadmap`도 이 표시로 같은 권장을 낸다.
 
 ## 코드 규칙 설치 (workflow-init)
@@ -294,6 +303,11 @@ URL·서버 기동·로그인 절차·계정은 usecase 문서에 쓰지 않고 
 
 - `workflow-usecase-plan`이 `environment.yaml`이 없을 때 처음 한 번 코드와 질문으로 만들고, 두 개인 파일을 전용 무시 파일 `ai-work/usecase-env/.gitignore`에 넣는다. 이후에는 URL·계정을 다시 묻지 않는다. `accounts.yaml`은 읽지 않는다.
 - `workflow-usecase-do`는 두 파일을 합쳐 환경을 정하고, `health` URL로 서버를 확인한다. 떠 있지 않으면 `start` 명령으로 띄울지 묻는다.
+  - 3분 안에 health가 응답하지 않으면 띄운 작업과 그 포트를 새로 잡은 프로세스를 끄고 `다시 기동해 기다림` / `중단`으로 묻는다.
+  - 이 커맨드가 직접 띄운 서버는 실행이 끝날 때 끌지 묻는다. (`끔` 추천, 비대화형이면 끈다) 끈 뒤 health가 응답하지 않는지 확인하고, 완료 보고에 서비스 이름·PID와 켜 두었으면 끄는 명령을 적는다. 사용자가 미리 띄워 둔 서버는 끄지 않는다.
+- **비대화형 실행** (`claude -p` 등 AskUserQuestion이 없을 때): `workflow-usecase-do`는 질문마다 정해 둔 처리를 한다. 브랜치 다름·환경 없음·서버 꺼짐이면 중단(`start`가 있어도 띄우지 않음), `accounts.yaml`이 없으면 뼈대만 만들고 중단, 되돌리기 어려운 단계가 있는 UC는 시작하지 않음(유형 `정리` UC의 단계는 실행), 원본 계획서 반영은 하지 않고 보고, 커밋은 커밋 방식대로다. 사용자 답 없이 정한 처리는 원본 계획서 `2. 결정 사항`에 `<처리> (사용자 답 아님 — 비대화형)`으로 남는다. 대화로 준 지시(예: "서버는 기동해 주세요")가 있으면 그것을 따른다.
+- 되돌리기 어려운 단계(삭제 등)를 실행하지 않기로 정해지면 그 단계가 있는 UC는 시작하지 않고 미실행으로 둔다. 앞부분만 실행해 테스트 데이터를 남기지 않기 위해서다. 이미 데이터가 남았으면 완료 보고가 정리 UC 실행을 안내한다.
+- 원본 계획서에 반영하는 것은 `6. 완료 기준`뿐이다. 매핑된 작업항목은 완료 보고에만 적는다. 마지막 실행이 `브랜치 불일치`인 UC의 통과는 다시 실행할 때까지 세지 않는다.
 - `accounts.yaml`이 없으면 `workflow-usecase-do`가 역할 키만 있는 뼈대를 만든다. 값은 사용자가 파일에 직접 채운다. (비밀번호를 대화창으로 받지 않는다)
 - 두 개인 파일이 이미 git에 추적되고 있으면 무시 줄이 효과가 없다. 두 커맨드가 `git ls-files`로 확인해 알린다. `accounts.yaml`이면 `workflow-usecase-do`가 계정 값을 읽기 전에 멈출지 묻는다. 추적 해제(`git rm --cached`)는 팀원 파일에 영향을 주므로 커맨드가 하지 않고 사용자가 한다.
 - usecase의 `login` 단계는 `environment.yaml`의 공통 로그인 절차를 그 역할의 계정으로 실행한다. UC마다 로그인 단계를 풀어 쓰지 않는다.
@@ -336,6 +350,7 @@ URL·서버 기동·로그인 절차·계정은 usecase 문서에 쓰지 않고 
 
 - `workflow-plan`·`workflow-roadmap` 입력에 이슈 표시가 있으면 상단 표 `이슈`에 남는다. 알아보는 것은 이슈 URL(`…/issues/1234`, `…/browse/PROJ-123`)과 `이슈`·`issue`·`refs` 바로 뒤의 `#1234`·`PROJ-123`이다. (예: `/workflow:workflow-plan 이슈 #1234 로그인 5회 실패 시 잠금`) 표시 없이 쓴 `#3`이나 `UC-01`은 이슈로 보지 않는다. 없으면 묻지 않는다.
 - 로드맵 업무 계획서는 자기 이슈가 없으면 로드맵의 이슈를 이어받는다.
+- 이슈 키는 커밋을 잇는 데만 쓴다. 사용자가 시키지 않으면 커맨드는 이슈 트래커(Redmine·Jira MCP 도구 포함)를 조회하지 않는다.
 - 이슈가 있으면 그 계획서로 하는 모든 커밋 본문 끝 `Plan:`(로드맵은 `Roadmap:`) 줄 앞에 `Refs: <키>` 줄이 붙는다. Redmine은 `refs #번호`를, Jira는 이슈 키를 보고 커밋을 이슈에 연결한다. (저장소 연동이 설정돼 있을 때)
 - `workflow-do`는 작업항목을 모두 마친 실행의 완료 보고에 PR 본문 초안(요약, `Refs:`, 변경 내용, 검증 결과, 리뷰어가 볼 리스크·미결)을 보여 준다. PR은 사용자가 만든다.
 - 나중에 이슈를 붙이려면 계획서 상단 표의 `이슈` 칸을 직접 고친다. 행이 없는 예전 계획서는 `-`로 본다.
