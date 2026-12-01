@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 46% (14/30) |
-| 최종 갱신 | 2026-12-01 20:16:23 |
+| 전체진행률 | 53% (16/30) |
+| 최종 갱신 | 2026-12-01 20:55:51 |
 
 ## 진행률
 
-`[■■■■□□□□□□] 46%`
+`[■■■■■□□□□□] 53%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -114,6 +114,8 @@
 | 8 | 2026-12-01 19:59:00 | review | 결정 #2의 예외(`선행:`이 바로 앞 UC이고 계정 역할이 같으면 브라우저를 이어 씀)가 "로그인이 필요한 UC는 첫 단계를 login"(usecase-plan)과 충돌해, 로그인 상태에서 `/login`을 홈으로 보내는 앱에서 login 단계가 실패합니다. 어떻게 할까요? | 예외 없이 항상 새로(추천) / 예외 유지 + 그 UC는 login 생략 / 예외 유지 + 이미 로그인돼 있으면 login 통과 처리 | 예외 없이 항상 새로 | 리뷰 1차 #1, #2 변경. 작업항목 1.1 |
 | 9 | 2026-12-01 19:59:00 | review | UR-07은 비대화형에서 사용자 답 없이 정한 처리를 결정 사항에 `사용자 답 아님`으로 남기라고 했는데 1.7은 실행 결과 비고·완료 보고에만 적게 썼습니다. 어느 쪽으로 할까요? | 요구대로 결정 사항에(추천) / 실행 결과·완료 보고에만 | 요구대로 결정 사항에 | 리뷰 1차 #2. 작업항목 1.7 |
 | 10 | 2026-12-01 19:59:00 | review | 비대화형에서는 되돌리기 어려운 단계가 모두 미승인이라 UR-03대로면 정리 UC도 시작하지 않아, 삭제 단계가 없는 검증 UC가 만든 데이터가 남습니다. 비대화형에서 정리 UC의 삭제 단계를 어떻게 할까요? | 정리 UC 삭제는 실행(추천) / 실행하지 않음 | 정리 UC 삭제는 실행 | 리뷰 1차 #3. 작업항목 1.3, 1.7, DoD-3 |
+| 11 | 2026-12-01 20:45:40 | do · 3.2 | 3.2가 이전 실행에서 `[~]`로 중단됨(S3·S4 미확인). 바뀐 파일: tools/flow-test/*, 결과 문서. 어떻게 할까요? | 이어서(추천) / 처음부터 다시 | 이어서 | |
+| 12 | 2026-12-01 20:48:50 | do · 3.2 | S3·S4 재실행은 메모리를 많이 쓰는데 여유 메모리가 약 1.3GB입니다(이전 실행은 이 상태에서 중단). 어떻게 할까요? | 메모리 확보 후 진행(추천) / 지금 바로 진행 / 이번 실행은 중단 | 지금 바로 진행 | S3 → S4 하나씩 실행 |
 
 ### 설계안 비교
 대안 없음: 요구사항 문서가 고칠 위치와 방향(문서 2장 A~D)을 정했고, 남은 갈림(세션 초기화 기준, `run_code_unsafe` 정책, 말투, detached HEAD 커밋을 막는 곳)은 결정 #2~#5로 정했다. 세션만 지우는 방법(`run_code_unsafe`로 컨텍스트 쿠키·storage 비우기)도 있지만 라우트·탭까지 끊으려면 `browser_close`가 맞다. (요구사항 문서 2장 B)
@@ -143,7 +145,7 @@
 - `plugins/workflow/templates/plan-template.md` - `진행 관리 규칙`의 이슈 줄(26)에 조회 금지, `자동` 예외 줄(27)에 detached HEAD(2.4) (규칙 블록 문구 변경 → 진행 중 계획서는 다음 do·review 실행 때 묻지 않고 갱신)
 - `plugins/workflow/scripts/plan-progress.sh` - `lastsep` 기반 제목 고치기(73-78, 150-156)를 상태 꼬리 판정으로
 - `tools/plan-progress-test/test.sh` (새 파일) - 제목 보존·추가와 기존 계산 시험
-- `tools/flow-test/fixtures.sh`, `tools/flow-test/run.sh` (새 파일) - memo·auth 샘플, `claude -p` 실행 (`tools/init-test/fe-run.sh` 방식)
+- `tools/flow-test/fixtures.sh`, `tools/flow-test/run.sh`, `tools/flow-test/summarize.js` (새 파일) - memo·auth 샘플, `claude -p` 실행 (`tools/init-test/fe-run.sh` 방식)
 - `ai-work/plans/261201/190951_usecase_run_plan_do_results.md` (새 파일) - E2E 확인 결과
 - `README.md` - agent 절(usecase-runner 세션), usecase 실행 환경(서버 끄기), 흐름(다음 커맨드), 공통 파일(시험 도구), 이슈 트래커 연결
 - `CHANGELOG.md`, `plugins/workflow/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` - 1.17.0
@@ -168,9 +170,9 @@
 - [V] 2.6 review의 미추적 요구사항 문서 (PD-06): 5단계(62)에서 미추적 문서는 `(미커밋 변경 포함)`을 붙이지 않고 머리 줄의 `git 추적 안 함`을 유지. 8단계 `바뀐 요구사항 문서`에서 머리 줄이 `git 추적 안 함 (민감정보)`인 문서는 커밋하지 않음
 - [V] 2.7 `plan-progress.sh` 제목 보존 (PD-07): 마지막 ` — ` 뒤가 `대기`·`진행`·`완료` 상태 형식(`<상태>( …)? (<n>%)`)일 때만 바꾸고, 아니면 제목 끝에 ` — <상태> (<n>%)`를 붙임. `tools/plan-progress-test/test.sh`에 Phase·UC 제목(상태 꼬리 있음 / 없음 / 이름에 ` — ` 있음 / ` — ` 없음)과 기존 계산(진행률·바·작업상태·`[x]` 고치기) 시험
 
-### Phase 3. 시험 도구와 E2E 확인 — 대기 (0%)
-- [ ] 3.1 `tools/flow-test/fixtures.sh <기준 디렉토리>`(memo·auth 샘플 생성, git 초기화. auth는 로그인 상태에서 `/login`을 열면 홈으로 리다이렉트. 시나리오별 계획서·usecase 문서 사본 포함)와 `tools/flow-test/run.sh <기준 디렉토리> <시나리오> [이어서 보낼 말]`(`claude -p --plugin-dir`, `--session-id`·`--resume`, 결과 `out/<시나리오>.jsonl`·`.txt`, 끝난 뒤 남은 서버 포트 확인)
-- [ ] 3.2 E2E 확인 실행과 결과 기록: S1 auth 로그아웃 없는 usecase(UR-01) / S2 라우트 건 UC가 중간 실패(UR-02) / S3 비대화형 삭제 승인 없음(UR-03·07) / S4 서버 꺼진 상태에서 시작 — 비대화형이라 중단하는지 확인한 뒤 이어서 `기동` 지시를 보내고, 실행이 끝나면 서버를 끄고 세션이 끝나는지(UR-04, 1.7) / S5 반영 질문 없이 끝난 뒤와 usecase 문서 원인 실패의 마지막 줄(UR-06) / S6 memo 이슈 계획서로 plan-review(트래커 도구 호출 없음)와 do의 `/code-review` 뒤 보고 말투(PD-02·03). 시나리오별 기대·결과(도구 호출 순서 근거)·판정을 `ai-work/plans/261201/190951_usecase_run_plan_do_results.md`에
+### Phase 3. 시험 도구와 E2E 확인 — 완료 (100%)
+- [V] 3.1 `tools/flow-test/fixtures.sh <기준 디렉토리>`(memo·auth 샘플 생성, git 초기화. auth는 로그인 상태에서 `/login`을 열면 홈으로 리다이렉트. 시나리오별 계획서·usecase 문서 사본 포함)와 `tools/flow-test/run.sh <기준 디렉토리> <시나리오> [이어서 보낼 말]`(`claude -p --plugin-dir`, `--session-id`·`--resume`, 결과 `out/<시나리오>.jsonl`·`.txt`, 끝난 뒤 남은 서버 포트 확인)
+- [V] 3.2 E2E 확인 실행과 결과 기록: S1 auth 로그아웃 없는 usecase(UR-01) / S2 라우트 건 UC가 중간 실패(UR-02) / S3 비대화형 삭제 승인 없음(UR-03·07) / S4 서버 꺼진 상태에서 시작 — 비대화형이라 중단하는지 확인한 뒤 이어서 `기동` 지시를 보내고, 실행이 끝나면 서버를 끄고 세션이 끝나는지(UR-04, 1.7) / S5 반영 질문 없이 끝난 뒤와 usecase 문서 원인 실패의 마지막 줄(UR-06) / S6 memo 이슈 계획서로 plan-review(트래커 도구 호출 없음)와 do의 `/code-review` 뒤 보고 말투(PD-02·03). 시나리오별 기대·결과(도구 호출 순서 근거)·판정을 `ai-work/plans/261201/190951_usecase_run_plan_do_results.md`에
 
 ### Phase 4. 문서와 버전 — 대기 (0%)
 - [ ] 4.1 README: agent 절(usecase-runner — UC마다 새 브라우저, `(정리)`), usecase 실행 환경(직접 띄운 서버 끄기, 비대화형), 흐름(다음 커맨드), 공통 파일(`tools/flow-test/`, `tools/plan-progress-test/`), 이슈 트래커 연결(조회하지 않음)
@@ -229,6 +231,11 @@
 | 2026-12-01 20:13:34 | 항목 | 2.6 완료 — workflow-plan-review 5단계: 추적하지 않는 문서에는 `(미커밋 변경 포함)`을 붙이지 않고 `git 추적 안 함` 유지. 8단계 `바뀐 요구사항 문서`: 머리 줄이 `git 추적 안 함`(특히 `(민감정보)`)인 문서는 커밋하지 않음 / 검증: 지시문 대조 |
 | 2026-12-01 20:16:23 | 항목 | 2.7 완료 — plan-progress.sh: 마지막 ` — ` 뒤가 상태 꼬리(대기·진행·완료 … (n%))일 때만 바꾸고 아니면 제목 끝에 상태를 붙임(` — `가 없어도). tools/plan-progress-test/test.sh 새로 작성(Phase·UC 제목 네 경우, 개수·[x]·상단 표·바·CRLF·두 번째 --fix) / bash tools/plan-progress-test/test.sh 17건 통과(고치기 전 스크립트로는 4건 실패), codex-test 23건·init-test 88건 통과 |
 | 2026-12-01 20:16:23 | Phase | Phase 2 완료 (7/7) |
+| 2026-12-01 20:20:10 | 항목 | 3.1 완료 — tools/flow-test/fixtures.sh(memo·auth 샘플, 시나리오 S1~S6 저장소·원본 계획서·usecase 문서·환경 파일), tools/flow-test/run.sh(claude -p --plugin-dir, 세션 잇기, 서버 미리 띄우기·끄기, 결과 뒤 60초 안에 안 끝나면 `세션이 끝나지 않음`, 도구 호출 순서·health·남은 메모 요약) / 검증: fixtures.sh 실행, 6개 저장소의 계획서·usecase 진행 표시 확인 |
+| 2026-12-01 20:42:13 | do 중단 | 완료 15건(1.1~2.7, 3.1), 진행 중 1건(3.2), 남음 4건(4.1~5.2) / 3.2: S1·S2·S5·S6 통과(DoD-1·2·5·6 근거), S3·S4는 미확인 — 1차는 run.sh 버그(요약 경로, 서버 끄기)로 무효, 재실행은 시스템 메모리 부족으로 Claude Code가 백그라운드 실행을 중단 / run.sh 버그 2건 수정, summarize.js 분리, fixtures.sh 샘플 결함 2건 수정 / 결과: ai-work/plans/261201/190951_usecase_run_plan_do_results.md / 검증: tools/plan-progress-test 17건, codex-test 23건, init-test 88건 통과 / 커밋 2회 / 미커밋: tools/flow-test/fixtures.sh, tools/flow-test/run.sh, tools/flow-test/summarize.js, ai-work/plans/261201/190951_usecase_run_plan_do_results.md (3.2 검증 중) / 시작 전 변경: ai-work/tests/ |
+| 2026-12-01 20:45:57 | do 시작 | 범위: 전체 (재개, 3.2부터) / 브랜치: fix/usecase-run-plan-do / 기준 커밋: 0b98528 / 진행률 50% (15/30) / 시작 전 미커밋 변경 1건(ai-work/tests/) / 이전 실행 변경 4건(tools/flow-test/ 3개, 결과 문서): 3.1(`[V]`)의 tools/flow-test/ 파일을 `[~]` 3.2도 고쳐 다음 커밋 시점에 함께 커밋 / 실행 전 계획서 변경 — 이전 실행분: 3.1 `[V]`·3.2 `[~]`, 진행 표시, 영향 범위에 summarize.js, 작업 이력 2행 / 미결 0건 / 기준 상태: plan-progress-test 17건, codex-test 23건, init-test 88건 통과 |
+| 2026-12-01 20:55:51 | 항목 | 3.2 완료 — E2E S1~S6 모두 통과(DoD-1~6 근거). 이번 실행: S3(비대화형 삭제 UC 미실행, 정리 UC 실행, 남은 메모 없음), S4(서버 꺼짐 → 기동 안 하고 중단 → 기동 지시 뒤 실행·서버 끄기·스스로 종료, health 000). 함께 나온 것: S3에서 시작하지 않은 UC 뒤 첫 실행 UC 앞 `browser_close` 누락(판정 영향 없음, 규칙은 이미 덮음 — 결과 문서 2절) / 검증: tools/flow-test/run.sh(wf-flow-test4) 실행, 결과 ai-work/plans/261201/190951_usecase_run_plan_do_results.md |
+| 2026-12-01 20:55:51 | Phase | Phase 3 완료 (2/2) |
 
 ## 9. 리뷰 결과
 
