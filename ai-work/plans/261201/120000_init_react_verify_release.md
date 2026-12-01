@@ -6,13 +6,13 @@
 | 작업 브랜치 | `feat/workflow-init-react` |
 | 커밋 방식 | 자동 |
 | 이슈 | - |
-| 작업상태 | 대기 |
-| 전체진행률 | 0% (0/20) |
-| 최종 갱신 | 2026-12-01 12:58:42 |
+| 작업상태 | 진행 |
+| 전체진행률 | 10% (2/20) |
+| 최종 갱신 | 2026-12-01 13:07:37 |
 
 ## 진행률
 
-`[□□□□□□□□□□] 0%`
+`[■□□□□□□□□□] 10%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -108,14 +108,14 @@
 
 ## 5. 작업 항목
 
-### Phase 1. 시험 도구 — 대기 (0%)
-- [ ] 1.1 `tools/init-test/fe-fixtures.sh <기준 디렉토리>`를 만든다. `<기준 디렉토리>/fixtures/` 아래 같은 이름의 샘플이 있으면 지우고 다시 만들며, 샘플마다 `git init` + Conventional Commits 커밋 몇 개를 남긴다 (결정 #1)
+### Phase 1. 시험 도구 — 완료 (100%)
+- [V] 1.1 `tools/init-test/fe-fixtures.sh <기준 디렉토리>`를 만든다. `<기준 디렉토리>/fixtures/` 아래 같은 이름의 샘플이 있으면 지우고 다시 만들며, 샘플마다 `git init` + Conventional Commits 커밋 몇 개를 남긴다 (결정 #1)
   - 빌더는 샘플마다 표시 파일 `.wf-fixture`를 만들어 첫 커밋에 넣는다. 같은 이름의 디렉토리에 `.wf-fixture`가 있을 때만 지우고, 없으면 지우지 않고 그 경로를 적어 오류로 멈춘다 (결정 #4)
   - fe1~fe7은 01 계획서(`ai-work/plans/261201/003148_init_react_detect_ask.md`) 2.1의 정의 그대로 (`fe1-boot-vite-ts`, `fe2-cra-js`, `fe3-egov4-react`, `fe4-egov-mixed-react`, `fe5-next`, `fe6-ts-lib`, `fe7-vite-js`)
   - Claude Code 확인용으로 더할 파일: fe1 `frontend/src/api/client.ts`(JSX 없는 API 모듈), fe2 `src/components/Header.js`(CRA 컴포넌트), fe3 `src/main/webapp/js/legacy.js`(jQuery 스크립트)와 그것을 불러오는 JSP
   - `fe8-upgrade`: fe1과 같은 구조에 1.15.0으로 깐 상태. `.claude/rules/workflow/`에 1.15.0 커밋(`f2fcbde`)의 `common.md`(tv=3)·`git.md`·`java.md`를 `git show`로 넣고, `.claude/workflow-init.yaml`(version 1.15.0, on `common`·`git`·`java`)과 CLAUDE.md `명령`·`git` 섹션을 커밋해 둔다
   - 시험: 임시 디렉토리에 실행해 샘플 8개가 생기고 각 샘플에 커밋과 `.wf-fixture`가 있으며, 위 파일들이 있고 fe8의 `common.md` 표시 줄이 `tv=3`인지 확인. 같은 디렉토리에 다시 실행하면 샘플이 새로 만들어지는지(앞 실행에서 더한 파일이 없어짐), `fixtures/fe2-cra-js`를 `.wf-fixture` 없는 디렉토리로 바꿔 두고 실행하면 그 디렉토리를 지우지 않고 오류로 멈추는지 확인
-- [ ] 1.2 `tools/init-test/fe-run.sh <기준 디렉토리> <preview|apply|rerun> [샘플...]`을 만든다. 저장소 위치에서 `--plugin-dir <저장소>/plugins/workflow`를 계산하고, README `시험 방법`의 옵션(`--settings '{"enabledPlugins":{"workflow@workspace-workflow":false}}' --permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep"`)으로 `preview`는 `claude -p "/workflow:workflow-init"`, `apply`는 같은 샘플에서 `claude -p --continue "추천안대로 적용하고 커밋"`, `rerun`은 새 세션 `claude -p "/workflow:workflow-init"`를 실행해 `out/<샘플>-<단계>.txt`에 남긴다. 샘플을 주지 않으면 `fixtures/` 아래 모두
+- [V] 1.2 `tools/init-test/fe-run.sh <기준 디렉토리> <preview|apply|rerun> [샘플...]`을 만든다. 저장소 위치에서 `--plugin-dir <저장소>/plugins/workflow`를 계산하고, README `시험 방법`의 옵션(`--settings '{"enabledPlugins":{"workflow@workspace-workflow":false}}' --permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep"`)으로 `preview`는 `claude -p "/workflow:workflow-init"`, `apply`는 같은 샘플에서 `claude -p --continue "추천안대로 적용하고 커밋"`, `rerun`은 새 세션 `claude -p "/workflow:workflow-init"`를 실행해 `out/<샘플>-<단계>.txt`에 남긴다. 샘플을 주지 않으면 `fixtures/` 아래 모두
   - 시험: fe6 하나로 `preview` → `apply` → `rerun`을 실행해 `out/fe6-ts-lib-preview.txt`·`-apply.txt`·`-rerun.txt`가 생기고, `preview`에 `typescript` 감지, `apply` 뒤 fe6에 workflow-init 커밋, `rerun`에 `변경 없음`이 나오는지 확인
 
 ### Phase 2. 시나리오·Claude Code 확인 — 대기 (0%)
@@ -177,6 +177,10 @@
 |------|------|------|
 | 2026-12-01 12:00:00 | 계획 | 작업계획서 생성 (Phase 4개, 작업항목 11개, 완료 기준 9개) · 리뷰 권장: Phase 3개 이상 |
 | 2026-12-01 12:58:42 | 리뷰 | 1차 리뷰: 지적 12건, 반영 12건, 체크 항목 20 → 20 |
+| 2026-12-01 13:01:22 | do 시작 | 범위: 전체 / 브랜치: feat/workflow-init-react / 기준 커밋: f2aa82f / 진행률 0% (0/20) / 미결 없음 / 기준 상태: test-templates.sh 통과 88, 실패 0 / Claude Code 2.1.333 |
+| 2026-12-01 13:05:02 | 항목 | 1.1 완료 — tools/init-test/fe-fixtures.sh: 샘플 8개(fe1~fe8), 샘플마다 .wf-fixture를 첫 커밋에 넣음, 지우기 전에 모든 샘플의 표시 파일과 1.15.0 커밋(f2fcbde)을 먼저 확인 (검증: 임시 디렉토리에 실행해 8개·커밋 2~3개·확인용 파일·fe8 common tv=3 확인, 다시 실행하면 더한 파일 없어짐, .wf-fixture 없는 fe2 디렉토리는 지우지 않고 exit 1) |
+| 2026-12-01 13:07:37 | 항목 | 1.2 완료 — tools/init-test/fe-run.sh: preview·apply(--continue)·rerun, --plugin-dir는 저장소 위치로 계산, 샘플 FE_RUN_JOBS(기본 4)개씩 동시 실행, MSYS_NO_PATHCONV로 Git Bash 경로 변환 막음 (검증: C:\intellij\wf-init-test\fe에서 fe6 preview(typescript 감지, 근거 tsconfig.json·src/index.ts) → apply(chore/workflow-init 브랜치에 docs: workflow-init 규칙 적용 커밋) → rerun(변경 없음, 파일·커밋 변화 없음), out/fe6-ts-lib-{preview,apply,rerun}.txt 생성) |
+| 2026-12-01 13:07:37 | Phase | Phase 1 완료 (2/2) |
 
 ## 9. 리뷰 결과
 
