@@ -20,6 +20,83 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 
 ---
 
+## [1.16.0] - 2026-12-01
+
+### 추가
+- `workflow-init`: React·TypeScript 규칙 템플릿. 지원 스택이 9개(`common`, `git`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`, `react`, `typescript`)가 된다. (요구사항 `ai-work/requirements/workflow-init-react.md`)
+  - `react.md`(tv=1, 규칙 27개): 렌더링·Hooks·Effect, API 호출(실패 판정·공통 클라이언트), 보안(`dangerouslySetInnerHTML`, URL 스킴, 환경 변수 비밀 값, 토큰 저장, CSRF, 로그), 접근성. 본문 첫머리의 적용 범위 문장으로 JSP 화면용 스크립트·빌드 설정 파일에는 적용하지 않는다.
+  - `typescript.md`(tv=1, 규칙 4개): 외부 데이터 확인, `@ts-ignore` 금지(이유를 적은 `@ts-expect-error`는 허용 — Google TypeScript Style Guide와 다른 선택), `strict`, 처리하지 않은 Promise.
+  - 감지: `react`는 어느 `package.json`이든 의존성 키가 정확히 `react`일 때, `typescript`는 tsconfig가 있는 디렉토리 아래 앱 소스 `*.ts`·`*.tsx`가 있을 때(`*.d.ts`·`*.config.ts`만 있으면 감지하지 않음).
+- `workflow-init` 알림: Next.js 의존성(전용 규칙 없음), 하위 디렉토리 `package.json`의 프론트 명령(`build`·`test`·`lint`·`typecheck`. CLAUDE.md에 넣지 않음).
+- `tools/init-test/fe-fixtures.sh`·`fe-run.sh`: React·TypeScript 시나리오 샘플 8개를 만들고 `workflow-init`을 `preview`·`apply`·`rerun` 단계로 `claude -p` 실행한다.
+
+### 변경
+- `workflow-init`: 스택 질문을 백엔드(Java·MyBatis·JSP·eGovFrame)와 프론트엔드(React·TypeScript) 두 질문으로 나눠 한 번에 묻는다. (질문당 선택지가 4개까지라서)
+- `workflow-init` `common.md`(tv=4): COMMON-002의 먼저 읽을 규칙 파일 목록에 `react.md`·`typescript.md`. `common.md`의 `tv`가 오르므로, 이미 깐 프로젝트는 다시 실행하면 `common.md` `업데이트`를 묻고 새로 감지된 React·TypeScript도 묻는다.
+- `workflow-plan`: `paths` 규칙은 맞는 파일을 Read·Write·Edit할 때 읽히고 새 파일은 Write가 끝난 뒤 읽히므로 계획 단계에서 규칙 파일을 직접 읽는다. `react.md`는 `paths`가 넓어 적용 범위 문장으로 영향 범위 파일에 걸리는지 판단한다.
+
+## [1.15.0] - 2026-11-30
+
+### 변경
+- `workflow-init` 규칙 템플릿 검토 반영. `common`·`java`·`jsp`·`egov3`·`egov4`의 `tv`가 오르므로, 이미 깐 프로젝트는 다시 실행하면 `업데이트`를 묻는다.
+  - `jsp.md`(tv=3): 주소 속성은 주소 확인 → 따옴표 속성에 `fn:escapeXml` 순서로 출력. `<c:url>` 결과는 HTML 이스케이프되지 않으므로 `var`로 받아 이스케이프한다(JSP-002·013)
+  - `common.md`(tv=3): 업로드 `Content-Type`을 형식 판단 근거로 쓰지 않고, 서버가 내용을 읽어 처리하는 파일은 시그니처·내용을 확인(COMMON-043)
+  - `java.md`(tv=4): 포맷 설정이 일부 항목만 정한 경우 항목별로 판단, 설정끼리 다를 때 Checkstyle → IDE 포매터 → `.editorconfig` 순, JAVA-051·052도 설정 우선(JAVA-050)
+  - `egov3.md`·`egov4.md`(tv=3): `Impl` 이름·`service.impl` 패키지는 이름 기반 pointcut으로 트랜잭션을 거는 프로젝트에만 요구(004)
+- `workflow-plan`: 규칙을 고를 때 `paths` 밖의 MyBatis 매핑 XML에도 `mybatis.md`를 적용(COMMON-002와 같은 기준)
+
+## [1.14.0] - 2026-11-30
+
+### 변경
+- `workflow-init` `java.md` 포맷 규칙 보강 (`tv=3`). 이미 깐 프로젝트는 다시 실행하면 `업데이트`를 묻는다.
+  - 포매터 설정이 없는 프로젝트에서 포맷 기준이 비어 있던 문제: 기존 파일은 그 파일의 포맷을 따르고, 새 파일은 핵데이 포맷(하드탭·탭 4·120자·K&R)으로 쓴다(JAVA-050). 포매터 설정이 있으면 그 설정을 따른다.
+  - 한 줄에 문장 하나(JAVA-051, 핵데이 3.5), 애너테이션 뒤 줄바꿈(JAVA-052, 핵데이 3.4)
+
+## [1.13.0] - 2026-11-30
+
+### 변경
+- `workflow-init` 규칙 템플릿 보강 (Claude·Codex 교차 검토에서 중요도 중간 이상인 것). 모든 규칙 파일이 `tv=2`가 되므로, 이미 깐 프로젝트는 다시 실행하면 `업데이트`를 묻는다.
+  - `common.md`: 객체 수준 권한(COMMON-016 보강), CSRF·HTTP 메서드(017), 서버가 정하는 값을 요청으로 받지 않기(018), 비밀번호 저장(019), 로그에 요청·VO를 통째로 남기지 않기(023), 자리표시자 없는 로거(021), XML `tx:advice`에도 같은 클래스 안 호출 문제(033), 실패 값을 반환해 커밋되는 문제(034), 서버 입력 검증·업로드/다운로드·redirect(040~042), MyBatis XML이 `paths`에 안 맞을 때(002)
+  - `java.md`: 공유 Bean에 요청별 상태 두지 않기(040), 자원 닫기(041), 금액 계산(042), 문자열 `==` 비교 금지(043), 약어와 `VO` 접미어 충돌 정리(005)
+  - `mybatis.md`: LIKE 검색의 `${}`(001), 세션·데이터소스(005), 메서드와 statement id(006), `@Param`(007), 빈 `IN` 목록이 대상을 넓히는 문제(011), `<if test>` 한 글자 비교(016), 부분 수정(017), 동시 변경(018), 페이징(019)
+  - `jsp.md`: `paths`에 `jspx`, JavaScript로 값 넘기기(003), URL 문맥·`<c:param>`(013), CSRF 토큰(014)
+  - `egov3.md`·`egov4.md`: `EgovBizException`이 checked 예외라 롤백 설정이 필요함(020), 013 문장을 두 파일에서 같게
+  - `git.md`: push 여부 확인 전에 `git fetch`, 확인하지 못하면 push된 것으로 봄(GIT-002)
+
+## [1.12.1] - 2026-11-30
+
+### 수정
+- `workflow-usecase-do`: 사용자가 `실패로 기록`을 골라 메인이 `_fail.png`를 찍을 때도 `usecase-runner`의 `증적 캡처`(준비 3번에서 정한 증적 설정의 `off`·`mask` 가림, 가리지 못하면 찍지 않음)와 `화면의 민감정보` 규칙을 따른다. 전에는 가림 없이 바로 찍었다.
+- `workflow-do`: 병렬 그룹 스냅샷에서 추적하지 않는 비밀값 파일(`.env`, 키·인증서 등)은 내용을 git 객체로 저장하지 않고 해시만 기억한다. 그 파일을 agent가 바꿨으면 되돌리지 않고 사용자에게 알린다.
+- `scripts/plan-progress.sh`: `--fix`에서 계획서 쓰기에 실패하면 고쳤다는 출력 대신 `실행 오류`와 종료 코드 1을 낸다. (커맨드가 직접 센다) 전에는 실패해도 종료 코드 0이었다.
+
+## [1.12.0] - 2026-11-30
+
+### 추가
+- `workflow-init`: 스택과 상관없이 항상 까는 git 규칙 템플릿 `git.md`(GIT-001~003)를 더했다. 빌드·테스트가 깨진 상태로 커밋하지 않기, push된 커밋을 amend·rebase·force push 하지 않기(사용자가 커밋을 지정해 직접 지시하면 예외), 커밋 제목 50자 안팎·마침표 없음·과거형 아님. 제목 형식은 지금처럼 CLAUDE.md `## git`이 정한다.
+- 이미 깐 프로젝트는 다시 실행하면 `git.md`를 복사하고 기록 파일 `on`에 `git`을 더한다. (커밋 제목은 `규칙 갱신`)
+
+## [1.11.2] - 2026-11-30
+
+### 수정
+- `workflow-init`: CLAUDE.md `## git`의 저장소 형식 예(커밋 제목·브랜치 이름)를 고르는 기준을 정해 실행마다 같은 예가 나오게 했다.
+- README `Claude Code 확인 결과`에 샘플 8개 시나리오 시험 결과와 설치하지 않은 소스로 시험하는 방법을 더했다.
+
+## [1.11.1] - 2026-11-30
+
+### 수정
+- `workflow-init`: 대상이 `.claude/CLAUDE.md`면 섹션 덧붙이기를 규칙 파일 쓰기와 같은 셸 명령에 넣는다. 따로 쓰다 승인이 거부되면 규칙 파일만 적용되고 커밋됐다. CLAUDE.md를 쓰지 못하면 커밋하지 않는다.
+- `workflow-init`: 저장소 커밋·브랜치 형식을 적는 방법을 정했다. 같은 글자는 그대로, 바뀌는 숫자는 `<번호>`로 쓴다. (예: `PROJ-<번호> <설명>`. 전에는 실행마다 `<KEY-번호>`·`PROJ-<번호>`로 달랐다)
+
+## [1.11.0] - 2026-11-30
+
+### 변경
+- `workflow-init`: `꺼진 스택`에서 `유지`를 고른 스택을 기록 파일 `stacks.keep`에 남겨, 다시 실행해도 같은 질문을 하지 않는다. (전에는 감지되지 않는 스택을 실행할 때마다 물었다)
+- `workflow-init`: eGovFrame 3.x·4.x 중 하나가 켜져 있으면 다른 쪽 파일은 늘 `삭제`를 추천한다. 둘 다 빌드 파일 근거(멀티모듈)면 4.x를 추천한다.
+- `workflow-init`: 브랜치 이름이 `feature/<KEY-번호>-<이름>`처럼 접두어 뒤에 같은 키 모양이 이어지면 `project` 형식으로 본다. 커밋 형식의 자리가 이슈 키면 현재 브랜치의 키를 쓰고, 없으면 묻는다. 미리보기에 커밋 제목을 보여 준다.
+- `workflow-init`: `.claude/`가 git에서 무시돼도 CLAUDE.md는 커밋한다. 앞선 실행이 만들고 커밋하지 못한 CLAUDE.md(추적되지 않음)도 다음 실행 커밋에 넣는다.
+- `workflow-init`: 기록 파일이 있으면 멀티모듈 질문을 다시 하지 않는다. `package.json`에 없는 스크립트의 `프론트 …` 줄은 쓰지 않는다.
+
 ## [1.10.2] - 2026-11-30
 
 ### 수정

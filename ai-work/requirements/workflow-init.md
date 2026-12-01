@@ -48,7 +48,7 @@
 - R-13. **감지 패턴**: 규칙에 선택적으로 `detect:` 정규식 줄을 둔다. 기존 코드 위반 판정(R-34)은 이 패턴이 있는 규칙만 한다.
   - `detect:`·`detect-paths:` 줄의 자리와 "그린 결과에 넣지 않는다"는 렌더링의 일이라 업무 01이 정한다. (`detect-paths:`의 값 문법만 업무 02가 정한다)
   - 정규식 종류, `detect-paths:` 문법, 위반 세기는 업무 02가 정한다.
-- R-14. **도구가 검사하는 규칙**: 규칙은 빼지 않는다. 그 규칙을 검사하는 도구가 있으면 줄 조건으로 `검사: <도구 이름> (명령은 CLAUDE.md 명령 섹션)` 한 줄을 덧붙인다. rules 파일에는 명령 문자열을 넣지 않는다. (rules 규칙 블록이 선택값과 템플릿만으로 정해지게 하기 위해서다) 들여쓰기·줄 길이·공백 같은 포맷 규칙은 템플릿에 처음부터 넣지 않는다. (포맷은 도구 설정의 몫이다)
+- R-14. **도구가 검사하는 규칙**: 규칙은 빼지 않는다. 그 규칙을 검사하는 도구가 있으면 줄 조건으로 `검사: <도구 이름> (명령은 CLAUDE.md 명령 섹션)` 한 줄을 덧붙인다. rules 파일에는 명령 문자열을 넣지 않는다. (rules 규칙 블록이 선택값과 템플릿만으로 정해지게 하기 위해서다) 들여쓰기·줄 길이·공백 같은 포맷 규칙은 템플릿에 처음부터 넣지 않는다. (포맷은 도구 설정의 몫이다) 예외: 1.14.0의 `java.md` JAVA-050~052 — 포매터 설정이 없는 프로젝트에서 포맷 기준이 비지 않게 한다
 - R-15. **템플릿 작성 기준** (템플릿을 쓰는 업무 01의 시험용 템플릿, 03, 07, 08이 따른다)
   - 규칙 문장은 확인할 수 있는 문장으로 쓴다. (예: "필드 주입 대신 생성자 주입을 쓴다"는 되고, "깔끔하게 작성한다"는 안 된다)
   - 필요한 규칙에만 짧은 좋은 예·나쁜 예를 붙인다.
@@ -62,7 +62,7 @@
 
 - R-16. **선택값**: 프로젝트마다 다른 부분은 정해진 선택지 중 하나로만 고른다. 자유 문장은 받지 않는다. (자유 문장이 필요한 규칙은 `프로젝트 추가 규칙`에 쓴다)
   - 선택지 값은 공백 없는 영문 토큰이다. 화면에 보일 이름은 따로 둔다. (조건 문법이 공백으로 조건을 나누기 때문이다)
-  - 1.10.0 선택값과 딸린 스택: `java`(8/11/17/21/25, Java), `boot`(none/2/3, Spring Boot), `persistence-ns`(javax/jakarta, JPA), `egov`(none/4, eGovFrame), `build`(maven/gradle, Java), `package-style`(layer/feature, Java), `spring-config`(none/xml/java, Spring Framework), `ts-enum`(enum/union, TypeScript), `commit-format`(conventional/project), `branch-format`(default/project), `tools`(checkstyle·spotless·pmd·eslint·prettier·stylelint 중 감지된 것의 목록)
+  - 1.10.0 선택값과 딸린 스택: `java`(8/11/17/21/25, Java), `boot`(none/2/3, Spring Boot), `persistence-ns`(javax/jakarta, JPA), `egov`(none/4, eGovFrame), `build`(maven/gradle, Java), `package-style`(layer/feature, Java), `spring-config`(none/xml/java, Spring Framework), `ts-enum`(enum/union, TypeScript — 1.16.0에서 `ai-work/requirements/workflow-init-react.md` FE-03으로 뺌), `commit-format`(conventional/project), `branch-format`(default/project), `tools`(checkstyle·spotless·pmd·eslint·prettier·stylelint 중 감지된 것의 목록)
   - **스택과 선택값**: 딸린 스택이 꺼져 있으면 그 선택값은 `none`(또는 없음)으로 본다. rules 파일은 켠 스택의 것만 만든다. (예: Spring Boot 스택을 끄면 `boot=3`이 감지돼도 Boot 문장을 그리지 않는다. eGovFrame 스택을 켜야 `egov.md`를 만든다)
   - **선택지 밖의 감지값**(예: Java 7, Boot 1.x): 가장 가까운 선택지를 추천해 묻고, 감지값과 함께 `decisions`에 남긴다. (감지하는 업무 04의 일)
   - 선택값 이름·선택지·딸린 스택과 스택 이름(토큰)은 업무 01이 확정한다. 렌더러가 조건 판정과 "딸린 스택이 꺼지면 `none`"을 적용하기 때문이다. 뒤 업무가 새 선택값이 필요하면 로드맵 수정으로 01의 약속을 바꾼다.
@@ -268,14 +268,14 @@
 |--------|-----------|----------------|
 | `common.md` | OWASP Top 10, OWASP Cheat Sheet Series, Spring Framework Reference | SQL injection·XSS 방지, 비밀 값 하드코딩 금지, 오류 응답에 내부 정보 노출 금지, 계층 방향 Controller → Service → Repository/Mapper, `@Transactional`은 Service에 두고 조회는 `readOnly` |
 | CLAUDE.md `git` | Conventional Commits 1.0.0 | 커밋 메시지 형식 기본값 |
-| `java.md` | **네이버 캠퍼스 핵데이 Java 코딩 컨벤션**, Effective Java 3판 | 명명(패키지·클래스·메서드·상수), import 와일드카드 금지, null 대신 빈 컬렉션 반환, 예외 처리 정책, SLF4J placeholder 로깅, 불변 객체 |
+| `java.md` | **네이버 캠퍼스 핵데이 Java 코딩 컨벤션**, Effective Java 3판 | 명명(패키지·클래스·메서드·상수), import 와일드카드 금지, null 대신 빈 컬렉션 반환, 예외 처리 정책, SLF4J placeholder 로깅 (예외 처리·로깅은 `common.md`에 둔다. 불변 객체는 MyBatis·Spring 바인딩이 setter를 쓰는 VO와 맞지 않아 넣지 않는다 — 1.14.0) |
 | `spring-boot.md` | Spring Boot Reference, Spring Framework Reference | 생성자 주입(새 파일), `@ConfigurationProperties`, `@RestControllerAdvice` 공통 오류 응답, Entity를 응답에 직접 노출 금지, `@Valid` |
 | `spring-framework.md` | Spring Framework Reference | root/servlet context 분리, component-scan 범위, 트랜잭션 AOP 설정 위치, XML/Java config(선택값) |
 | `egov.md` | 전자정부 표준프레임워크 4.x 개발 가이드·공통컴포넌트 가이드 | 패키지 구조, ServiceImpl의 공통 상위 클래스 상속, Mapper/DAO 작성 방식, 예외 처리 방식, ID 생성 서비스 사용. 클래스·패키지 이름은 4.x 문서에서 확인한다 |
 | `mybatis.md` | MyBatis 3 공식 문서, MyBatis-Spring 문서 | `${}` 금지(정렬 컬럼은 허용 목록으로), namespace는 Mapper FQCN, `<where>`/`<if>`/`<foreach>` 사용, `SELECT *` 금지, resultMap 사용 기준 |
 | `jpa.md` | Hibernate ORM User Guide, Spring Data JPA Reference, Spring Boot Reference | 연관관계 LAZY 명시, `open-in-view` 끄기, N+1은 fetch join이나 `@EntityGraph`로, `@Enumerated(STRING)`, 운영 `ddl-auto`는 validate/none, setter 지양 |
 | `jsp.md` | Jakarta Standard Tag Library 명세, OWASP XSS Prevention Cheat Sheet | 스크립틀릿 금지, 출력은 `<c:out>`/`fn:escapeXml`, 공통 레이아웃 include, inline script 대신 JS 파일 |
-| `typescript.md` | TypeScript Handbook, typescript-eslint 설정(strict), Google TypeScript Style Guide | `strict` 사용, `any` 대신 `unknown`, export 함수의 반환 타입 명시, enum/union(선택값) |
+| `typescript.md` | TypeScript Handbook, typescript-eslint 설정(strict), Google TypeScript Style Guide | `strict` 사용, `any` 대신 `unknown`. 1.16.0의 `typescript.md`는 `ai-work/requirements/workflow-init-react.md`(FE-02 규칙, FE-03 넣지 않는 것)를 따른다 |
 
 ## 7. 테스트
 

@@ -53,7 +53,7 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
 
 | 커맨드 | 설명 | 산출물 |
 |--------|------|--------|
-| `/workflow:workflow-init` | 기술 스택(Java·MyBatis·JSP·eGovFrame 3.x/4.x)을 감지해 공통 코드 규칙 파일을 깔고, CLAUDE.md에 `명령`·`git` 섹션을 갖춘다. 프로젝트마다 한 번, 플러그인을 업데이트한 뒤 다시 실행 | `.claude/rules/workflow/*.md`, CLAUDE.md 섹션, `.claude/workflow-init.yaml` |
+| `/workflow:workflow-init` | 기술 스택(Java·MyBatis·JSP·eGovFrame 3.x/4.x·React·TypeScript)을 감지해 공통 코드 규칙 파일과 git(커밋) 규칙 파일을 깔고, CLAUDE.md에 `명령`·`git` 섹션을 갖춘다. 프로젝트마다 한 번, 플러그인을 업데이트한 뒤 다시 실행 | `.claude/rules/workflow/*.md`, CLAUDE.md 섹션, `.claude/workflow-init.yaml` |
 | `/workflow:workflow-roadmap <요구사항>` | 큰 작업(프로젝트 생성·스캐폴드·여러 기능)을 업무로 나눈 로드맵 생성·수정·현황. 로드맵 브랜치 생성 | `ai-work/roadmaps/YYMMDD_[summary]/README.md`, 업무 파일 `NN_[업무].md` |
 | `/workflow:workflow-plan <요구사항 \| @업무 파일>` | 요구사항 → 작업계획서 생성, git branch 추천/생성. 로드맵 업무 파일이면 로드맵 브랜치에서 그 업무의 계획서를 만든다 | `ai-work/plans/YYMMDD/HHMISS_[summary].md` |
 | `/workflow:workflow-plan-review @<계획서>` | 범위가 크거나 복잡한 계획서 리뷰·보완 | 계획서에 리뷰 결과 반영 |
@@ -139,7 +139,7 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
 | 파일 | 설명 | 쓰는 곳 |
 |------|------|---------|
 | `templates/roadmap-template.md`, `templates/roadmap-item-template.md` | 로드맵 README(`로드맵 관리 규칙`·`결정 · 이력 기록 규칙` 블록 포함)와 업무 파일 템플릿 | `workflow-roadmap`(작성·규칙 블록 갱신) |
-| `templates/init/rules/*.md` | 프로젝트에 그대로 복사되는 공통 코드 규칙 6개(`common`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`). LF로 고정 | `workflow-init` |
+| `templates/init/rules/*.md` | 프로젝트에 그대로 복사되는 공통 규칙 9개(`common`, `git`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`, `react`, `typescript`). `common`·`git`은 항상 깐다. LF로 고정 | `workflow-init` |
 | `templates/plan-template.md` | 작업계획서 템플릿 (`진행 관리 규칙`·`결정 · 이력 기록 규칙` 블록 포함) | `workflow-plan`(작성), `workflow-do`·`workflow-plan-review`(예전 형식 계획서 올리기) |
 | `scripts/plan-progress.sh` | 체크 표기를 세어 진행률·진행률 바·작업상태·Phase/UC 제목이 맞는지 확인한다. 다른 곳만 `적힌 값 → 맞는 값`으로 출력한다. 기본은 파일을 고치지 않고, `--fix`를 주면 그 값으로 고친다 (체크 표기의 상태와 `최종 갱신`은 고치지 않음. 종료 코드 1은 실행 오류일 때만) | 계획서를 고치는 커맨드 모두와 `usecase-runner` (`진행 표시 확인`), `workflow-status`(현황 조회) |
 
@@ -180,34 +180,54 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
 - **기록 파일** `.claude/workflow-init.yaml`: 켠 스택과 끈 스택만 남긴다. 끈 스택을 다시 켜려면 `off`에서 지우고 다시 실행한다.
 - **승인 창은 많아야 한 번**: 커맨드는 `.claude/` 아래 쓰기(폴더, 복사, 삭제, 기록 파일)를 셸 명령 하나로 묶는다. 권한 설정이 셸 명령마다 승인을 묻더라도 창은 한 번만 뜨고, 거부하면 아무것도 쓰지 않고 멈춘다. (일부만 쓰이지 않는다)
 - **커밋되지 않은 규칙 파일**: 앞선 실행이 커밋하지 못했거나 사람이 깔아 두고 커밋하지 않은 규칙 파일·기록 파일은 내용이 같아도 이번 커밋에 넣는다. (빼면 규칙이 다른 사람에게 가지 않는다)
-- **다루지 않는 것**: eGovFrame 2.x 이하·5.x(알림만), iBATIS 전용 규칙, 멀티모듈의 모듈별 규칙(루트 기준으로만 깐다), Spring Boot·JPA·TypeScript 템플릿, 포맷 규칙(포매터 설정의 몫). 다음 단계는 `ai-work/requirements/workflow-init-mvp.md` 8장.
+- **다루지 않는 것**: eGovFrame 2.x 이하·5.x(알림만), iBATIS 전용 규칙, 멀티모듈의 모듈별 규칙(루트 기준으로만 깐다), Spring Boot·JPA 템플릿, Next.js·Server Components 전용 규칙(알림만, `react` 규칙은 깐다), 하위 디렉토리 `package.json`의 프론트 명령(`frontend/package.json` 등. 알림만 하고 CLAUDE.md에 넣지 않는다), 공백·빈 줄·import 순서 같은 세부 포맷 규칙(포매터 설정의 몫). `java.md`의 포맷 규칙은 포맷 설정이 정하지 않은 들여쓰기·줄 너비·중괄호 기준(JAVA-050)과 핵데이 3.4·3.5(JAVA-051·052)뿐이다. 다음 단계는 `ai-work/requirements/workflow-init-mvp.md` 8장과 `ai-work/requirements/workflow-init-react.md` 6장.
 - 템플릿을 고치면 그 파일의 `tv`를 올리고 `bash tools/init-test/test-templates.sh`로 형식(100줄 이내, 규칙 ID 중복·접두어, 표시 줄 위치, egov3·egov4 번호 일치)을 확인한다. 한 번 쓴 규칙 ID는 다른 규칙에 다시 쓰지 않고, 없앤 ID는 파일 끝 `없앤 규칙:` 줄에 남긴다.
+- React·TypeScript 시나리오는 `bash tools/init-test/fe-fixtures.sh <기준 디렉토리>`로 샘플 8개를 `<기준 디렉토리>/fixtures/`에 만들고, `bash tools/init-test/fe-run.sh <기준 디렉토리> <preview|apply|rerun> [샘플...]`로 이 저장소의 `workflow-init`을 실행해 `<기준 디렉토리>/out/<샘플>-<단계>.txt`에 남긴다. (`apply`는 `preview` 세션을 이어 추천안대로 적용·커밋한다) 기준 디렉토리는 Claude Code 세션의 scratchpad 밖에 둔다. (아래 `Claude Code 확인 결과`) 빌더는 표시 파일 `.wf-fixture`가 있는 샘플만 지우고 다시 만든다.
 
 ### 규칙 출처
 
-규칙 문장은 출처 문서를 옮기지 않고 직접 썼다. 출처가 없는 규칙은 `workflow 기준`이다. (2026-11-30 확인)
+규칙 문장은 출처 문서를 옮기지 않고 직접 썼다. 출처가 없는 규칙은 `workflow 기준`이다. (2026-11-30 확인. 1.13.0에서 Claude·Codex 교차 검토로 더한 규칙 중 MYBATIS-011·016~019, JAVA-040~043은 `workflow 기준`이다. 1.14.0·1.15.0의 JAVA-050 중 항목별 판단, 설정 간 순서, 기존 파일의 포맷을 따르는 부분과 1.15.0의 EGOV3·EGOV4-004의 트랜잭션 방식 확인도 `workflow 기준`이다)
+
+1.16.0의 `react.md`·`typescript.md`는 2026-12-01에 원문을 열어 규칙 ID마다 근거 절을 확인했다. (`ai-work/plans/261201/004519_init_react_templates_sources.md`) REACT-020, REACT-022, REACT-023, REACT-050, REACT-051과 REACT-021의 업무 실패(HTTP 200 안의 실패 코드) 확인은 `workflow 기준`이다. 아래 표의 ID는 그 문서를 근거로 쓴 규칙이고, 출처 괄호의 문서 이름은 템플릿의 규칙 문장 끝에도 있다.
 
 | 템플릿 | 출처 | 버전·확인 | 라이선스 |
 |--------|------|-----------|----------|
-| `common.md` | [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/) — SQL Injection Prevention(Parameterized Queries, Allow-List Input Validation), Cross Site Scripting Prevention(Output Encoding, Dangerous Contexts), Error Handling, Logging(Data to exclude, Log Injection), Secrets Management(Introduction) | 웹 문서(날짜 표시 없음) | CC BY-SA 4.0 |
+| `common.md` | [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/) — SQL Injection Prevention(Parameterized Queries, Allow-List Input Validation), Cross Site Scripting Prevention(Output Encoding, Dangerous Contexts), Error Handling, Logging(Data to exclude, Log Injection), Secrets Management(Introduction), Authorization(COMMON-016), Cross-Site Request Forgery Prevention(017), Mass Assignment(018), Password Storage(019), Input Validation(040), File Upload(041·043), Unvalidated Redirects and Forwards(042) | 웹 문서(날짜 표시 없음) | CC BY-SA 4.0 |
 | `common.md` | [OWASP Top 10 2025](https://top10.owasp.org/2025/) — A01 Broken Access Control (COMMON-016) | 2025 | CC BY 3.0 |
-| `common.md` | [Spring Framework Reference — Using @Transactional](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html) (proxy mode, rollback 규칙) | 7.1 문서 | 페이지에 표시 없음 |
-| `java.md` | [네이버 캠퍼스 핵데이 Java 코딩 컨벤션](https://naver.github.io/hackday-conventions-java/) 1.1, 2.1~2.13, 3.1~3.3, 3.6~3.9, 5.4 (포맷 규칙 4·6·7·8장과 1.2·1.3·3.4·3.5·5.1~5.3은 뺐다) | v1.2.0 (2020-07-24) | 저장소에 라이선스 없음 — 절 번호만 참조하고 문장은 직접 씀 |
-| `mybatis.md` | [MyBatis 3](https://mybatis.org/mybatis-3/) — Mapper XML(String Substitution, select, Result Maps, insert/update/delete), Dynamic SQL(if, choose, trim/where/set, foreach), Getting Started(namespaces). [MyBatis-Spring](https://mybatis.org/spring/transactions.html) — Transactions | 3.5.19 | 코드 Apache 2.0, 문서는 표시 없음 |
-| `jsp.md` | [Jakarta Standard Tag Library 3.0](https://jakarta.ee/specifications/tags/3.0/) 4.2 `c:out`, 15.5 `fn:escapeXml` / [Jakarta Server Pages 4.0](https://jakarta.ee/specifications/pages/4.0/) 1.1, 3.3.3 / OWASP XSS Prevention(JavaScript·HTML Attribute Contexts) | 3.0 (2022), 4.0 (2024) | Eclipse Foundation Specification License / CC BY-SA 4.0 |
+| `common.md` | [Spring Framework Reference — Using @Transactional](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html) (proxy mode, rollback 규칙. COMMON-033·034) / [Rolling Back a Declarative Transaction](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/rolling-back.html) / [@InitBinder](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-initbinder.html)(COMMON-018) | 7.1 문서 | 페이지에 표시 없음 |
+| `git.md` | [Pro Git 2판](https://git-scm.com/book/en/v2) — Contributing to a Project(Commit Guidelines: 제목 50자 안팎, 명령형. GIT-003), Rebasing(The Perils of Rebasing. GIT-002) / [git-commit 문서](https://git-scm.com/docs/git-commit) `--amend`(GIT-002). GIT-001과 GIT-003의 마침표·한국어 표기는 workflow 기준 | 2판 웹 문서 | 페이지에 표시 없음 |
+| `java.md` | [네이버 캠퍼스 핵데이 Java 코딩 컨벤션](https://naver.github.io/hackday-conventions-java/) 1.1, 2.1~2.13, 3.1~3.9, 5.4, 그리고 포맷 규칙 중 4.1·4.2·5.1·5.2·6.1(JAVA-050, 포매터 설정이 없을 때 새 파일에만) (나머지 포맷 규칙 4.3, 6.2~6.4, 7·8장과 1.2·1.3·5.3은 포매터에 맡겨 뺐다) | v1.2.0 (2020-07-24) | 저장소에 라이선스 없음 — 절 번호만 참조하고 문장은 직접 씀 |
+| `mybatis.md` | [MyBatis 3](https://mybatis.org/mybatis-3/) — Mapper XML(String Substitution, select, Result Maps, insert/update/delete), Dynamic SQL(if, choose, trim/where/set, foreach), Getting Started(namespaces), Java API(`@Param`. MYBATIS-007). [MyBatis-Spring](https://mybatis.org/spring/transactions.html) — Transactions | 3.5.19 | 코드 Apache 2.0, 문서는 표시 없음 |
+| `jsp.md` | [Jakarta Standard Tag Library 3.0](https://jakarta.ee/specifications/tags/3.0/) 4.2 `c:out`, 15.5 `fn:escapeXml` / [Jakarta Server Pages 4.0](https://jakarta.ee/specifications/pages/4.0/) 1.1, 3.3.3 / OWASP XSS Prevention(JavaScript·HTML Attribute·URL Contexts), DOM based XSS Prevention, CSRF Prevention / [Spring JSP 태그 라이브러리](https://docs.spring.io/spring-framework/reference/web/webmvc-view/mvc-jsp.html) `escapeBody`(JSP-003). JSTL 7.5 `c:url`(JSP-013) | 3.0 (2022), 4.0 (2024) | Eclipse Foundation Specification License / CC BY-SA 4.0 |
 | `egov4.md` | [eGovFrame 실행환경](https://github.com/eGovFramework/egovframe-runtime) v4.3.2-Final 소스(EgovAbstractServiceImpl, psl.dataaccess, idgnr, cmmn.exception), [공식 웹 샘플](https://github.com/eGovFramework/egovframe-web-sample) v4.3.0(패키지 구조, SampleMapper, context-mapper·transaction.xml, dispatcher-servlet.xml) | 4.3.x | Apache 2.0 |
 | `egov3.md` | `egov4.md`의 근거에 4.0의 패키지 이름 변경(`egovframework.rte` → `org.egovframe.rte`)을 거꾸로 적용. **3.x 공식 문서·소스로는 확인하지 못했다** (공식 위키·Maven 저장소가 자동 조회를 막음). 실제 3.x 프로젝트로 클래스 이름을 확인해야 한다 | 미확인 | Apache 2.0 |
+| `react.md` | [react.dev](https://react.dev/) — Components and Hooks must be pure(REACT-001, REACT-002), React calls Components and Hooks(REACT-003), Preserving and Resetting State(REACT-004), Rendering Lists(REACT-005. 순서가 바뀌지 않는 목록의 index key 허용은 챌린지 풀이), Rules of Hooks·`use`(REACT-010), `useRef`·`useState`(REACT-001, REACT-002), Queueing a Series of State Updates(REACT-002), Removing Effect Dependencies(REACT-011), You Might Not Need an Effect(REACT-012, REACT-013, REACT-014), Choosing the State Structure(REACT-012), Synchronizing with Effects·`useEffect`(REACT-014), react-dom Common components `dangerouslySetInnerHTML`(REACT-030), eslint-plugin-react-hooks `purity`·`refs`·`immutability`·`static-components`·`rules-of-hooks`·`exhaustive-deps`·`set-state-in-effect`(REACT-001, REACT-002, REACT-004, REACT-010, REACT-011, REACT-012) | 페이지에 버전 표시 없음 (`use` 예제는 react 19.0.0) | 페이지에 표시 없음 |
+| `react.md` | [MDN `Response.ok`](https://developer.mozilla.org/en-US/docs/Web/API/Response/ok)·[`fetch()`](https://developer.mozilla.org/en-US/docs/Web/API/fetch)(REACT-021) / [axios](https://github.com/axios/axios) Request config `validateStatus`(REACT-021) | MDN 2025-12-16, axios main | MDN Creative Commons, axios 표시 없음 |
+| `react.md` | [Vite Env Variables and Modes](https://vite.dev/guide/env-and-mode)(REACT-032) / [Create React App: Adding Custom Environment Variables](https://create-react-app.dev/docs/adding-custom-environment-variables/)(REACT-032. CRA는 페이지에 deprecated 표시, 기존 프로젝트 때문에 둔다) | Vite v8.4.0, CRA 2020-05-29 | 페이지에 표시 없음 |
+| `react.md` | [Spring Security Reference — CSRF](https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html) JavaScript Applications, Single-Page Applications, `CookieCsrfTokenRepository`(REACT-034) | 7.2.0 | 페이지에 표시 없음 |
+| `react.md` | OWASP Cheat Sheet Series — Cross Site Scripting Prevention(HTML Sanitization REACT-030, XSS Prevention Rules Summary의 URL 스킴 허용 REACT-031), Mass Assignment(REACT-025), Session Management의 HTML5 Web Storage API(`localStorage`·`sessionStorage` 모두)·HTML5 Security의 Local Storage(REACT-033), Logging의 Data to exclude(REACT-036) | 웹 문서(날짜 표시 없음) | CC BY-SA 4.0 |
+| `react.md` | [WCAG 2.2](https://www.w3.org/TR/WCAG22/) 1.1.1·4.1.2와 Technique H91(REACT-040), 1.3.1·3.3.1·3.3.2·4.1.3(REACT-041. 상태 변화 전달은 4.1.3만 근거) / KWCAG 2.2(한국형 웹 콘텐츠 접근성 지침) 검사 항목 1·10·11(REACT-040), 28·29(REACT-041) — 한국지능정보사회진흥원 「웹 접근성 품질인증 표준심사 지침」(2024.10)으로 확인, 지침 원문은 확인하지 못함 / [eslint-plugin-jsx-a11y](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y) `recommended`의 `alt-text`·`anchor-is-valid`·`click-events-have-key-events`·`no-static-element-interactions`(REACT-040), `label-has-associated-control`(REACT-041) | WCAG 2.2 (2024-12-12), KWCAG 2.2 (2022-12-28) | W3C Document License / 표시 없음 / MIT |
+| `react.md` | `common.md`와 같은 근거로 React 코드에 맞춘 규칙: REACT-024(COMMON-015), REACT-025(COMMON-018), REACT-030(COMMON-012), REACT-031(COMMON-042), REACT-032(COMMON-014), REACT-034(COMMON-017), REACT-035(COMMON-016), REACT-036(COMMON-020·023) | 위 `common.md` 행 | 위 `common.md` 행 |
+| `typescript.md` | [TypeScript Handbook](https://www.typescriptlang.org/docs/handbook/) — Narrowing(type predicates)·Everyday Types(Type Assertions, Non-null Assertion Operator)(TYPESCRIPT-001), [TypeScript 3.9 Release Notes](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html) `// @ts-expect-error` Comments(TYPESCRIPT-002), [TSConfig Reference `strict`](https://www.typescriptlang.org/tsconfig/#strict)(TYPESCRIPT-003) | 2026-11-30 갱신 | 페이지에 표시 없음 |
+| `typescript.md` | [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html) — `any` Type, Type and non-nullability assertions(TYPESCRIPT-001), `@ts-ignore`(TYPESCRIPT-002). **TYPESCRIPT-002는 이 가이드와 다른 선택이다**: 가이드는 `@ts-expect-error`도 금지하지만(단위 테스트만 예외), TYPESCRIPT-002는 typescript-eslint `ban-ts-comment` 기본 설정을 따라 이유를 적은 `@ts-expect-error`를 허용한다 | 날짜 표시 없음 | 페이지에 표시 없음 |
+| `typescript.md` | [typescript-eslint](https://typescript-eslint.io/) `ban-ts-comment`(TYPESCRIPT-002), `no-floating-promises`(TYPESCRIPT-004. `void`를 붙여도 처리로 보지 않아 린트 기본값 `ignoreVoid`보다 엄격) | v8.74.0 | 페이지에 표시 없음 |
 | CLAUDE.md `git` 기본값 | [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) | 1.0.0 | CC BY 3.0 |
 
 ### Claude Code 확인 결과
 
-2026-11-30, Claude Code 2.1.332, eGovFrame 3.x + MyBatis + JSP 샘플 저장소에서 `/workflow:workflow-init`으로 규칙을 깐 뒤 새 세션으로 확인했다. (규칙 파일을 Read로 열지 않고 컨텍스트에 들어온 규칙 문장을 인용하게 했다)
+2026-11-30, Claude Code 2.1.332, eGovFrame 3.x + MyBatis + JSP 샘플 저장소에서 `/workflow:workflow-init`으로 규칙을 깐 뒤 새 세션으로 확인했다. (규칙 파일을 Read로 열지 않고 컨텍스트에 들어온 규칙 문장을 인용하게 했다) 2026-12-01, Claude Code 2.1.333, 1.16.0 소스로 React·TypeScript 샘플(`tools/init-test/fe-fixtures.sh`의 fe1·fe2·fe3)에 깐 뒤 같은 방법으로 다시 확인했다. (표의 `1.16.0` 행. 결과와 도구 호출 순서는 `ai-work/plans/261201/120000_init_react_verify_release_results.md`)
+
+`paths` 규칙은 경로가 맞는 파일을 Read·Write·Edit할 때 들어온다. 이미 있는 파일은 Read(또는 Edit 전에 하는 Read)에서 들어오고, 새 파일은 **Write가 끝난 뒤** 들어온다. 그래서 `workflow-plan`은 계획 단계에서 규칙 파일을 직접 읽고, 새 파일을 만들기 전에는 `COMMON-002`로 규칙 파일을 먼저 읽는다.
 
 | 확인 | 결과 |
 |------|------|
-| 세션 시작 | `paths` 없는 `common.md`와 CLAUDE.md가 들어온다. `paths` 있는 `java.md`는 들어오지 않는다 |
+| 세션 시작 | `paths` 없는 `common.md`와 CLAUDE.md가 들어온다. `paths` 있는 `java.md`는 들어오지 않는다. (1.12.0의 `git.md`도 `paths`가 없어 같은 방식으로 들어온다 — 따로 확인하지 않음) 1.16.0에서도 Read 전에는 REACT-·TYPESCRIPT- 규칙이 없었다 |
 | `.java` 파일을 Read | 경로가 맞는 `java.md`·`egov3.md`·`mybatis.md`(`*Mapper.java`)가 그때 들어온다 |
 | Write로 **새 파일**을 만듦 | 규칙이 **Write가 끝난 뒤** 들어온다. 그래서 만들기 전에 규칙 파일을 읽게 하는 `COMMON-002`가 필요하다 |
+| CRA `.js` 컴포넌트를 Read (1.16.0) | `react.md`가 그때 들어온다 (`paths` `**/*.{js,jsx,ts,tsx}`). `typescript.md`는 들어오지 않는다 |
+| JSX 없는 `.ts` API 모듈을 Read (1.16.0) | `react.md`·`typescript.md`가 함께 들어온다 (두 `paths`에 모두 맞음) |
+| 새 `.tsx`를 만듦 (1.16.0) | 규칙 파일을 읽으라고 지시하지 않아도 첫 Write 전에 `react.md`·`typescript.md`를 Read했다 (`COMMON-002`의 목록에 두 파일이 있음) |
+| JSP 화면용 jQuery `.js`를 고침 (1.16.0) | `react.md`가 들어오지만, 본문 첫머리의 적용 범위 문장(JSP 화면용 스크립트에는 적용하지 않음)을 들어 REACT- 규칙을 적용하지 않았다. 고친 코드도 기존 `var`·jQuery 방식을 따랐다 |
 | `item-implementer` agent | 시작할 때 `common.md`와 CLAUDE.md를 받고, `.java`를 읽으면 `java.md`·`egov3.md`가 붙는다. agent 프롬프트에 규칙을 따로 넣을 필요가 없다 |
 | `.claude/` 쓰기 | 일반 저장소에서 `acceptEdits` 모드·셸 도구 허용이면 묶은 명령 하나가 승인 없이 통과했다. (세션 scratchpad 안 저장소에서는 거부됐다. 아래 참고) |
 | 다시 실행 | 바뀐 것이 없으면 질문·파일 변경·커밋 없이 `변경 없음`으로 끝난다 |
@@ -215,7 +235,9 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
 | 이 저장소만의 커밋 형식 | 최근 커밋 12개가 `[board] …`이면 `[<모듈>] <설명>`으로 짐작해 묻고, 커밋 제목을 `[docs] workflow-init 규칙 적용`으로 쓴다 |
 
 - 세션의 scratchpad 폴더 안에 있는 저장소는 Claude Code가 CLAUDE.md와 `.claude/rules`를 일부러 읽지 않고, 하위 세션의 `.claude/` 쓰기도 거부됐다. 이 커맨드를 시험할 때는 저장소를 scratchpad 밖에 둔다.
-- 시험 방법: 샘플 저장소에서 `claude -p "/workflow:workflow-init" --permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep"`로 실행하면 질문 도구가 없어 미리보기까지 하고 멈춘다. 같은 폴더에서 `claude -p --continue "추천안대로 적용하고 커밋"`으로 이어 간다.
+- 시나리오 시험 (1.11.2): 샘플 8개(eGov 4.x Maven·CRLF CLAUDE.md, Gradle+pnpm+AGENTS.md+이슈 키 형식, 재실행 판정표, 멀티모듈 3.x·4.x 혼재+`.claude/` 무시+인자, `WEB-INF/lib` 5.x jar+iBATIS+실패 훅, 기록 파일 버전이 높음, Node+`.claude/CLAUDE.md`, 감지되지 않게 된 스택 유지)를 시험→수정 3회 돌렸다. 마지막 회에서 모두 기대한 파일·커밋이 나오고, 다시 실행하면 `변경 없음`으로 끝났다. (훅이 계속 실패하는 샘플은 커밋 질문을 다시 한다)
+- 시나리오 시험 (1.16.0): 샘플 8개(Spring Boot + `frontend/` Vite React TS, CRA React JS, eGov 4.x + JSP + MyBatis + `frontend/` React, eGov 3.x·4.x 혼재 + React, Next.js, React 없는 TS 라이브러리, `vite.config.ts`만 있는 JS 앱, 1.15.0으로 깐 프로젝트)를 `tools/init-test/fe-run.sh`로 돌렸다. 7개 샘플에서 감지·백엔드/프론트엔드 질문·알림(Next.js, 하위 `package.json`)과 적용 결과가 기대대로였고, 적용한 샘플은 다시 실행하면 `변경 없음`, 1.15.0으로 깐 샘플은 `common.md` `업데이트 tv 3 → 4`와 React·TypeScript를 물었다. 고칠 것은 없었다.
+- 시험 방법: 샘플 저장소에서 `claude -p "/workflow:workflow-init" --permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep"`로 실행하면 질문 도구가 없어 미리보기까지 하고 멈춘다. 같은 폴더에서 `claude -p --continue "추천안대로 적용하고 커밋"`으로 이어 간다. 설치하지 않은 소스를 시험하려면 `--plugin-dir <저장소>/plugins/workflow --settings '{"enabledPlugins":{"workflow@workspace-workflow":false}}'`를 붙인다.
 
 ## 로드맵 (큰 작업)
 

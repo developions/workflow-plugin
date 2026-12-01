@@ -39,22 +39,23 @@
   | 템플릿 | 깔 조건 | 내용 | `paths` |
   |--------|---------|------|---------|
   | `common.md` | 항상 | D의 적용 범위 문장, 보안(SQL injection·XSS·비밀 값 하드코딩 금지·오류 응답에 내부 정보 노출 금지), 로깅, 계층 방향(Controller → Service → DAO/Mapper), 트랜잭션 경계는 Service, "새 파일을 만들기 전에 해당 rules 파일을 읽는다" | 없음 (항상 읽힘) |
-  | `java.md` | Java 감지 | 네이버 캠퍼스 핵데이 Java 코딩 컨벤션 중 포맷 도구가 맡지 않는 것(명명, import 와일드카드 금지, 예외 처리, 로깅 placeholder 등) | `**/*.java` |
+  | `java.md` | Java 감지 | 네이버 캠퍼스 핵데이 Java 코딩 컨벤션 중 포맷 도구가 맡지 않는 것(명명, import 와일드카드 금지, 예외 처리, 로깅 placeholder 등. 1.14.0에서 포매터 설정이 없을 때의 포맷 기준 JAVA-050~052를 더함) | `**/*.java` |
   | `mybatis.md` | MyBatis 감지 | `${}` 금지(정렬 컬럼은 허용 목록), namespace는 Mapper FQCN, `<where>`·`<if>`·`<foreach>`, `SELECT *` 금지, resultMap 기준 | `**/*Mapper.xml`, `**/mapper/**/*.xml`, `**/*{Mapper,Dao,DAO}.java`, `**/mybatis-config.xml` |
   | `jsp.md` | JSP 감지 | 스크립틀릿 금지, 출력은 `<c:out>`·`fn:escapeXml`, 공통 레이아웃 include, inline script 대신 JS 파일 | `**/*.{jsp,jspf,tag,tagx,tld}` |
   | `egov3.md` | eGovFrame 3.x 감지 | eGovFrame 3.x 패키지 구조, ServiceImpl 공통 상위 클래스(`egovframework.rte` 계열), DAO 작성 방식(MyBatis `EgovAbstractMapper` / iBATIS `EgovAbstractDAO` 중 프로젝트가 쓰는 쪽을 따른다), 예외 처리 방식, ID 생성 서비스 | 업무 04가 3.x 프로젝트 구조로 정한다 |
   | `egov4.md` | eGovFrame 4.x 감지 | eGovFrame 4.x 패키지 구조, ServiceImpl 공통 상위 클래스(`org.egovframe.rte` 계열), Mapper/DAO 작성 방식, 예외 처리 방식, ID 생성 서비스 | 업무 04가 4.x 프로젝트 구조로 정한다 |
 
+  - (1.12.0에서 더함) `git.md` — 깔 조건: 항상. 내용: 빌드·테스트가 깨진 상태로 커밋하지 않음, push된 커밋을 amend·rebase·force push 하지 않음(사용자가 커밋을 지정해 직접 지시하면 그 커밋만 예외), 커밋 제목 50자 안팎·마침표 없음·과거형 아님. 제목 형식 자체는 CLAUDE.md `git` 섹션이 정한다. AI 작성 표기(Co-Authored-By 등)는 다루지 않는다. `paths`: 없음 (항상 읽힘)
   - `egov3.md`와 `egov4.md`는 함께 깔리지 않는다. 같은 규칙은 두 파일에 같은 문장으로 쓰고, 클래스·패키지 이름만 버전에 맞게 쓴다. 두 파일에서 같은 내용의 규칙은 같은 번호를 쓴다. (`EGOV3-004`와 `EGOV4-004`가 같은 규칙. 버전을 올린 프로젝트의 예외 기록을 옮기기 쉽게 하기 위해서다)
 
 - M-07. **파일 구성**: frontmatter(`paths`. `common.md`는 frontmatter 없음) → 표시 줄 `<!-- workflow-init: <이름> tv=<n> -->` → `# <제목>` → `출처:` 한 줄 → 규칙. 표시 줄은 템플릿 파일 안에 있어 복사로 그대로 들어간다. `tv`는 템플릿 내용을 바꿀 때마다 올린다.
-- M-08. **규칙 ID**: 규칙마다 `COMMON-001`, `JAVA-001`, `MYBATIS-001`, `JSP-001`, `EGOV3-001`, `EGOV4-001` 형식의 ID를 붙인다. 한 번 쓴 ID는 다른 규칙에 다시 쓰지 않는다. 규칙을 없애면 템플릿 끝 `없앤 규칙:` 줄에 ID를 남긴다. 예외·리뷰 지적에서 규칙을 ID로 가리킨다.
+- M-08. **규칙 ID**: 규칙마다 `COMMON-001`, `GIT-001`, `JAVA-001`, `MYBATIS-001`, `JSP-001`, `EGOV3-001`, `EGOV4-001` 형식의 ID를 붙인다. 한 번 쓴 ID는 다른 규칙에 다시 쓰지 않는다. 규칙을 없애면 템플릿 끝 `없앤 규칙:` 줄에 ID를 남긴다. 예외·리뷰 지적에서 규칙을 ID로 가리킨다.
 - M-09. **적용 단위 표시**: 클래스 구조 전체에 걸리는 규칙(상속 구조, 주입 방식 등)에는 `(새 파일)`을 붙인다. 새로 만드는 파일에만 적용하고, 기존 파일을 고칠 때는 그 파일의 방식을 따른다.
 - M-10. **템플릿 작성 기준**
   - 규칙 문장은 확인할 수 있는 문장으로 쓴다. ("필드 주입 대신 생성자 주입을 쓴다"는 되고, "깔끔하게 작성한다"는 안 된다)
   - 필요한 규칙에만 짧은 좋은 예·나쁜 예를 붙인다. 파일 하나는 100줄 이내다.
   - 한국어로 쓴다.
-  - 들여쓰기·줄 길이 같은 포맷 규칙은 넣지 않는다. (포맷은 도구 설정의 몫이다)
+  - 들여쓰기·줄 길이 같은 포맷 규칙은 넣지 않는다. (포맷은 도구 설정의 몫이다) 예외: 1.14.0의 `java.md` JAVA-050~052 — 포매터 설정이 없는 프로젝트에서 포맷 기준이 비지 않게 한다
   - 참고 문서의 원문을 복사하지 않고 직접 쓴 문장으로 쓴다. 출처 없이 넣는 규칙은 출처를 `workflow 기준`으로 한다.
   - 6장의 참고 문서는 원문을 열어 확인하고, 확인 결과(URL, 버전·날짜, 라이선스, 근거가 된 절)를 규칙 ID별로 README 출처 표에 남긴다. 확인되지 않은 문서는 쓰지 않는다.
 - M-11. 템플릿은 `.gitattributes`로 LF로 고정한다.
@@ -76,7 +77,8 @@
   - iBATIS만 쓰는 프로젝트는 완료 보고에 "iBATIS 규칙 템플릿은 없다"고 알린다.
   - (구현하며 더함) eGovFrame 5.x 이상(`org.egovframe.rte` groupId에 하이픈 artifactId `egovframe-rte-*`, 버전 5.x)은 4.x와 import 패키지가 같아 import만으로는 가를 수 없다. 의존성 버전으로 가르고 5.x는 알림만 한다. 빌드 도구 없이 `WEB-INF/lib`에 jar를 두는 프로젝트는 jar 파일 이름의 버전을 근거로 쓴다.
 
-- M-13. 감지된 스택을 AskUserQuestion(multiSelect)으로 확인받는다. 선택지는 감지된 것만이고(eGovFrame은 한 버전만 선택지에 오르므로 최대 4개라 질문 하나로 된다), 질문 본문에 모두 고르기를 추천한다고 적는다. 감지된 스택이 하나뿐이면 선택지가 2개 이상이어야 하므로 `<스택> 규칙 깔기 (Recommended)` / `깔지 않음`으로 묻는다. `common`은 묻지 않고 항상 깐다. 감지된 스택이 하나도 없으면 `common.md`만 깔지 묻는다.
+- M-13. 감지된 스택을 AskUserQuestion(multiSelect)으로 확인받는다. 선택지는 감지된 것만이고(eGovFrame은 한 버전만 선택지에 오르므로 최대 4개라 질문 하나로 된다), 질문 본문에 모두 고르기를 추천한다고 적는다. 감지된 스택이 하나뿐이면 선택지가 2개 이상이어야 하므로 `<스택> 규칙 깔기 (Recommended)` / `깔지 않음`으로 묻는다. `common`은 묻지 않고 항상 깐다. (1.12.0부터 `git`도 같다) 감지된 스택이 하나도 없으면 `common.md`만 깔지 묻는다.
+  - (1.16.0) React·TypeScript가 더해져 감지 스택이 최대 6개가 되므로 “최대 4개라 질문 하나로 된다”가 맞지 않게 됐다. 백엔드·프론트엔드 두 질문으로 나눈다. `ai-work/requirements/workflow-init-react.md` FE-07
 - M-14. **명령 감지**: 빌드 도구별로 정한 규칙으로 빌드·테스트·단일 테스트·lint·로컬 실행 명령을 찾는다. (Maven Wrapper/Maven, Gradle Wrapper/Gradle, `package.json` scripts의 `build`·`test`·`lint`·`start`/`dev`) 감지 규칙 표는 업무 01이 정한다. 찾지 못한 것은 `(미정)`이다.
 - M-15. **git 형식 감지**: `git log --format=%s -30`으로 커밋 제목 형식을, 브랜치 목록으로 브랜치 명명을 짐작한다. 짐작한 형식을 추천으로, 기본값(Conventional Commits, `<type>/<summary>`)을 다른 선택지로 묻는다. 관례가 보이지 않으면 묻지 않고 기본값을 쓴다.
 - M-16. 명령에 비밀 값(비밀번호, 토큰, 접속 문자열의 계정)이 들어 있으면 그 부분을 `<비밀 값>`으로 바꿔 쓰고 알린다.
@@ -147,6 +149,7 @@
 |--------|-----------|
 | `common.md` | OWASP Top 10, OWASP Cheat Sheet Series, Spring Framework Reference(트랜잭션) |
 | CLAUDE.md `git` 기본값 | Conventional Commits 1.0.0 |
+| `git.md` (1.12.0) | Pro Git 2판(Commit Guidelines, The Perils of Rebasing), git-commit 문서(`--amend`) |
 | `java.md` | **네이버 캠퍼스 핵데이 Java 코딩 컨벤션**, Effective Java 3판 |
 | `mybatis.md` | MyBatis 3 공식 문서, MyBatis-Spring 문서 |
 | `jsp.md` | Jakarta Standard Tag Library 명세, OWASP XSS Prevention Cheat Sheet |
@@ -192,7 +195,7 @@
 
 | 단계 | 넣을 것 | 원래 요구 항목 |
 |------|---------|----------------|
-| 1.11 | 템플릿 추가(`spring-boot`, `spring-framework`, `jpa`, `typescript`). `workflow-plan-review`에 `프로젝트 규칙` 관점(지적에 규칙 ID) | R-37 나머지 행, R-55 |
+| 1.11 | 템플릿 추가(`spring-boot`, `spring-framework`, `jpa`, `typescript`(→ 1.16.0에서 `react`와 함께 `ai-work/requirements/workflow-init-react.md`로 옮김)). `workflow-plan-review`에 `프로젝트 규칙` 관점(지적에 규칙 ID) | R-37 나머지 행, R-55 |
 | 1.12 | 예외 등록을 커맨드로(규칙 ID·범위·이유), 기존 코드 다수 위반이면 "새 코드부터 적용" 안내 | R-13, R-34, R-43 |
 | 1.13 | 필수 검사 게이트: `명령` 섹션에 필수 표시, `workflow-do`가 통과를 확인한 뒤에만 `[V]` | (AX 검토 지적 #7), R-14 일부 |
 | 필요할 때 | 선택값과 조건 렌더링, 관리 블록·해시·`kept`, 수정 모드 지시 | R-07~R-11, R-16~R-26, R-48~R-53, R-03 |
