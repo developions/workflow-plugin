@@ -20,6 +20,31 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 
 ---
 
+## [1.19.0] - 2026-12-02
+
+### 추가
+- `scripts/run-bash.ps1`: Bash 도구가 없는 Windows 세션에서 `plan-progress.sh`·codex-review `run.sh`를 실행하는 래퍼. Git Bash를 `git --exec-path`에서 Git 루트까지 거슬러 찾고(PortableGit 포함), 없으면 `System32`(WSL)·`WindowsApps`가 아닌 `bash`를 쓴다. 출력은 UTF-8로 받아 한글이 깨지지 않고, 종료 코드를 그대로 돌려준다. 못 찾으면 `bash 없음`·127. 시험은 `tools/run-bash-test/test.ps1`. (요구사항 `ai-work/requirements/workflow-flow-handoff-fixes.md` HF-02)
+- `tools/flow-test/`: init부터 시작하는 E2E 샘플(`init-fixture.sh`)과 Bash 도구를 뺀 단계 실행 스크립트(`init-run.sh`). 요약에 Bash 유무, 진행 표시 스크립트 첫 시도, 브랜치별 init 산출물을 적는다.
+
+### 변경
+- `workflow-init`: 새 브랜치에 커밋했으면 기본 브랜치에 합친 뒤 plan을 시작하라고 안내하고, 완료 보고를 `다음: /workflow:workflow-plan <요구사항>` 줄로 끝낸다. (HF-01)
+- `workflow-plan`: 합쳐지지 않은 커밋이 init 산출물뿐인 브랜치에서 실행하면 `현재 브랜치 기준`을 추천하고, 기본 브랜치 기준이면 빠지는 파일·섹션과 init 커밋이 PR에 함께 들어간다는 것을 적는다. 이때 작업 브랜치는 init 브랜치에서 새로 갈라 만드는 것을 추천한다. 브랜치 이름 후보는 CLAUDE.md `## git` 형식 → 기존 관례 → 기본 형식 순서다. (HF-01, HF-12)
+- 계획서를 고치는 커맨드 모두·`workflow-status`·`workflow-roadmap`·`usecase-runner`: Bash 도구가 없으면 `run-bash.ps1`로 스크립트를 실행한다. 래퍼가 127이거나 실행 정책 등으로 래퍼 자체를 실행하지 못하면(`run-bash.ps1 실행 불가`) 예전처럼 직접 센다. (HF-02)
+- `workflow-plan-review`: Bash 도구가 없어도 Codex 교차 리뷰를 건너뛰지 않는다(`Get-Command codex`, `run-bash.ps1`로 `run.sh`). 비대화형이면 질문 목록에 Codex 전송 여부를 넣고, 대화로 명시적 동의를 받으면 그 리뷰에서 보낸다. "추천안대로"는 동의가 아니다. (HF-02, HF-05)
+- `workflow-plan-review`: 서버·브라우저를 띄우는 동적 확인을 하지 않는다. 소스로 확인할 수 없는 동작을 근거로 한 지적에는 `(동작 미확인)`을 붙이고, 확인되지 않은 전제에 기댄 선택지는 설명에 적는다. 요구사항 문서 커밋에도 detached HEAD면 묻는 예외를 적용한다. (HF-04, HF-12)
+- 모든 커맨드: 대화 지시 기록의 `비고`에 적용 범위 `(이번 <커맨드>만)` / `(이후 계속)`을 적고, 뒤 커맨드는 `이번 … 만`인 지시(범위가 없으면 이것으로 본다)를 제약으로 읽지 않는다. (HF-07)
+- `workflow-usecase-plan`: 정리 UC의 삭제 단계 묶음에 대상 UC 표시(`(UC-01 데이터)`)를 적어 그 UC가 만든 데이터만 지운다. 완료 보고의 선행 설명을 문서 `선행:`과 같게 쓴다. (HF-06)
+- `workflow-usecase-do`·`usecase-runner`: 대상 UC 표시가 있는 정리 UC는 선행 UC가 일부 통과하지 못해도 실행하고, 지울 대상이 없으면 묶음 전체를 `[V]`(`대상 없음`)로 두고 `4. 실행 결과` 비고에 남긴다. (HF-06)
+- `workflow-usecase-do`: 확인 창이 열린 채 사용자 확인이 오면 console 조회를 창을 닫은 뒤로 미룬다. 끊긴 agent가 남긴 상태를 바꾸는 `[~]` 단계는 화면·network로 실행 여부를 확인한 뒤 이어 가고, 구별할 수 없으면 묻는다(비대화형은 `[ ]`). 준비 중 중단에도 이번 실행이 띄운 서버를 끈다. (HF-08)
+- `workflow-usecase-do`: 반영 직전에 원본 완료 기준이 아직 `(확인: usecase)`인지 확인한다(표시 없는 예전 기준은 그대로 반영). 계획서가 `완료`가 되면 `workflow-do` 형식의 PR 본문 초안을 보여 준다. (HF-03, HF-10)
+- `workflow-status`: init 기록 파일이 현재 브랜치에 없고 다른 로컬 브랜치에만 있으면 알림 한 줄. 미결을 `workflow-do` 준비 3번과 같은 표현·섹션으로 센다. `이전 문서`로 교체된 usecase, 마지막 실행이 `브랜치 불일치`인 UC, 확인 방법이 `usecase`에서 바뀐 기준은 회귀·다음 커맨드 판정에서 뺀다. 같은 이름 로컬보다 앞선 원격 추적 브랜치도 검색하고, 그곳에서만 찾은 계획서는 로컬 전환 뒤 `git merge --ff-only`로 안내한다. (HF-01, HF-09, HF-10, HF-12)
+- `workflow-roadmap`: 현황에서 `취소`로 시작하는 업무는 계획서 찾기·상태 바로잡기·다음 커맨드에서 뺀다. 회귀·다음 커맨드 판정과 usecase 분기를 `workflow-status`와 같은 기준으로 한다. (HF-09, HF-10)
+
+### 수정
+- `plan-progress.sh --fix`: 상태 단어 뒤가 공백이나 `(`일 때만 상태 꼬리로 본다. `### Phase 1. 통계 — 완료율 계산 (100%)` 같은 제목의 이름을 지우던 문제. (HF-11)
+
+**계획서 형식**: `결정 · 이력 기록 규칙`에 대화 지시의 적용 범위 줄을 더했다. (규칙 블록 문구만 바뀌어 묻지 않고 올라간다)
+
 ## [1.18.0] - 2026-12-01
 
 ### 변경

@@ -92,6 +92,8 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
 - 계획서 리뷰에만 쓴다. 결함을 심은 계획서·코드로 잰 결과, 계획서 리뷰에서는 Claude가 반복해서 놓치는 유효 지적을 Codex가 보탰고 코드 diff 리뷰에서는 차이가 없었다.
 - 모델·추론 수준·시간 제한은 환경 변수로 바꾼다. `WORKFLOW_CODEX_MODEL`(지정하지 않으면 `gpt-6.2-astra`이고, 계정에서 쓸 수 없으면 Codex 설정의 기본 모델로 한 번 다시 실행. 값을 지정하면 그 모델로 고정하고 다른 모델로 바꾸지 않는다. 빈 값이면 처음부터 기본 모델), `WORKFLOW_CODEX_EFFORT`(기본 `high`), `WORKFLOW_CODEX_TIMEOUT`(초, 기본 480)
 - 실제로 쓴 제공자·모델(예: `openai/gpt-6.2-astra`)은 결정 사항 `review · Codex` 행의 `비고`와 완료 보고에 남는다.
+- Bash 도구가 없는 Windows 세션에서도 건너뛰지 않는다. `codex`는 PowerShell `Get-Command codex`로 확인하고, `run.sh`는 `scripts/run-bash.ps1`로 실행한다. Git Bash를 찾지 못했을 때만(래퍼 종료 코드 127) `Git Bash 없음`으로 건너뛴다.
+- **비대화형 리뷰** (`claude -p` 등 질문 도구가 없을 때): 보내지 않고 멈추되, 보낼 수 있는 환경이면 질문 목록에 `Codex 교차 리뷰도 보낼지 (외부 전송)`를 넣는다. 이어지는 대화에서 "Codex에도 보내"처럼 **명시적으로** 동의하면 그 리뷰에서 보낸다. "추천안대로" 같은 일반 답은 동의로 보지 않는다.
 - **프로젝트에서 끄기**: 외부 모델 전송이 허용되지 않는 프로젝트는 `.claude/settings.json`에 아래를 넣고 커밋한다. 그러면 묻지 않고 건너뛰어, 실행자가 동의해도 보내지 않는다. 회사 전체에 강제하려면 같은 `env`를 managed settings에 둔다. (프로젝트 설정은 개인의 `.claude/settings.local.json`이 덮어쓸 수 있지만 managed settings는 덮어쓸 수 없다) 모델까지 정해 두려면 `WORKFLOW_CODEX_MODEL`도 함께 넣는다.
 
   ```json
@@ -146,11 +148,14 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
 | `templates/init/rules/*.md` | 프로젝트에 그대로 복사되는 공통 규칙 9개(`common`, `git`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`, `react`, `typescript`). `common`·`git`은 항상 깐다. LF로 고정 | `workflow-init` |
 | `templates/plan-template.md` | 작업계획서 템플릿 (`진행 관리 규칙`·`결정 · 이력 기록 규칙` 블록 포함) | `workflow-plan`(작성), `workflow-do`·`workflow-plan-review`(예전 형식 계획서 올리기) |
 | `scripts/plan-progress.sh` | 체크 표기를 세어 진행률·진행률 바·작업상태·Phase/UC 제목이 맞는지 확인한다. 다른 곳만 `적힌 값 → 맞는 값`으로 출력한다. 기본은 파일을 고치지 않고, `--fix`를 주면 그 값으로 고친다 (체크 표기의 상태와 `최종 갱신`은 고치지 않음. 종료 코드 1은 실행 오류일 때만) | 계획서를 고치는 커맨드 모두와 `usecase-runner` (`진행 표시 확인`), `workflow-status`(현황 조회) |
+| `scripts/run-bash.ps1` | Bash 도구가 없는 Windows 세션에서 bash 스크립트(`plan-progress.sh`, codex-review의 `run.sh`)를 실행하는 래퍼. Git Bash를 `git --exec-path`에서 Git 루트까지 거슬러 `bin\bash.exe` → `usr\bin\bash.exe`로 찾고, 없으면 `Get-Command bash -All` 중 `System32`(WSL)·`WindowsApps`가 아닌 것을 쓴다. 한글 출력이 깨지지 않게 출력 인코딩을 UTF-8로 두고, 스크립트의 종료 코드를 그대로 돌려준다. 못 찾으면 `bash 없음`·127, `--find`는 고른 경로만 출력 | `plan-progress.sh`·`run.sh`를 부르는 커맨드 모두와 `usecase-runner` (Bash 도구가 없을 때) |
 
-- 스크립트는 bash로 실행한다. (Windows는 Git Bash) bash가 없으면 커맨드가 예전처럼 직접 센다. 직접 실행할 수도 있다: `bash plugins/workflow/scripts/plan-progress.sh ai-work/plans/YYMMDD/HHMISS_xxx.md`
+- 스크립트는 bash로 실행한다. (Windows는 Git Bash) Bash 도구가 없으면 커맨드가 `powershell -NoProfile -ExecutionPolicy Bypass -File "<플러그인>/scripts/run-bash.ps1" <스크립트> <인자...>`로 실행한다. 래퍼가 127(Git Bash 없음)을 내거나 래퍼 자체를 실행하지 못하면(실행 정책 차단 등. 사유는 `run-bash.ps1 실행 불가 — <오류 요지>`) 예전처럼 직접 센다. 직접 실행할 수도 있다: `bash plugins/workflow/scripts/plan-progress.sh ai-work/plans/YYMMDD/HHMISS_xxx.md`
+- `run-bash.ps1`과 그 시험 `tools/run-bash-test/test.ps1`은 PowerShell 5.1이 한글을 읽도록 UTF-8 BOM으로 저장한다. 래퍼를 고치면 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-bash-test/test.ps1`로 확인한다. (정상 실행, 인자·종료 코드, 한글 출력·인자, PortableGit 배치, `System32`·`WindowsApps` 제외, 못 찾음)
 - `.sh` 파일은 `.gitattributes`로 LF로 고정한다. (CRLF로 받으면 bash에서 깨진다)
-- `plan-progress.sh --fix`는 Phase·UC 제목 끝이 상태 꼬리(`— 대기 (0%)` 형식)일 때만 바꾸고, 꼬리가 없으면 제목 이름을 지우지 않고 끝에 붙인다. 스크립트를 고치면 `bash tools/plan-progress-test/test.sh`로 확인한다. (제목 네 경우, 개수·`[x]`·상단 표·바·CRLF)
+- `plan-progress.sh --fix`는 Phase·UC 제목 끝이 상태 꼬리(`— 대기 (0%)` 형식)일 때만 바꾸고, 꼬리가 없으면 제목 이름을 지우지 않고 끝에 붙인다. 상태 단어 뒤가 공백이나 `(`일 때만 꼬리로 보므로 `### Phase 1. 통계 — 완료율 계산 (100%)`처럼 상태 단어로 시작하는 이름은 지우지 않는다. 스크립트를 고치면 `bash tools/plan-progress-test/test.sh`로 확인한다. (제목 네 경우와 상태 단어로 시작하는 이름, 개수·`[x]`·상단 표·바·CRLF)
 - **커맨드 E2E 시험** (`tools/flow-test/`): `bash tools/flow-test/fixtures.sh <기준 디렉토리>`로 memo·auth 샘플 앱과 시나리오 S1~S6(UC 사이 세션, `(정리)` 단계, 비대화형 삭제 승인 없음, 서버 꺼짐, 원인별 다음 커맨드, 이슈 조회·보고 말투) 저장소를 만들고, `bash tools/flow-test/run.sh <기준 디렉토리> <시나리오> [이어서 보낼 말]`로 이 저장소의 커맨드를 `claude -p --plugin-dir`로 실행한다. 결과는 `<기준 디렉토리>/out/<시나리오>-N.jsonl`과 판정용 요약 `.txt`(마지막 보고, 도구 호출 순서, 비용, 끝난 뒤 health·남은 데이터)다. 시나리오당 $1~$10이 들고, 기준 디렉토리는 Claude Code 세션의 scratchpad 밖에 둔다. 1.17.0 확인 결과는 `ai-work/plans/261201/190951_usecase_run_plan_do_results.md`.
+  - **init부터 시작하는 흐름** (S7): `bash tools/flow-test/init-fixture.sh <기준 디렉토리>`로 CLAUDE.md·`.claude/`가 없는 Node 할 일 앱(conventional 커밋 13개, 요구사항 문서 포함)을 만들고, `bash tools/flow-test/init-run.sh [--wait <초>] <기준 디렉토리> <new|cont> "<프롬프트>"`로 init → plan → do를 한 단계씩 실행한다. (`new`는 새 세션, `cont`는 마지막 세션을 이어 답을 보낸다) Bash 도구를 빼고(`--disallowedTools Bash`) 실행해 Bash 도구가 없는 Windows 세션의 동작을 본다. 요약 `.txt`에는 세션 도구의 Bash 유무, 진행 표시 스크립트의 첫 시도, 브랜치별 init 산출물 유무가 남는다. 1.19.0 확인 결과(init → plan → do 첫 Phase, 약 $5.5)는 `ai-work/plans/261201/231122_flow_handoff_fixes_results.md`.
 - `workflow-do`·`workflow-plan-review`는 계획서를 템플릿과 비교해 예전 형식인지 본다.
   - 두 규칙 블록(`진행 관리 규칙`·`결정 · 이력 기록 규칙`)의 문구만 바꾸면, 진행 중인 계획서는 두 커맨드를 다음에 실행할 때 묻지 않고 새 문구로 바뀐다. (`8. 작업 이력`에 `계획 변경 — 규칙 블록 갱신`이 남는다)
   - 상단 표 행이나 `2. 결정 사항`·`8. 작업 이력` 표 머리글을 바꾸면 두 커맨드가 형식 올리기를 묻는다. 이때는 두 커맨드의 예전 형식 조건과 열 옮기는 규칙(`확정 내용` → `선택` 등)도 함께 고친다.
@@ -167,6 +172,9 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
                                                      └──────────── 실패 시 수정 후 재실행 ─────────┘
 ```
 
+- `workflow-init`이 새 브랜치(기본 브랜치에서 실행하면 `chore/workflow-init`)에 커밋했으면 그 브랜치를 기본 브랜치에 합친 뒤 `workflow-plan`을 시작한다. 완료 보고가 이것을 안내하고 `다음: /workflow:workflow-plan <요구사항>` 줄로 끝난다.
+  - 합치지 않고 init 브랜치에서 `workflow-plan`을 실행하면, 합쳐지지 않은 커밋이 init 산출물(`.claude/workflow-init.yaml`, `.claude/rules/workflow/`, CLAUDE.md `## 명령`·`## git`)만 바꾼 것을 알아보고 `현재 브랜치 기준`을 추천한다. 질문 본문에는 기본 브랜치 기준을 고르면 작업 브랜치에서 빠지는 파일·섹션과, 현재 브랜치 기준이면 init 커밋이 이 작업의 PR에 함께 들어간다는 것을 적는다. 현재 브랜치 기준이면 작업 브랜치는 `생성 안 함`이 아니라 init 브랜치에서 새로 갈라 만드는 것을 추천한다.
+  - `workflow-status`는 init 기록 파일이 현재 브랜치에 없고 다른 로컬 브랜치에만 있으면 알림 한 줄을 적는다. (다음 커맨드 판정에는 쓰지 않는다)
 - 어디까지 했는지 모르겠으면 언제든 `/workflow:workflow-status`로 계획서별 진행 현황과 다음 커맨드를 본다.
 - 커맨드는 완료 보고를 `` 다음: `<커맨드>` `` 한 줄로 끝낸다. 실제 경로를 넣은 커맨드 하나이고, Claude Code의 prompt suggestion이 이 줄을 다음 프롬프트로 제안하게 해 Tab으로 받아 실행할 수 있게 한다. (제안은 Claude Code가 대화를 보고 정하므로 뜨지 않을 수 있다. `/config`의 Prompt suggestions가 꺼져 있거나 plan mode면 뜨지 않는다) 그대로 실행할 수 없으면(브랜치 전환이 먼저 필요하거나 할 일이 없으면) 이 줄을 쓰지 않는다.
 - `workflow-do`·`workflow-usecase-do`·`workflow-status`의 다음 커맨드는 같은 상태에서 같은 것을 가리키고 서로를 되돌려 가리키지 않는다.
@@ -175,6 +183,8 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
   - usecase 단계는 모두 `[V]`인데 반영 질문을 하지 못해(비대화형) 완료 기준이 남았으면 같은 `workflow-usecase-do`를 다시 안내한다.
   - 남은 항목·기준 없이 `(미결)`만 남았으면 `workflow-do`가 미결 확정까지 하고 끝낸다.
 - `workflow-plan`은 리뷰 권장 조건(Phase 3개 이상, 작업항목 10개 이상, DB·API·화면 변경 모두 있음, 전제 불일치로 요구사항 줄임. `코드 정리 및 리뷰` Phase는 빼고 센다)에 맞으면 `workflow-plan-review`를, 아니면 `workflow-do`를 마지막 줄에 둔다. 판정은 `8. 작업 이력` 첫 행에 `리뷰 권장: <조건>`(또는 `없음`)으로 남기고, `workflow-status`·`workflow-roadmap`도 이 표시로 같은 권장을 낸다.
+- `workflow-plan-review`는 지적의 근거를 소스·문서·git 기록으로만 확인한다. 서버를 띄우거나 브라우저로 동작을 확인하지 않는다. (띄운 프로세스·데이터가 남고, 화면 동작 확인은 usecase가 맡는다) 소스로 확인할 수 없는 동작을 근거로 한 지적에는 `(동작 미확인)`이 붙고, 그런 전제에 기댄 선택지는 설명에 확인하지 못했다고 적는다.
+- `workflow-status`·`workflow-roadmap`의 미결·회귀·다음 커맨드 판정은 `workflow-do`·`workflow-usecase-do`와 같은 기준을 쓴다. 미결은 `workflow-do` 준비 3번과 같은 표현(`(미결)`, `미정`·`TBD`·`확인 필요`·`결정 필요`·`추후 결정`, 리뷰 조치 `미결`·`보류`)과 섹션으로 세고, `이전 문서`로 교체된 usecase 문서, 마지막 실행이 `브랜치 불일치`인 UC, 확인 방법이 `usecase`에서 바뀐 완료 기준, `취소`로 시작하는 로드맵 업무는 판정에서 뺀다.
 
 ## 코드 규칙 설치 (workflow-init)
 
@@ -286,6 +296,7 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
 ## 작업 브랜치
 
 - `workflow-plan`은 코드를 탐색하기 전에 기준 브랜치를 확인한다. 기본 브랜치가 아닌 곳에서 실행하면 어느 브랜치 코드를 기준으로 계획할지 먼저 묻고, 그 위치에서 작업 브랜치를 만든다.
+- 새 브랜치 이름 후보는 CLAUDE.md `## git`의 브랜치 형식 → 기존 브랜치 관례 → 기본 형식(`feature/…` 등) 순서로 정한다.
 - `workflow-plan`이 만든(또는 고른) 브랜치가 계획서 상단 표의 `작업 브랜치`에 기록되고, 이후 모든 커맨드는 이 브랜치에서 실행된다.
 - `workflow-plan-review`, `workflow-do`, `workflow-usecase-plan`은 시작할 때 현재 브랜치를 확인한다. 다르면 전환 / 중단을 묻는다. `workflow-plan-review`·`workflow-do`는 `현재 브랜치에서 진행`(계획서의 작업 브랜치를 바꾸고 이력 기록)도 고를 수 있다.
 - 계획서가 현재 브랜치에 없으면(작업 브랜치에만 커밋된 계획서를 main에서 실행한 경우 등) 세 커맨드는 그 경로에 계획서가 있는 브랜치를 로컬·원격에서 찾아 어느 브랜치로 전환할지 묻는다. 경로를 생략했을 때도 로컬 브랜치 전체에서 최신 계획서를 찾는다.
@@ -309,6 +320,7 @@ URL·서버 기동·로그인 절차·계정은 usecase 문서에 쓰지 않고 
   - 이 커맨드가 직접 띄운 서버는 실행이 끝날 때 끌지 묻는다. (`끔` 추천, 비대화형이면 끈다) 끈 뒤 health가 응답하지 않는지 확인하고, 완료 보고에 서비스 이름·PID와 켜 두었으면 끄는 명령을 적는다. 사용자가 미리 띄워 둔 서버는 끄지 않는다.
 - **비대화형 실행** (`claude -p` 등 AskUserQuestion이 없을 때): `workflow-usecase-do`는 질문마다 정해 둔 처리를 한다. 브랜치 다름·환경 없음·서버 꺼짐이면 중단(`start`가 있어도 띄우지 않음), `accounts.yaml`이 없으면 뼈대만 만들고 중단, 되돌리기 어려운 단계가 있는 UC는 시작하지 않음(유형 `정리` UC의 단계는 실행), 원본 계획서 반영은 하지 않고 보고, 커밋은 커밋 방식대로다. 사용자 답 없이 정한 처리는 원본 계획서 `2. 결정 사항`에 `<처리> (사용자 답 아님 — 비대화형)`으로 남는다. 대화로 준 지시(예: "서버는 기동해 주세요")가 있으면 그것을 따른다.
 - 되돌리기 어려운 단계(삭제 등)를 실행하지 않기로 정해지면 그 단계가 있는 UC는 시작하지 않고 미실행으로 둔다. 앞부분만 실행해 테스트 데이터를 남기지 않기 위해서다. 이미 데이터가 남았으면 완료 보고가 정리 UC 실행을 안내한다.
+- **정리 UC**: `workflow-usecase-plan`은 데이터 하나를 지우는 단계 묶음(있음 확인 → 삭제 → 확인 창 → 사라짐 확인)의 모든 단계에 그 데이터를 만든 UC를 `(UC-01 데이터)`처럼 적어, 그 UC가 만든 데이터만 지우게 쓴다. `workflow-usecase-do`는 이 표시가 있는 유형 `정리` UC를 선행 UC가 일부 통과하지 못해도 실행하고, 묶음의 첫 단계에서 지울 대상이 화면에 없으면 묶음 전체를 `[V]`(`→ 실제: 대상 없음`)로 두고 `4. 실행 결과` 비고에 `정리 대상 없음`을 남긴다. 표시가 없는 예전 정리 UC는 전처럼 선행 UC가 통과하지 못하면 딸린 UC로 실행할지 묻는다.
 - 원본 계획서에 반영하는 것은 `6. 완료 기준`뿐이다. 매핑된 작업항목은 완료 보고에만 적는다. 마지막 실행이 `브랜치 불일치`인 UC의 통과는 다시 실행할 때까지 세지 않는다.
 - `accounts.yaml`이 없으면 `workflow-usecase-do`가 역할 키만 있는 뼈대를 만든다. 값은 사용자가 파일에 직접 채운다. (비밀번호를 대화창으로 받지 않는다)
 - 두 개인 파일이 이미 git에 추적되고 있으면 무시 줄이 효과가 없다. 두 커맨드가 `git ls-files`로 확인해 알린다. `accounts.yaml`이면 `workflow-usecase-do`가 계정 값을 읽기 전에 멈출지 묻는다. 추적 해제(`git rm --cached`)는 팀원 파일에 영향을 주므로 커맨드가 하지 않고 사용자가 한다.
@@ -343,7 +355,7 @@ URL·서버 기동·로그인 절차·계정은 usecase 문서에 쓰지 않고 
 ## 결정 사항 · 작업 이력
 
 - 모든 커맨드는 사용자에게 물어 받은 답을 질문·선택지·선택 결과와 함께 작업계획서 `2. 결정 사항`에 한 행씩 남긴다. usecase 커맨드의 답도 원본 작업계획서에 남는다.
-- 질문의 답이 아니라 대화창에 직접 입력한 지시·정정도 `<커맨드> · 대화 지시`로 남긴다. `/clear` 후에도 지시가 사라지지 않는다.
+- 질문의 답이 아니라 대화창에 직접 입력한 지시·정정도 `<커맨드> · 대화 지시`로 남긴다. `/clear` 후에도 지시가 사라지지 않는다. `비고` 끝에 적용 범위를 `(이번 <커맨드>만)` / `(이후 계속)`으로 적고, 뒤 커맨드는 `이번 … 만`인 지시(범위가 없으면 이것으로 본다)를 제약으로 읽지 않는다.
 - 결정이 바뀌어도 기존 행은 지우지 않고 새 행을 추가해 이력을 보존한다.
 - `8. 작업 이력`은 `일시 | 구분 | 내용` 형식이다. `workflow-do`는 시작(`do 시작`: 범위·브랜치·기준 커밋·진행률), 항목 완료(`항목`), Phase 완료(`Phase`), 종료(`do 종료`/`do 중단`: 완료·남은 항목, 변경 파일 수, 검증 결과)를 남긴다.
 - **민감정보**: 로드맵·계획서·업무 파일에는 비밀번호·키·토큰, 계정이 든 접속 문자열, 실제 개인정보, 실제 고객·운영 데이터를 쓰지 않는다. 요구사항을 "원문 그대로" 옮길 때도 그 값만 `<민감정보: 종류>`로 가리고, 가린 건수를 완료 보고에 알린다. 추적하지 않던 요구사항 문서에 민감정보가 보이면 `자동` 커밋 방식이어도 커밋하기 전에 묻는다. (추천은 커밋하지 않음. 계획서에서는 가려도 문서를 커밋하면 원본 값이 이력에 남는다)
@@ -354,7 +366,7 @@ URL·서버 기동·로그인 절차·계정은 usecase 문서에 쓰지 않고 
 - 로드맵 업무 계획서는 자기 이슈가 없으면 로드맵의 이슈를 이어받는다.
 - 이슈 키는 커밋을 잇는 데만 쓴다. 사용자가 시키지 않으면 커맨드는 이슈 트래커(Redmine·Jira MCP 도구 포함)를 조회하지 않는다.
 - 이슈가 있으면 그 계획서로 하는 모든 커밋 본문 끝 `Plan:`(로드맵은 `Roadmap:`) 줄 앞에 `Refs: <키>` 줄이 붙는다. Redmine은 `refs #번호`를, Jira는 이슈 키를 보고 커밋을 이슈에 연결한다. (저장소 연동이 설정돼 있을 때)
-- `workflow-do`는 작업항목을 모두 마친 실행의 완료 보고에 PR 본문 초안(요약, `Refs:`, 변경 내용, 검증 결과, 리뷰어가 볼 리스크·미결)을 보여 준다. PR은 사용자가 만든다.
+- `workflow-do`는 작업항목을 모두 마친 실행의 완료 보고에 PR 본문 초안(요약, `Refs:`, 변경 내용, 검증 결과, 리뷰어가 볼 리스크·미결)을 보여 준다. `workflow-usecase-do`가 마지막 완료 기준을 반영해 계획서가 `완료`가 되면 같은 형식의 초안(usecase 결과와 완료 기준 수를 채운 것)을 다시 보여 준다. PR은 사용자가 만든다.
 - 나중에 이슈를 붙이려면 계획서 상단 표의 `이슈` 칸을 직접 고친다. 행이 없는 예전 계획서는 `-`로 본다.
 
 ## git 처리

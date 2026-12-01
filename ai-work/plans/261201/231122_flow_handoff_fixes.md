@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 57% (15/26) |
-| 최종 갱신 | 2026-12-02 00:09:00 |
+| 전체진행률 | 65% (17/26) |
+| 최종 갱신 | 2026-12-02 00:11:26 |
 
 ## 진행률
 
-`[■■■■■□□□□□] 57%`
+`[■■■■■■□□□□] 65%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -187,9 +187,9 @@
 - [V] 5.1 `tools/flow-test/`에 init 흐름 샘플(CLAUDE.md·`.claude/` 없는 Node 할 일 앱, conventional 커밋 13개) 생성 스크립트와 단계 실행 스크립트(새 세션·이어서, 결과 줄 뒤 대기 시간 지정, Windows 경로로 요약) 추가. 단계 실행 스크립트는 Bash 도구를 빼고 실행한다(`--allowedTools`에서 `Bash`를 빼고 `--disallowedTools Bash`. 지금 `tools/flow-test/run.sh:66`은 `Bash`를 허용한다) 요약에 세션 첫 줄의 도구 목록에 Bash가 있는지 적는다
 - [V] 5.2 E2E 확인: `claude -p`(Bash 도구 없음 — 요약의 도구 목록으로 확인)로 init → plan(추천안) → do 첫 Phase까지 실행해, 작업 브랜치에 CLAUDE.md·`.claude/rules/workflow/`·`.claude/workflow-init.yaml`이 있고 init 완료 보고가 `다음: /workflow:workflow-plan` 줄로 끝나며 plan·do가 진행 표시 스크립트를 첫 시도에 `run-bash.ps1`로 실행하고 한글 출력을 그대로 읽는지 확인. 결과를 `ai-work/plans/261201/231122_flow_handoff_fixes_results.md`에 기록
 
-### Phase 6. 문서와 버전 — 대기 (0%)
-- [ ] 6.1 README: 흐름(init 뒤 합치기), 공통 파일(`scripts/run-bash.ps1`, `tools/run-bash-test/`, `tools/flow-test/` 추가분), plan-review(동적 확인 하지 않음, 비대화형 Codex 동의), usecase(정리 UC, PR 초안)
-- [ ] 6.2 버전 1.19.0: `plugin.json`·`marketplace.json`, CHANGELOG 절(변경·수정, `계획서 형식: 결정 · 이력 기록 규칙의 대화 지시 범위`)
+### Phase 6. 문서와 버전 — 완료 (100%)
+- [V] 6.1 README: 흐름(init 뒤 합치기), 공통 파일(`scripts/run-bash.ps1`, `tools/run-bash-test/`, `tools/flow-test/` 추가분), plan-review(동적 확인 하지 않음, 비대화형 Codex 동의), usecase(정리 UC, PR 초안)
+- [V] 6.2 버전 1.19.0: `plugin.json`·`marketplace.json`, CHANGELOG 절(변경·수정, `계획서 형식: 결정 · 이력 기록 규칙의 대화 지시 범위`)
 
 ### Phase 7. 코드 정리 및 리뷰 — 대기 (0%)
 - [ ] 7.1 `/simplify`로 변경 코드 정리
@@ -245,6 +245,9 @@
 | 2026-12-02 00:00:10 | do 시작 | 범위: 전체 (재개) / 브랜치: fix/flow-handoff / 기준 커밋: b0b02e8 / 진행률 53% (14/26) / 시작 전 미커밋 변경 1개(ai-work/tests/, 커밋에서 뺌) / 미결 없음 / 5.2 이어서(결정 #9), E2E 실제 실행(결정 #10) / 기준 상태: run-bash-test 14·plan-progress-test 22·codex-test 23·init-test 88 통과 |
 | 2026-12-02 00:09:00 | 항목 | 5.2 완료 — E2E s7-1~s7-5(init → plan 추천안 → do Phase 1, 모두 Bash 도구 없음, 약 $5.55). 작업 브랜치 `feature/todo-due-date`에 init 산출물 셋 있음, init 완료 보고 마지막 줄 `다음: /workflow:workflow-plan <요구사항>`, plan 1회·do 2회 진행 표시 스크립트를 첫 시도에 `run-bash.ps1`로 실행하고 한글 출력 그대로. plan 1단계가 init 브랜치를 판정해 `현재 브랜치 기준` 추천·빠지는 파일 안내. 결과 `231122_flow_handoff_fixes_results.md` |
 | 2026-12-02 00:09:00 | Phase | Phase 5 완료 (2/2) |
+| 2026-12-02 00:10:51 | 항목 | 6.1 완료 — README: 흐름에 init 브랜치 합치기·plan의 init 브랜치 판정·status 알림, 공통 파일에 `scripts/run-bash.ps1` 행과 실행 문장·`tools/run-bash-test`, plan-progress 상태 꼬리, `tools/flow-test` S7(init-fixture·init-run)과 1.19.0 결과, Codex의 Bash 도구 없음·비대화형 명시적 동의, review 동적 확인 안 함·`(동작 미확인)`, status·roadmap 판정 기준, 브랜치 후보 순서, 정리 UC 대상 UC 표시·`대상 없음`, usecase-do 완료 시 PR 초안, 대화 지시 적용 범위. 검증: 커맨드 소스와 문구 대조 |
+| 2026-12-02 00:11:26 | 항목 | 6.2 완료 — `plugin.json`·`marketplace.json`(metadata·plugins) 1.19.0, CHANGELOG 1.19.0 절(추가 2·변경 13·수정 1, HF 번호 표시, `계획서 형식` 줄). 새 커맨드·skill·agent 없어 description 그대로. 검증: 버전 3곳 일치 확인 |
+| 2026-12-02 00:11:26 | Phase | Phase 6 완료 (2/2) |
 
 ## 9. 리뷰 결과
 
