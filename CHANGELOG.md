@@ -20,6 +20,31 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 
 ---
 
+## [1.17.0] - 2026-12-01
+
+### 변경
+- `workflow-usecase-do`·`usecase-runner`: UC를 시작할 때마다 예외 없이 `browser_close`로 브라우저를 새로 연다. 앞 UC의 로그인 세션·탭·storage·라우트가 다음 UC로 넘어가지 않는다. 해상도는 다시 맞추고 console error는 UC마다 0건에서 센다. (요구사항 `ai-work/requirements/workflow-usecase-run-fixes.md` UR-01)
+- `workflow-usecase-plan`: UC는 새 브라우저(로그아웃 상태)에서 시작한다는 전제. `선행:`은 서버 데이터만 이어 준다. 액션 `run_code_unsafe`를 조건부로 허용한다(브라우저 안 `page.route` 가로채기만, 서버·파일·외부 요청 금지). 브라우저·환경을 되돌리는 단계에는 `(정리)`를 붙인다.
+- `workflow-usecase-do`·`usecase-runner`: UC가 실패로 멈춰도 그 UC의 `(정리)` 단계는 실행하고 기록한다. (UR-02)
+- `workflow-usecase-do`: 되돌리기 어려운 단계를 실행하지 않기로 정해지면 그 단계가 있는 UC는 시작하지 않고 미실행으로 둔다. 비대화형에서도 유형 `정리` UC의 단계는 실행한다. (UR-03)
+- `workflow-usecase-do`: 직접 띄운 서버는 실행이 끝날 때 끌지 묻는다(`끔` 추천, 비대화형이면 끈다). health가 3분 안에 응답하지 않으면 띄운 작업을 멈추고 `다시 기동해 기다림` / `중단`으로 묻는다. 완료 보고에 서비스 이름·PID를 적는다. (UR-04)
+- `workflow-usecase-do`: 원본 계획서 반영 대상은 `6. 완료 기준`뿐이다(작업항목은 보고만). 마지막 실행이 `브랜치 불일치`인 UC의 통과는 세지 않는다. 원본 계획서를 고치면 `최종 갱신`도 고친다. (UR-05)
+- `workflow-usecase-do`: 비대화형 대체 동작을 준비·종료 질문까지 표로 정했다(브랜치 다름·환경 없음·서버 꺼짐 → 중단, `accounts.yaml` 없음 → 뼈대 만들고 중단, 반영 → 하지 않고 보고, 커밋 → 커밋 방식대로 등). 사용자 답 없이 정한 처리는 원본 계획서 결정 사항에 `(사용자 답 아님 — 비대화형)`으로 남는다. (UR-07)
+- `workflow-do`·`workflow-usecase-do`·`workflow-status`: 다음 커맨드가 서로를 되돌려 가리키지 않는다. usecase 기준만 남았으면 usecase 문서가 매핑하면 `workflow-usecase-do`, 아니면 `workflow-usecase-plan`. usecase 실행 실패 원인이 usecase 문서 쪽이면 `workflow-usecase-plan @<원본 계획서>`. 반영 질문을 못 해 남은 기준이면 같은 `workflow-usecase-do`. `(미결)`만 남으면 `workflow-do`가 미결 확정까지 한다. (UR-06, 요구사항 `ai-work/requirements/workflow-plan-do-fixes.md` PD-01)
+- 모든 커맨드: 상단 표 `이슈`는 커밋을 잇는 키로만 쓰고, 사용자가 시키지 않으면 이슈 트래커(MCP 포함)를 조회하지 않는다. (PD-02)
+- 모든 커맨드·agent: 질문과 완료 보고는 한국어 합니다체로 쓴다. 내장 skill·agent 결과가 영어여도 바꿔 쓴다. (PD-03)
+- `workflow-do`·`workflow-plan-review`·`workflow-usecase-plan`·`workflow-usecase-do`: 작업 브랜치가 `해당 없음 (detached HEAD)`인 계획서는 커밋 방식이 `자동`이어도 커밋 시점마다 현재 브랜치를 보이고 묻는다. (PD-04)
+
+### 수정
+- `workflow-plan-review`: 계획서를 찾은 브랜치가 현재 브랜치뿐이면(로컬이 원격보다 뒤처짐) `git pull --ff-only 후 진행` / `중단`으로 묻는다. (PD-05)
+- `workflow-plan-review`: git이 추적하지 않는 요구사항 문서에 `(미커밋 변경 포함)`을 붙이지 않고 `git 추적 안 함`을 유지한다. `git 추적 안 함 (민감정보)` 문서는 커밋하지 않는다. (PD-06)
+- `plan-progress.sh --fix`: 상태 꼬리가 없는 Phase·UC 제목의 이름 일부를 지우던 문제. 꼬리가 상태 형식일 때만 바꾸고, 아니면 제목 끝에 상태를 붙인다. 시험 `tools/plan-progress-test/test.sh`. (PD-07)
+
+### 추가
+- `tools/flow-test/fixtures.sh`·`run.sh`·`summarize.js`: memo·auth 샘플로 usecase·plan-review·do 시나리오 S1~S6을 `claude -p` 실행하고 도구 호출 순서로 판정한다. 1.17.0 결과는 `ai-work/plans/261201/190951_usecase_run_plan_do_results.md`.
+
+**계획서 형식**: `진행 관리 규칙`의 이슈 줄(이슈 트래커를 조회하지 않음)과 `자동` 예외 줄(detached HEAD면 커밋 전에 물음). 진행 중인 계획서는 다음 `workflow-do`·`workflow-plan-review` 실행 때 묻지 않고 새 문구로 바뀐다.
+
 ## [1.16.0] - 2026-12-01
 
 ### 추가

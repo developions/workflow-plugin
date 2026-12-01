@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 53% (16/30) |
-| 최종 갱신 | 2026-12-01 20:55:51 |
+| 전체진행률 | 60% (18/30) |
+| 최종 갱신 | 2026-12-01 20:58:10 |
 
 ## 진행률
 
-`[■■■■■□□□□□] 53%`
+`[■■■■■■□□□□] 60%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -174,9 +174,9 @@
 - [V] 3.1 `tools/flow-test/fixtures.sh <기준 디렉토리>`(memo·auth 샘플 생성, git 초기화. auth는 로그인 상태에서 `/login`을 열면 홈으로 리다이렉트. 시나리오별 계획서·usecase 문서 사본 포함)와 `tools/flow-test/run.sh <기준 디렉토리> <시나리오> [이어서 보낼 말]`(`claude -p --plugin-dir`, `--session-id`·`--resume`, 결과 `out/<시나리오>.jsonl`·`.txt`, 끝난 뒤 남은 서버 포트 확인)
 - [V] 3.2 E2E 확인 실행과 결과 기록: S1 auth 로그아웃 없는 usecase(UR-01) / S2 라우트 건 UC가 중간 실패(UR-02) / S3 비대화형 삭제 승인 없음(UR-03·07) / S4 서버 꺼진 상태에서 시작 — 비대화형이라 중단하는지 확인한 뒤 이어서 `기동` 지시를 보내고, 실행이 끝나면 서버를 끄고 세션이 끝나는지(UR-04, 1.7) / S5 반영 질문 없이 끝난 뒤와 usecase 문서 원인 실패의 마지막 줄(UR-06) / S6 memo 이슈 계획서로 plan-review(트래커 도구 호출 없음)와 do의 `/code-review` 뒤 보고 말투(PD-02·03). 시나리오별 기대·결과(도구 호출 순서 근거)·판정을 `ai-work/plans/261201/190951_usecase_run_plan_do_results.md`에
 
-### Phase 4. 문서와 버전 — 대기 (0%)
-- [ ] 4.1 README: agent 절(usecase-runner — UC마다 새 브라우저, `(정리)`), usecase 실행 환경(직접 띄운 서버 끄기, 비대화형), 흐름(다음 커맨드), 공통 파일(`tools/flow-test/`, `tools/plan-progress-test/`), 이슈 트래커 연결(조회하지 않음)
-- [ ] 4.2 버전 1.17.0: `plugin.json`·`marketplace.json`, CHANGELOG 절(변경·수정, `계획서 형식: 진행 관리 규칙의 이슈 줄`)
+### Phase 4. 문서와 버전 — 완료 (100%)
+- [V] 4.1 README: agent 절(usecase-runner — UC마다 새 브라우저, `(정리)`), usecase 실행 환경(직접 띄운 서버 끄기, 비대화형), 흐름(다음 커맨드), 공통 파일(`tools/flow-test/`, `tools/plan-progress-test/`), 이슈 트래커 연결(조회하지 않음)
+- [V] 4.2 버전 1.17.0: `plugin.json`·`marketplace.json`, CHANGELOG 절(변경·수정, `계획서 형식: 진행 관리 규칙의 이슈 줄`)
 
 ### Phase 5. 코드 정리 및 리뷰 — 대기 (0%)
 - [ ] 5.1 `/simplify`로 변경 코드 정리
@@ -236,6 +236,9 @@
 | 2026-12-01 20:45:57 | do 시작 | 범위: 전체 (재개, 3.2부터) / 브랜치: fix/usecase-run-plan-do / 기준 커밋: 0b98528 / 진행률 50% (15/30) / 시작 전 미커밋 변경 1건(ai-work/tests/) / 이전 실행 변경 4건(tools/flow-test/ 3개, 결과 문서): 3.1(`[V]`)의 tools/flow-test/ 파일을 `[~]` 3.2도 고쳐 다음 커밋 시점에 함께 커밋 / 실행 전 계획서 변경 — 이전 실행분: 3.1 `[V]`·3.2 `[~]`, 진행 표시, 영향 범위에 summarize.js, 작업 이력 2행 / 미결 0건 / 기준 상태: plan-progress-test 17건, codex-test 23건, init-test 88건 통과 |
 | 2026-12-01 20:55:51 | 항목 | 3.2 완료 — E2E S1~S6 모두 통과(DoD-1~6 근거). 이번 실행: S3(비대화형 삭제 UC 미실행, 정리 UC 실행, 남은 메모 없음), S4(서버 꺼짐 → 기동 안 하고 중단 → 기동 지시 뒤 실행·서버 끄기·스스로 종료, health 000). 함께 나온 것: S3에서 시작하지 않은 UC 뒤 첫 실행 UC 앞 `browser_close` 누락(판정 영향 없음, 규칙은 이미 덮음 — 결과 문서 2절) / 검증: tools/flow-test/run.sh(wf-flow-test4) 실행, 결과 ai-work/plans/261201/190951_usecase_run_plan_do_results.md |
 | 2026-12-01 20:55:51 | Phase | Phase 3 완료 (2/2) |
+| 2026-12-01 20:57:04 | 항목 | 4.1 완료 — README: agent 절(usecase-runner — UC마다 새 브라우저, `(정리)`·`run_code_unsafe` 조건), usecase 실행 환경(health 시간 초과, 직접 띄운 서버 끄기, 비대화형 처리, 되돌리기 어려운 단계가 있는 UC 미실행, 반영 대상), 흐름(do·usecase-do·status 다음 커맨드 규칙), 공통 파일(`plan-progress.sh` 제목 처리와 tools/plan-progress-test, tools/flow-test E2E), 이슈 트래커 연결(조회하지 않음) / 검증: 지시문(usecase-do 35·139-140행, usecase-plan 250·265행)과 대조 |
+| 2026-12-01 20:58:10 | 항목 | 4.2 완료 — 버전 1.17.0: plugin.json·marketplace.json(2곳), CHANGELOG 1.17.0 절(변경 10줄·수정 3줄·추가 1줄, `계획서 형식`: 진행 관리 규칙의 이슈 줄·`자동` 예외 줄) / 검증: JSON 파싱, plan-progress-test 17건·codex-test 23건·init-test 88건 통과 |
+| 2026-12-01 20:58:10 | Phase | Phase 4 완료 (2/2) |
 
 ## 9. 리뷰 결과
 
