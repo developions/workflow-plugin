@@ -36,7 +36,7 @@ function Find-BashFromGit {
   for ($i = 0; $i -lt 5 -and $dir; $i++) {
     foreach ($rel in @('bin\bash.exe', 'usr\bin\bash.exe')) {
       $cand = Join-Path $dir $rel
-      if ((Test-Path -LiteralPath $cand -PathType Leaf) -and -not (Test-ExcludedBash $cand)) { return $cand }
+      if (Test-Path -LiteralPath $cand -PathType Leaf) { return $cand }
     }
     $dir = Split-Path -Parent $dir
   }
@@ -74,9 +74,9 @@ if ([string]$args[0] -eq '--find') {
   exit 0
 }
 
-$script = [string]$args[0]
-if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
-  Write-Output "스크립트 없음: $script"
+$target = [string]$args[0]
+if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
+  Write-Output "스크립트 없음: $target"
   exit 2
 }
 $rest = @()
@@ -87,5 +87,5 @@ if ($bash -match '\\usr\\bin\\bash\.exe$') {
   $env:PATH = (Split-Path -Parent $bash) + ';' + $env:PATH
 }
 
-& $bash ($script -replace '\\', '/') @rest
+& $bash ($target -replace '\\', '/') @rest
 exit $LASTEXITCODE

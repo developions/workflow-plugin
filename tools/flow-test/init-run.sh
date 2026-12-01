@@ -55,10 +55,10 @@ claude -p "${sess[@]}" --plugin-dir "$root/plugins/workflow" \
   --disallowedTools Bash \
   --output-format stream-json --verbose "$prompt" > "$out/$name.jsonl" 2> "$out/$name.err" &
 cp=$!
-stuck=0; seen=0
+stuck=0; seen=
 while kill -0 "$cp" 2>/dev/null; do
-  if [ "$seen" = 0 ] && grep -q '"type":"result"' "$out/$name.jsonl" 2>/dev/null; then seen=$SECONDS; fi
-  if [ "$seen" != 0 ] && [ $((SECONDS - seen)) -ge "$wait_s" ]; then stuck=1; kill "$cp" 2>/dev/null; break; fi
+  if [ -z "$seen" ] && tail -n 3 "$out/$name.jsonl" 2>/dev/null | grep -q '"type":"result"'; then seen=$SECONDS; fi
+  if [ -n "$seen" ] && [ $((SECONDS - seen)) -ge "$wait_s" ]; then stuck=1; kill "$cp" 2>/dev/null; break; fi
   sleep 2
 done
 wait "$cp" 2>/dev/null

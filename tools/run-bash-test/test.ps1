@@ -63,7 +63,6 @@ try {
   New-Fake (Join-Path $pg 'bin\bash.exe')
   New-Fake (Join-Path $pg 'usr\bin\bash.exe')
   New-Item -ItemType Directory -Path (Join-Path $pg 'mingw64\libexec\git-core') -Force | Out-Null
-  New-Fake (Join-Path $pg 'mingw64\bin\git.exe')
   $env:WORKFLOW_RUN_BASH_EXEC_PATH = ($pg -replace '\\', '/') + '/mingw64/libexec/git-core'
   $r = Invoke-Wrapper '--find'
   Check (($r.Code -eq 0) -and ($r.Out[0] -eq (Join-Path $pg 'bin\bash.exe'))) 'PortableGit: 루트까지 거슬러 bin\bash.exe' ($r.Out -join ' | ')

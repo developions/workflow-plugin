@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 65% (17/26) |
-| 최종 갱신 | 2026-12-02 00:11:26 |
+| 전체진행률 | 69% (18/26) |
+| 최종 갱신 | 2026-12-02 00:17:15 |
 
 ## 진행률
 
-`[■■■■■■□□□□] 65%`
+`[■■■■■■□□□□] 69%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -191,8 +191,8 @@
 - [V] 6.1 README: 흐름(init 뒤 합치기), 공통 파일(`scripts/run-bash.ps1`, `tools/run-bash-test/`, `tools/flow-test/` 추가분), plan-review(동적 확인 하지 않음, 비대화형 Codex 동의), usecase(정리 UC, PR 초안)
 - [V] 6.2 버전 1.19.0: `plugin.json`·`marketplace.json`, CHANGELOG 절(변경·수정, `계획서 형식: 결정 · 이력 기록 규칙의 대화 지시 범위`)
 
-### Phase 7. 코드 정리 및 리뷰 — 대기 (0%)
-- [ ] 7.1 `/simplify`로 변경 코드 정리
+### Phase 7. 코드 정리 및 리뷰 — 진행 (50%)
+- [V] 7.1 `/simplify`로 변경 코드 정리
 - [ ] 7.2 `/code-review medium`으로 리뷰 후 선택한 지적 사항 반영
 
 ## 6. 완료 기준 (Definition of Done)
@@ -248,6 +248,7 @@
 | 2026-12-02 00:10:51 | 항목 | 6.1 완료 — README: 흐름에 init 브랜치 합치기·plan의 init 브랜치 판정·status 알림, 공통 파일에 `scripts/run-bash.ps1` 행과 실행 문장·`tools/run-bash-test`, plan-progress 상태 꼬리, `tools/flow-test` S7(init-fixture·init-run)과 1.19.0 결과, Codex의 Bash 도구 없음·비대화형 명시적 동의, review 동적 확인 안 함·`(동작 미확인)`, status·roadmap 판정 기준, 브랜치 후보 순서, 정리 UC 대상 UC 표시·`대상 없음`, usecase-do 완료 시 PR 초안, 대화 지시 적용 범위. 검증: 커맨드 소스와 문구 대조 |
 | 2026-12-02 00:11:26 | 항목 | 6.2 완료 — `plugin.json`·`marketplace.json`(metadata·plugins) 1.19.0, CHANGELOG 1.19.0 절(추가 2·변경 13·수정 1, HF 번호 표시, `계획서 형식` 줄). 새 커맨드·skill·agent 없어 description 그대로. 검증: 버전 3곳 일치 확인 |
 | 2026-12-02 00:11:26 | Phase | Phase 6 완료 (2/2) |
+| 2026-12-02 00:17:15 | 항목 | 7.1 완료 — simplify(재사용·단순화·효율·위치 4관점): plan 래퍼 문장의 여분 구절 삭제·init 브랜치 판정을 `git diff --numstat` 한 번으로, usecase-do 진행 표시의 중복 "직접 센다" 정리, roadmap `없으면`→`작업 트리에 없으면`, status 남은 `(결정 #2)` 삭제·결정 행을 미결 grep 한 번에 포함(`-e '^\| [0-9]'`, 이전 두 명령 합과 같은 108줄 확인)·실행 결과 행은 usecase마다 한 번 읽기, run-bash.ps1 git 경로 후보의 불필요한 제외 판정 삭제·`$script`→`$target`, run-bash-test의 쓰이지 않는 git.exe 준비 삭제, init-run.sh 결과 감시를 파일 끝만 보게·`seen` 빈 값 표시, README 상태 꼬리 한계 문구 바로잡음. 검증: run-bash-test 14·plan-progress-test 22·codex-test 23·init-test 88 통과, `bash -n`. 미반영: flow-test 공용 lib.sh(기존 run.sh·fixtures.sh까지 고쳐야 함), 진행 표시 대체 조건을 '0이 아니면'으로 일반화·usecase 예외 정의 한곳으로·미결 세기 스크립트화(동작·구조 변경, code-review/후속), Git 루트 탐색 단계 좁히기(동작 변경), plan-review Codex 127 분기·비대화형 문단 중복(동작 변경 소지), status 원격 앞섬·init 알림 git 호출 묶기와 roadmap usecase grep 한 번으로(기존 구조 변경), init-fixture sed 정리(샘플 재생성 필요, 이득 작음) |
 
 ## 9. 리뷰 결과
 
