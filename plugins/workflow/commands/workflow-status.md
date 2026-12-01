@@ -1,7 +1,6 @@
 ---
-description: ai-work의 로드맵·작업계획서·usecase 계획서 진행 현황(브랜치, 진행률, 진행중·미결 항목, 다음 커맨드)을 한눈에 보여 준다 (읽기 전용)
+description: ai-work의 로드맵·작업계획서·usecase 계획서 진행 현황(브랜치, 진행률, 진행중·미결 항목, 다음 커맨드)을 한눈에 보여 준다 (읽기 전용). 사용자가 workflow 작업(로드맵·계획서·usecase)의 진행 상황, 남은 항목, 다음에 실행할 커맨드를 물으면 Claude도 이 커맨드를 부른다. 파일·브랜치·git 상태를 바꾸지 않는다.
 argument-hint: "[@ai-work/plans/YYMMDD/HHMISS_xxx.md | all]"
-disable-model-invocation: true
 ---
 
 # workflow-status

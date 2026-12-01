@@ -47,7 +47,9 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
    - marketplace 업데이트 결과에 `1 plugin bumped`가 나오면 새 버전을 받은 것이다. 나오지 않으면 `/plugin update workflow@workspace-workflow`를 실행한다.
 4. 새 버전이 설치됐는지 확인하려면 `~/.claude/plugins/cache/workspace-workflow/workflow/` 아래에 새 버전 폴더가 생겼는지 본다. `~/.claude/plugins/marketplaces/workspace-workflow/`는 marketplace 저장소의 사본일 뿐, 실제로 실행되는 설치본이 아니다.
 - `workflow-usecase-do`는 Playwright MCP가 설치되어 있어야 한다.
-- 커맨드는 모두 `/`로 직접 입력했을 때만 실행된다. (`disable-model-invocation: true` — Claude가 대화 맥락만 보고 스스로 실행하지 않는다) skill 네 개(`db-design`, `api-design`, `ui-design`, `codex-review`)는 예외다. 커맨드가 Skill 도구로 불러야 하므로 Claude가 부를 수 있게 열어 두었다. (아래 `skill` 참고)
+- 파일·브랜치·git 상태를 바꾸는 커맨드는 `/`로 직접 입력했을 때만 실행된다. (`disable-model-invocation: true` — Claude가 대화 맥락만 보고 스스로 실행하지 않는다) 예외는 두 가지다.
+  - `workflow-status`: 읽기 전용이라 Claude가 부를 수 있게 열어 두었다. "어디까지 했지?", "다음에 뭐 하면 돼?"처럼 진행 상황을 말로 물으면 Claude가 이 커맨드로 답한다.
+  - skill 네 개(`db-design`, `api-design`, `ui-design`, `codex-review`): 커맨드가 Skill 도구로 불러야 하므로 열어 두었다. (아래 `skill` 참고)
 
 ## 커맨드
 
