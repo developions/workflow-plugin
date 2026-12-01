@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 10% (2/20) |
-| 최종 갱신 | 2026-12-01 13:07:37 |
+| 전체진행률 | 25% (5/20) |
+| 최종 갱신 | 2026-12-01 13:13:48 |
 
 ## 진행률
 
-`[■□□□□□□□□□] 10%`
+`[■■□□□□□□□□] 25%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -118,14 +118,14 @@
 - [V] 1.2 `tools/init-test/fe-run.sh <기준 디렉토리> <preview|apply|rerun> [샘플...]`을 만든다. 저장소 위치에서 `--plugin-dir <저장소>/plugins/workflow`를 계산하고, README `시험 방법`의 옵션(`--settings '{"enabledPlugins":{"workflow@workspace-workflow":false}}' --permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep"`)으로 `preview`는 `claude -p "/workflow:workflow-init"`, `apply`는 같은 샘플에서 `claude -p --continue "추천안대로 적용하고 커밋"`, `rerun`은 새 세션 `claude -p "/workflow:workflow-init"`를 실행해 `out/<샘플>-<단계>.txt`에 남긴다. 샘플을 주지 않으면 `fixtures/` 아래 모두
   - 시험: fe6 하나로 `preview` → `apply` → `rerun`을 실행해 `out/fe6-ts-lib-preview.txt`·`-apply.txt`·`-rerun.txt`가 생기고, `preview`에 `typescript` 감지, `apply` 뒤 fe6에 workflow-init 커밋, `rerun`에 `변경 없음`이 나오는지 확인
 
-### Phase 2. 시나리오·Claude Code 확인 — 대기 (0%)
-- [ ] 2.1 `C:\intellij\wf-init-test\fe\`에 샘플을 만들고 fe1~fe7을 `preview` → `apply`로 실행해 결과 파일에 기대·실제·판정을 적는다. 어긋나면 원인 파일을 고치는 항목을 이 Phase에 더한다 (결정 #2)
+### Phase 2. 시나리오·Claude Code 확인 — 완료 (100%)
+- [V] 2.1 `C:\intellij\wf-init-test\fe\`에 샘플을 만들고 fe1~fe7을 `preview` → `apply`로 실행해 결과 파일에 기대·실제·판정을 적는다. 어긋나면 원인 파일을 고치는 항목을 이 Phase에 더한다 (결정 #2)
   - 감지·질문·알림 기대는 01 계획서 2.2의 기대 그대로. 단 fe1의 프론트엔드 질문은 React·TypeScript multiSelect (01 때는 템플릿이 없어 다르게 나옴)
   - 적용 후: 고른 스택의 `react.md`·`typescript.md`가 `.claude/rules/workflow/`에 템플릿과 같은 내용으로 복사됨(`git diff --no-index --ignore-cr-at-eol`), `common.md` 표시 줄 `tv=4`, `.claude/workflow-init.yaml`의 `on`이 이름 목록 순서(`…, egov4, react, typescript`), fe2 CLAUDE.md `## 명령`에 루트 `package.json`의 명령, fe1·fe3 CLAUDE.md `## 명령`에 `frontend/package.json`의 명령(`npm run build` 등)이 없음 (로드맵 공통 결정 J: 알리기만)
-- [ ] 2.2 `다시 실행` 두 경우를 확인해 결과 파일에 적는다. 어긋나면 2.1과 같이 고친다 (결정 #2)
+- [V] 2.2 `다시 실행` 두 경우를 확인해 결과 파일에 적는다. 어긋나면 2.1과 같이 고친다 (결정 #2)
   - fe1(2.1에서 적용·커밋한 상태)을 `rerun`: 질문·파일 변경·커밋 없이 `변경 없음`
   - fe8을 `rerun`: `common.md`가 `업데이트 tv 3 → 4`로 질문에 오르고(`업데이트 (Recommended)` / `그대로 둠`), 새로 감지된 `react`·`typescript`를 프론트엔드 질문으로 묻고, `git.md`·`java.md`는 그대로
-- [ ] 2.3 Claude Code 확인 4가지를 새 세션 `claude -p`(2.1에서 적용한 샘플, `--plugin-dir`·`--settings`는 1.2와 같고, `--output-format stream-json --verbose`, 쓰기가 있는 확인은 `--permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep"`)로 하고 Claude Code 버전과 함께 결과 파일에 적는다. 어긋나면 2.1과 같이 고친다 (결정 #2) (전제: 문서 5장)
+- [V] 2.3 Claude Code 확인 4가지를 새 세션 `claude -p`(2.1에서 적용한 샘플, `--plugin-dir`·`--settings`는 1.2와 같고, `--output-format stream-json --verbose`, 쓰기가 있는 확인은 `--permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep"`)로 하고 Claude Code 버전과 함께 결과 파일에 적는다. 어긋나면 2.1과 같이 고친다 (결정 #2) (전제: 문서 5장)
   - 규칙이 들어오는지 보는 확인(아래 첫째·둘째·넷째)은 규칙 파일을 Read로 열지 않게 하고 컨텍스트에 들어온 규칙 문장을 인용하게 한다 (README `Claude Code 확인 결과`의 방법). 셋째(새 `.tsx`)는 Read를 막지 않고, 규칙 파일을 읽으라고 지시하지도 않은 채 도구 호출 순서만 본다
   - fe2 `src/components/Header.js`를 Read → `react.md`가 들어옴
   - fe1 `frontend/src/api/client.ts`를 Read → `react.md`·`typescript.md`가 들어옴
@@ -181,6 +181,10 @@
 | 2026-12-01 13:05:02 | 항목 | 1.1 완료 — tools/init-test/fe-fixtures.sh: 샘플 8개(fe1~fe8), 샘플마다 .wf-fixture를 첫 커밋에 넣음, 지우기 전에 모든 샘플의 표시 파일과 1.15.0 커밋(f2fcbde)을 먼저 확인 (검증: 임시 디렉토리에 실행해 8개·커밋 2~3개·확인용 파일·fe8 common tv=3 확인, 다시 실행하면 더한 파일 없어짐, .wf-fixture 없는 fe2 디렉토리는 지우지 않고 exit 1) |
 | 2026-12-01 13:07:37 | 항목 | 1.2 완료 — tools/init-test/fe-run.sh: preview·apply(--continue)·rerun, --plugin-dir는 저장소 위치로 계산, 샘플 FE_RUN_JOBS(기본 4)개씩 동시 실행, MSYS_NO_PATHCONV로 Git Bash 경로 변환 막음 (검증: C:\intellij\wf-init-test\fe에서 fe6 preview(typescript 감지, 근거 tsconfig.json·src/index.ts) → apply(chore/workflow-init 브랜치에 docs: workflow-init 규칙 적용 커밋) → rerun(변경 없음, 파일·커밋 변화 없음), out/fe6-ts-lib-{preview,apply,rerun}.txt 생성) |
 | 2026-12-01 13:07:37 | Phase | Phase 1 완료 (2/2) |
+| 2026-12-01 13:10:57 | 항목 | 2.1 완료 — 샘플 재생성 후 fe1~fe7 preview → apply, 7개 모두 기대대로(감지·질문·알림, 템플릿과 같은 복사, common tv=4, on 이름 목록 순서, fe2 루트 명령, fe1·fe3 frontend/ 명령 없음). 결과 파일 120000_init_react_verify_release_results.md 1장. 원인 파일 수정 없음 |
+| 2026-12-01 13:11:57 | 항목 | 2.2 완료 — fe1 rerun 변경 없음(질문·파일·커밋 없음), fe8 rerun common.md 업데이트 tv 3 → 4 질문과 React·TypeScript 프론트엔드 질문, git.md·java.md 그대로. 결과 파일 2장. 원인 파일 수정 없음 |
+| 2026-12-01 13:13:48 | 항목 | 2.3 완료 — Claude Code 2.1.333 새 세션 4가지 모두 기대대로: Header.js Read → react.md, client.ts Read → react.md·typescript.md(읽기 전 없음), 새 Badge.tsx는 Write 전에 react.md·typescript.md Read(COMMON-002), legacy.js는 react.md가 들어와도 적용 범위 문장 인용하고 REACT 미적용. 인용 문장은 템플릿 원문과 grep 대조. 결과 파일 3장. 원인 파일 수정 없음 |
+| 2026-12-01 13:13:48 | Phase | Phase 2 완료 (3/3) |
 
 ## 9. 리뷰 결과
 
