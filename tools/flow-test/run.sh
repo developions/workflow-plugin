@@ -51,7 +51,9 @@ else
   sess=(--resume "$(cat "$sidf")"); prompt=$more
 fi
 
-if [ "$pre" = 1 ] && [ "$(health)" != 200 ]; then
+before=$(health || true); started=0
+if [ "$pre" = 1 ] && [ "$before" != 200 ]; then
+  started=1
   (cd "$d" && PORT=$port nohup node server.js > "$out/$name.server.log" 2>&1 &)
   for _ in 1 2 3 4 5 6 7 8 9 10; do [ "$(health)" = 200 ] && break; sleep 1; done
 fi
@@ -83,6 +85,7 @@ wait "$cp" 2>/dev/null
   echo "git log:"; git log --oneline -5
 } > "$out/$name.txt" 2>&1
 
-# 이 스크립트가 미리 띄운 서버는 끈다. (s4는 커맨드가 띄운 서버가 남았는지를 위에 적었다. 남았으면 여기서 끈다)
-[ "$port" != 0 ] && kill_port "$port"
+# 이 스크립트가 미리 띄운 서버는 끈다. s4는 실행 전에 꺼져 있었으면 커맨드가 남긴 서버이므로 끈다. (남았는지는 위에 적었다)
+# 실행 전부터 떠 있던 서버(사용자 서버)는 끄지 않는다.
+if [ "$started" = 1 ] || { [ "$pre" = 0 ] && [ "$port" != 0 ] && [ "$before" != 200 ]; }; then kill_port "$port"; fi
 echo "$name 끝 → $out/$name.txt"

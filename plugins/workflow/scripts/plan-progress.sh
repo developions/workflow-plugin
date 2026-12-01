@@ -151,8 +151,10 @@ END {
     if (gt[g] == 0) continue
     # 마지막 " — " 뒤가 상태 꼬리(대기·진행·완료 … (n%))일 때만 그 꼬리를 바꾼다.
     # 꼬리가 없거나 상태 형식이 아니면(이름에 " — "가 든 제목) 이름을 지우지 않고 끝에 붙인다.
-    k = lastsep(gh[g]); base = gh[g]
-    if (k && substr(gh[g], k + length(" — ")) ~ /^(대기|진행|완료)[^(]* \([0-9]+%\)$/) base = substr(gh[g], 1, k - 1)
+    # 제목 끝 공백은 지우고 보고, 괄호 앞 공백이 없는 손 편집(`진행(50%)`)도 꼬리로 본다.
+    h = gh[g]; sub(/[ \t\r]+$/, "", h)
+    k = lastsep(h); base = h
+    if (k && substr(h, k + length(" — ")) ~ /^(대기|진행|완료)[^(]*\([0-9]+%\)$/) base = substr(h, 1, k - 1)
     sub(/[ \t\r]+$/, "", base)
     eh = base " — " state(gv[g], gp[g], gx[g], gt[g]) " (" pct(gv[g], gt[g]) "%)"
     if (gh[g] != eh) { msg[++n] = "제목: `" gh[g] "` → `" eh "`"; L[gl[g]] = eh }

@@ -27,7 +27,7 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 - `workflow-usecase-plan`: UC는 새 브라우저(로그아웃 상태)에서 시작한다는 전제. `선행:`은 서버 데이터만 이어 준다. 액션 `run_code_unsafe`를 조건부로 허용한다(브라우저 안 `page.route` 가로채기만, 서버·파일·외부 요청 금지). 브라우저·환경을 되돌리는 단계에는 `(정리)`를 붙인다.
 - `workflow-usecase-do`·`usecase-runner`: UC가 실패로 멈춰도 그 UC의 `(정리)` 단계는 실행하고 기록한다. (UR-02)
 - `workflow-usecase-do`: 되돌리기 어려운 단계를 실행하지 않기로 정해지면 그 단계가 있는 UC는 시작하지 않고 미실행으로 둔다. 비대화형에서도 유형 `정리` UC의 단계는 실행한다. (UR-03)
-- `workflow-usecase-do`: 직접 띄운 서버는 실행이 끝날 때 끌지 묻는다(`끔` 추천, 비대화형이면 끈다). health가 3분 안에 응답하지 않으면 띄운 작업을 멈추고 `다시 기동해 기다림` / `중단`으로 묻는다. 완료 보고에 서비스 이름·PID를 적는다. (UR-04)
+- `workflow-usecase-do`: 직접 띄운 서버는 실행이 끝날 때 끌지 묻는다(`끔` 추천, 비대화형이면 끈다). health가 3분 안에 응답하지 않으면 띄운 작업과 그 포트를 새로 잡은 프로세스를 끄고 `다시 기동해 기다림` / `중단`으로 묻는다. 완료 보고에 서비스 이름·PID를 적는다. (UR-04)
 - `workflow-usecase-do`: 원본 계획서 반영 대상은 `6. 완료 기준`뿐이다(작업항목은 보고만). 마지막 실행이 `브랜치 불일치`인 UC의 통과는 세지 않는다. 원본 계획서를 고치면 `최종 갱신`도 고친다. (UR-05)
 - `workflow-usecase-do`: 비대화형 대체 동작을 준비·종료 질문까지 표로 정했다(브랜치 다름·환경 없음·서버 꺼짐 → 중단, `accounts.yaml` 없음 → 뼈대 만들고 중단, 반영 → 하지 않고 보고, 커밋 → 커밋 방식대로 등). 사용자 답 없이 정한 처리는 원본 계획서 결정 사항에 `(사용자 답 아님 — 비대화형)`으로 남는다. (UR-07)
 - `workflow-do`·`workflow-usecase-do`·`workflow-status`: 다음 커맨드가 서로를 되돌려 가리키지 않는다. usecase 기준만 남았으면 usecase 문서가 매핑하면 `workflow-usecase-do`, 아니면 `workflow-usecase-plan`. usecase 실행 실패 원인이 usecase 문서 쪽이면 `workflow-usecase-plan @<원본 계획서>`. 반영 질문을 못 해 남은 기준이면 같은 `workflow-usecase-do`. `(미결)`만 남으면 `workflow-do`가 미결 확정까지 한다. (UR-06, 요구사항 `ai-work/requirements/workflow-plan-do-fixes.md` PD-01)
