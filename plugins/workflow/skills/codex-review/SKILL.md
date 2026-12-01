@@ -28,7 +28,8 @@ $ARGUMENTS
 외부 전송이므로 기본은 보내지 않는다. 리뷰할 때마다 묻고, 이전 리뷰의 답(결정 사항의 `review · Codex` 행)을 이번 승인으로 쓰지 않는다. (계획서는 커밋되어 다른 사람도 실행한다. 한 사람이 보내기로 한 답이 다른 실행자의 전송 승인이 되면 안 된다)
 
 - **프로젝트 설정으로 꺼짐**: 환경 변수 `WORKFLOW_CODEX`가 `off`이면(Bash `printenv WORKFLOW_CODEX` / PowerShell `$env:WORKFLOW_CODEX`) 묻지 않고 보내지 않는다. 프로젝트가 `.claude/settings.json`의 `env`로, 조직이 managed settings로 외부 전송을 막은 것이다. 실행자 한 명의 답으로 그 정책을 넘지 않는다. 결정 사항에 기록하지 않고, 완료 보고에 `Codex 교차 리뷰: 꺼짐 (프로젝트 설정)`만 쓴다.
-- **묻지 않고 보내지 않는 경우**: `codex` 명령이 없을 때(Bash `command -v codex` 실패 / Bash 도구가 없으면 PowerShell `Get-Command codex -ErrorAction SilentlyContinue`가 비어 있음), `run.sh`를 실행할 bash가 없을 때(Bash 도구가 없고 래퍼 `run-bash.ps1 --find`가 127이거나 실행되지 않음. 커맨드 문서 2단계), AskUserQuestion을 쓸 수 없는 환경일 때. 이때는 결정 사항에 기록하지 않는다. `codex` 명령이 없으면 사용자가 Codex를 쓰지 않는 것이므로 완료 보고에도 쓰지 않는다. (AskUserQuestion을 쓸 수 없으면 커맨드가 지적 목록만 출력하고 멈춘다)
+- **묻지 않고 보내지 않는 경우**: `codex` 명령이 없을 때(Bash `command -v codex` 실패 / Bash 도구가 없으면 PowerShell `Get-Command codex -ErrorAction SilentlyContinue`가 비어 있음), `run.sh`를 실행할 bash가 없을 때(Bash 도구가 없고 래퍼 `run-bash.ps1 --find`가 127이거나 실행되지 않음. 커맨드 문서 2단계). 이때는 결정 사항에 기록하지 않는다. `codex` 명령이 없으면 사용자가 Codex를 쓰지 않는 것이므로 완료 보고에도 쓰지 않는다.
+- **AskUserQuestion을 쓸 수 없는 환경**(비대화형 실행): 이 실행에서는 보내지 않는다. 위 두 경우가 아니면 커맨드가 출력하는 질문 목록에 `Codex 교차 리뷰도 보낼지 (외부 전송)`를 아래 질문 본문·선택지 그대로 넣는다. 이어지는 대화에서 사용자가 Codex 전송에 명시적으로 동의하면(예: "Codex에도 보내") 그 대화의 리뷰 실행에서 보내고, 답을 `review · Codex`로 기록한다. "추천안대로" 같은 일반 답은 동의가 아니다. (이 질문의 추천은 `보내지 않음`이다) 처리는 `workflow-plan-review` 절대 규칙을 따른다.
 - **질문 본문**에 아래를 적는다. 사용자가 무엇이 나가는지 보고 고르게 하기 위해서다.
   - 보내는 것: Codex가 이 저장소를 읽기 전용으로 열람하며 계획서(`<경로>`), 요구사항 문서, 관련 소스를 스스로 읽는다. 저장소의 다른 파일도 읽을 수 있다. (읽기 범위는 지시로만 막고 강제하지 않는다) 그 내용이 Codex 설정의 모델 제공자(기본 OpenAI)로 전송된다
   - 모델: `WORKFLOW_CODEX_MODEL`이 있으면 그 모델로 고정한다(쓸 수 없으면 실패로 끝나고 다른 모델로 바꾸지 않는다). 없으면 `gpt-6.2-astra`, 쓸 수 없으면 Codex 설정의 기본 모델
