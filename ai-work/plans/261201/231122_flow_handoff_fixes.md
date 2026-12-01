@@ -8,7 +8,7 @@
 | 이슈 | - |
 | 작업상태 | 대기 |
 | 전체진행률 | 0% (0/26) |
-| 최종 갱신 | 2026-12-01 23:11:22 |
+| 최종 갱신 | 2026-12-01 23:29:14 |
 
 ## 진행률
 
@@ -120,6 +120,9 @@
 | 3 | 2026-12-01 23:11:22 | plan | HF-01·HF-02를 어떻게 확인할까요? | tools/flow-test에 넣고 E2E로 확인(추천) / 스크립트 시험만 | tools/flow-test에 넣고 E2E로 확인 | Phase 5 |
 | 4 | 2026-12-01 23:11:22 | plan · 설계안 | HF-02: Bash 도구가 없는 세션에서 `plan-progress.sh`와 `run.sh`를 어떻게 실행하게 할까요? | B. 래퍼 스크립트(추천) / A. 커맨드마다 절차 문장 | B. 래퍼 스크립트 | 아래 설계안 비교 |
 | 5 | 2026-12-01 23:11:22 | plan · 브랜치 | 작업 브랜치를 어떻게 할까요? | fix/flow-handoff(추천) / fix/workflow-flow-handoff / 생성 안 함(main 유지) | fix/flow-handoff | |
+| 6 | 2026-12-01 23:19:07 | review · Codex | 이 계획서 리뷰를 Codex 교차 리뷰에도 보낼까요? (계획서·요구사항 문서·관련 소스를 읽기 전용으로 열람해 Codex 설정의 모델 제공자로 전송) | 보내지 않음(추천) / Codex에도 보냄 | Codex에도 보냄 | 받은 16건, 채택 10건 (중복 5건, 제외 1건) · openai/gpt-6.2-astra |
+| 7 | 2026-12-01 23:27:26 | review | 2.2대로 init 브랜치를 `현재 브랜치 기준`으로 고르면 plan 5단계가 `생성 안 함`을 추천해 새 작업이 init 브랜치에서 진행됩니다. 5단계 예외를 넣을까요? | 새 브랜치 추천(추천) / 생성 안 함 추천 유지 | 새 브랜치 추천 | 리뷰 1차 #2. 작업항목 2.2 |
+| 8 | 2026-12-01 23:27:26 | review | 정리 UC에서 지울 대상이 없을 때 `대상 없음` 처리 범위를 어떻게 할까요? | 묶음 전체 [V] + 비고(추천) / 묶음 전체 + 통과 UC면 [X] / 그 단계만 [V] | 묶음 전체 [V] + 비고 | 리뷰 1차 #7. 작업항목 3.1, 3.2, 리스크 |
 
 ### 설계안 비교
 | 안 | 요약 | 변경 파일 | 장점 | 단점 / 리스크 | 작업량 | 성립 전제 |
@@ -136,50 +139,50 @@
 - 제외: E2E 시험 결과 2절 아래 "재현되지 않거나 낮게 본 Codex 지적"(N3·N4·N5·N6·N11·N14, R2·R7·R8·R10·R11·R12), 이전 시험 결과의 남은 항목 F16~F24 (요구사항 문서 2장 C)
 
 ## 4. 영향 범위 (관련 파일/모듈)
-- `plugins/workflow/scripts/run-bash.ps1` - 신규. Git Bash 찾기(`git --exec-path`에서 Git 루트를 거슬러 `bin\bash.exe` → `usr\bin\bash.exe`, 없으면 `Get-Command bash -All` 중 `System32`·`WindowsApps` 제외), 스크립트 실행, 종료 코드 전달, 못 찾으면 `bash 없음`·종료 코드 127
+- `plugins/workflow/scripts/run-bash.ps1` - 신규. Git Bash 찾기(`git --exec-path`에서 Git 루트를 거슬러 `bin\bash.exe` → `usr\bin\bash.exe`, 없으면 `Get-Command bash -All` 중 `System32`·`WindowsApps` 제외), 출력 인코딩 UTF-8, 스크립트 실행, 종료 코드 전달, 못 찾으면 `bash 없음`·종료 코드 127
 - `tools/run-bash-test/test.ps1` - 신규. run-bash.ps1 시험
 - `plugins/workflow/scripts/plan-progress.sh` - 상태 꼬리 판정(157행) 좁히기
 - `tools/plan-progress-test/test.sh` - 상태 단어로 시작하는 이름 사례 추가
 - `plugins/workflow/commands/workflow-init.md` - 완료 보고 마지막 줄·합치기 안내
 - `plugins/workflow/commands/workflow-plan.md` - 기준 브랜치 추천(init 산출물), 브랜치 후보 순서, 진행 표시 확인 실행 문장, 결정 사항 기록의 대화 지시 범위
-- `plugins/workflow/commands/workflow-plan-review.md` - 동적 확인 금지·`(동작 미확인)`, 비대화형 Codex 질문·대화 동의, Codex·진행 표시 실행 문장, 요구사항 문서 커밋의 detached HEAD 예외
+- `plugins/workflow/commands/workflow-plan-review.md` - 동적 확인 금지·`(동작 미확인)`, 비대화형 Codex 질문·대화 동의(절대 규칙 32행 포함), Codex·진행 표시 실행 문장, 리뷰 관점 8의 대화 지시 범위, 요구사항 문서 커밋의 detached HEAD 예외
 - `plugins/workflow/commands/workflow-do.md` - 진행 표시 실행 문장, 대화 지시 범위 읽기
-- `plugins/workflow/commands/workflow-usecase-plan.md` - 정리 단계의 대상 UC 표시, 완료 보고 선행 설명, 진행 표시 실행 문장
-- `plugins/workflow/commands/workflow-usecase-do.md` - 정리 UC 실행 조건, console 조회 순서, `[~]` 재실행 확인, 준비 중 중단의 서버 끄기, 반영 직전 확인 방법 대조, 완료 시 PR 초안, 진행 표시 실행 문장
-- `plugins/workflow/agents/usecase-runner.md` - 정리 UC에서 대상이 없을 때 `[V]`(`대상 없음`), 확인 창을 연 채 돌려줄 때 알림, 진행 표시 실행 문장
-- `plugins/workflow/commands/workflow-status.md` - init 미병합 알림, 미결 세기, 회귀 판정(이전 문서·브랜치 불일치 제외), 원격이 앞선 브랜치 검색, 진행 표시 실행 문장
-- `plugins/workflow/commands/workflow-roadmap.md` - 취소 업무 제외, 회귀 판정, usecase 분기 매핑 대조, 진행 표시 실행 문장
+- `plugins/workflow/commands/workflow-usecase-plan.md` - 정리 단계 묶음의 대상 UC 표시, 완료 보고 선행 설명, 대화 지시 기록 범위(37행), 진행 표시 실행 문장
+- `plugins/workflow/commands/workflow-usecase-do.md` - 정리 UC 실행 조건·대상 없음 묶음, console 조회 순서, `[~]` 재실행 확인, 준비 중 중단의 서버 끄기, 반영 직전 확인 방법 대조와 다음 커맨드 판정, 완료 시 PR 초안, 대화 지시 기록 범위(56행), 진행 표시 실행 문장
+- `plugins/workflow/agents/usecase-runner.md` - 정리 UC에서 대상이 없을 때 묶음 전체 `[V]`(`대상 없음`), 진행 표시 실행 문장 (확인 창을 연 채 돌려줄 때 `상황`에 적는 규칙은 36행에 이미 있음)
+- `plugins/workflow/commands/workflow-status.md` - init 미병합 알림, 미결 세기, usecase 연결·회귀·다음 커맨드 판정(이전 문서·브랜치 불일치·확인 방법이 바뀐 기준 제외), 원격이 앞선 브랜치 검색과 전환 안내, 진행 표시 실행 문장
+- `plugins/workflow/commands/workflow-roadmap.md` - 취소 업무 제외, 회귀·다음 커맨드 판정, usecase 분기 매핑 대조, 진행 표시 실행 문장
 - `plugins/workflow/templates/plan-template.md` - `결정 · 이력 기록 규칙`의 대화 지시 범위 (계획서 형식: 규칙 블록 문구)
-- `plugins/workflow/skills/codex-review/SKILL.md` - `run.sh` 실행 방법이 적혀 있으면 래퍼 문장과 맞춤
-- `tools/flow-test/` - init부터 시작하는 할 일 앱 샘플 생성 스크립트와 단계 실행 스크립트(새 세션·이어서, 결과 요약) 추가
+- `plugins/workflow/skills/codex-review/SKILL.md` - `1. 보낼지 묻기`의 비대화형 처리(질문 목록에 넣고 대화 동의로 보냄), `codex` 확인의 PowerShell 방법, `run.sh` 실행 방법이 적혀 있으면 래퍼 문장과 맞춤
+- `tools/flow-test/` - init부터 시작하는 할 일 앱 샘플 생성 스크립트와 단계 실행 스크립트(새 세션·이어서, Bash 도구 제외, 결과 요약) 추가
 - `README.md`, `CHANGELOG.md`, `plugins/workflow/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` - 1.19.0
 
 ## 5. 작업 항목
 
 ### Phase 1. 스크립트 실행 — 대기 (0%)
-- [ ] 1.1 `scripts/run-bash.ps1` 작성(Git Bash 찾기, WSL 제외, 실행·종료 코드 전달, 못 찾으면 `bash 없음`·127, PowerShell 5.1 호환)과 `tools/run-bash-test/test.ps1` 시험 추가(정상 실행, 인자·종료 코드 전달, `System32`·`WindowsApps` 후보 제외, 못 찾음)
-- [ ] 1.2 스크립트를 부르는 커맨드 7개·agent 1개의 실행 문장을 "Bash 도구, 없으면 `powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" <스크립트> <인자>`"로 맞춘다. review의 Codex 단계는 Bash 도구가 없다는 이유로 건너뛰지 않고 래퍼가 127일 때만 `Git Bash 없음`. `codex-review/SKILL.md`도 맞춤 (HF-02)
+- [ ] 1.1 `scripts/run-bash.ps1` 작성(Git Bash 찾기, WSL 제외, 실행·종료 코드 전달, 못 찾으면 `bash 없음`·127, PowerShell 5.1 호환, bash 실행 전에 `[Console]::OutputEncoding`을 UTF-8로 두어 한글 출력이 깨지지 않게 함)과 `tools/run-bash-test/test.ps1` 시험 추가(정상 실행, 인자·종료 코드 전달, 한글 출력·한글 인자, PortableGit 배치(`git --exec-path`가 `<루트>\mingw64\libexec\git-core`), `System32`·`WindowsApps` 후보 제외, 못 찾음)
+- [ ] 1.2 스크립트를 부르는 커맨드 7개·agent 1개의 실행 문장을 "Bash 도구, 없으면 `powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" <스크립트> <인자>`"로 맞춘다. PowerShell 쪽 경로는 `workflow-init.md:192`의 PowerShell 예시와 같은 규칙(`$env:CLAUDE_PLUGIN_ROOT`, 환경 변수가 없으면 커맨드 파일이 있는 플러그인 경로)으로 쓴다. review의 Codex 단계는 Bash 도구가 없다는 이유로 건너뛰지 않고 래퍼가 127일 때만 `Git Bash 없음`. 래퍼 자체를 실행하지 못하면(실행 정책 차단 등, 127이 아닌 PowerShell 오류) 사유를 `run-bash.ps1 실행 불가 — <오류 요지>`로 따로 적고 지금의 `bash 없음` 대체 동작(직접 세기 / Codex 건너뜀)을 한다. Bash 도구가 없을 때 `codex` 명령 확인은 PowerShell `Get-Command codex`로 한다. `codex-review/SKILL.md`도 맞춤 (HF-02)
 - [ ] 1.3 `plan-progress.sh` 상태 꼬리 판정을 상태 단어 뒤가 공백이나 `(`일 때만으로 좁히고, `tools/plan-progress-test/test.sh`에 `### Phase 1. 통계 — 완료율 계산 (100%)` 사례 추가 (HF-11)
 
 ### Phase 2. init·plan·review 넘겨주기 — 대기 (0%)
-- [ ] 2.1 init 완료 보고: 새 브랜치에 커밋했으면 "기본 브랜치에 합친 뒤 plan을 시작한다"와 브랜치 이름을 적고, 마지막 줄 규칙(`다음: /workflow:workflow-plan`, 커밋하지 않았거나 `변경 없음`일 때도 같은 줄)을 더한다 (HF-01)
-- [ ] 2.2 plan: 1단계 기준 브랜치 추천에 "합쳐지지 않은 커밋이 init 산출물만 바꿨으면 `현재 브랜치 기준` 추천, 기본 브랜치를 고르면 규칙 파일·CLAUDE.md가 빠진다는 것과 init 커밋이 PR에 함께 들어간다는 것을 본문에" 규칙. 5단계 브랜치 후보 순서를 CLAUDE.md `## git` 형식 → 기존 관례 → 기본 형식으로 (HF-01, HF-12)
-- [ ] 2.3 대화 지시 적용 범위: `plan-template.md` `결정 · 이력 기록 규칙`의 대화 지시 줄에 `비고`의 `이번 <커맨드>만` / `이후 계속`과 "범위를 알 수 없으면 `이번 <커맨드>만`, 뒤 커맨드는 `이번 … 만`을 제약으로 읽지 않는다"를 더하고, plan `결정 사항 기록` 예시를 맞춘다 (HF-07)
-- [ ] 2.4 review: 동적 확인 금지와 `(동작 미확인)` 표시, 확인되지 않은 전제로 선택을 요구하지 않음(결정 #1). 비대화형 질문 목록에 Codex 전송 여부를 넣고 대화로 명시적 동의를 받으면 보냄("추천안대로"는 동의 아님). 요구사항 문서 커밋 분기에 detached HEAD 예외 (HF-04, HF-05, HF-12)
+- [ ] 2.1 init 완료 보고: 새 브랜치에 커밋했으면 "기본 브랜치에 합친 뒤 plan을 시작한다"와 브랜치 이름을 적고, 마지막 줄 규칙(`다음: /workflow:workflow-plan <요구사항>`, 커밋하지 않았거나 `변경 없음`일 때도 같은 줄)을 더한다. 지금 마지막 줄인 `project.md` 안내는 그 앞으로 옮긴다 (HF-01)
+- [ ] 2.2 plan: 1단계 기준 브랜치 추천에 "합쳐지지 않은 커밋이 init 산출물(`.claude/workflow-init.yaml`, `.claude/rules/workflow/`, init 대상 CLAUDE.md — 루트 또는 `.claude/CLAUDE.md` — 의 `## 명령`·`## git`)만 바꿨으면 `현재 브랜치 기준` 추천, 기본 브랜치를 고르면 빠지는 파일·섹션(`git diff --stat <기본 브랜치>..HEAD`로 확인. 기존 CLAUDE.md에 섹션만 더했으면 파일이 아니라 그 섹션)과 init 커밋이 PR에 함께 들어간다는 것을 본문에" 규칙. 이 경우 5단계는 `생성 안 함`이 아니라 새 브랜치 후보를 첫 번째로 추천한다(init 브랜치에서 분기, 결정 #7). 5단계 브랜치 후보 순서를 CLAUDE.md `## git` 형식 → 기존 관례 → 기본 형식으로 (HF-01, HF-12)
+- [ ] 2.3 대화 지시 적용 범위: `plan-template.md` `결정 · 이력 기록 규칙`의 대화 지시 줄에 `비고`의 `이번 <커맨드>만` / `이후 계속`과 "범위를 알 수 없으면 `이번 <커맨드>만`, 뒤 커맨드는 `이번 … 만`을 제약으로 읽지 않는다"를 더하고, plan `결정 사항 기록` 예시를 맞춘다. 읽는 쪽인 `workflow-do`(결정 사항을 제약으로 읽는 곳)와 `workflow-plan-review` 리뷰 관점 8(`대화 지시` 행 포함 대조)에 `이번 … 만` 행을 제약으로 보지 않는다는 것을, 기록하는 쪽 중 규칙 블록을 갱신하지 않는 `workflow-usecase-plan`(37행)·`workflow-usecase-do`(56행)의 대화 지시 기록 줄에 `비고`의 적용 범위를 더한다 (HF-07)
+- [ ] 2.4 review: 동적 확인 금지와 `(동작 미확인)` 표시, 확인되지 않은 전제로 선택을 요구하지 않음(결정 #1). 비대화형 질문 목록에 Codex 전송 여부를 넣고 대화로 명시적 동의를 받으면 보냄("추천안대로"는 동의 아님. 동의를 받은 그 실행에서 `run.sh`를 돌려 결과를 합친 뒤 반영하고, 답은 `review · Codex`로 기록). 절대 규칙(32행)과 `codex-review/SKILL.md` `1. 보낼지 묻기`의 "AskUserQuestion을 쓸 수 없으면 보내지 않음"도 이 규칙에 맞춘다. 요구사항 문서 커밋 분기에 detached HEAD 예외 (HF-04, HF-05, HF-12)
 
 ### Phase 3. usecase 작성·실행 — 대기 (0%)
-- [ ] 3.1 usecase-plan: 정리 UC의 삭제 단계마다 대상 UC를 적어(`값 / 기대결과` 끝 `(UC-01 데이터)` 등) 그 UC가 만든 데이터만 지우게 쓰는 규칙, 완료 보고의 선행 관계 설명을 문서 `선행:`과 같게 (HF-06)
-- [ ] 3.2 usecase-do·runner: 유형 `정리` UC는 선행 UC가 일부 미통과여도 실행하고(비대화형 대체 동작 표 포함), 지울 대상이 화면에 없으면 그 단계를 `[V]`(`→ 실제: 대상 없음`)로 둔다 (HF-06)
-- [ ] 3.3 usecase-do·runner 견고성: 확인 창이 열린 `확인 필요`면 console 조회를 답을 받아 창을 닫은 뒤로 미룸. agent가 끊겨 남은 `[~]`가 상태를 바꾸는 동작이면 화면·network로 실행 여부를 확인한 뒤 이어 가고 구별할 수 없으면 묻기(비대화형은 `[ ]`). 준비 중 중단에도 이번 실행이 띄운 서버 끄기 (HF-08)
-- [ ] 3.4 usecase-do 종료 처리: 반영 직전에 원본 DoD가 아직 `(확인: usecase)`인지 확인(아니면 반영하지 않고 보고). 원본 계획서가 `완료`가 되면 `workflow-do` 형식의 PR 본문 초안을 보여 줌 (HF-03, HF-10)
+- [ ] 3.1 usecase-plan: 정리 UC에서 데이터 하나를 지우는 단계 묶음(있음 확인 → 삭제 → 확인 창 → 사라짐 확인) 전체에 같은 대상 UC 표시를 적어(`값 / 기대결과` 칸, `(되돌리기 어려움)`이 있으면 그 앞에 `(UC-01 데이터)` 등) 그 UC가 만든 데이터만 지우게 쓰는 규칙(결정 #8), 완료 보고의 선행 관계 설명을 문서 `선행:`과 같게 (HF-06)
+- [ ] 3.2 usecase-do·runner: 유형 `정리` UC는 선행 UC가 일부 미통과여도 실행하고(비대화형 대체 동작 표 포함), 대상 UC 표시 묶음의 첫 단계에서 지울 대상이 화면에 없으면 그 묶음 전체를 `[V]`(`→ 실제: 대상 없음`)로 두고 다음 묶음으로 넘어가며, `4. 실행 결과` 비고에 `정리 대상 없음: <단계 ID>`를 남긴다(결정 #8). 표시가 없는 예전 문서는 지금처럼 동작 (HF-06)
+- [ ] 3.3 usecase-do·runner 견고성: runner가 확인 창을 연 채 사용자 확인을 요청하며 돌려주면 console 조회를 답을 받아 창을 닫은 뒤로 미룸(runner가 `상황`에 창이 열려 있다고 적는 규칙은 `usecase-runner.md:36`에 이미 있음). agent가 끊겨 남은 `[~]`가 상태를 바꾸는 동작이면 화면·network로 실행 여부를 확인한 뒤 이어 가고 구별할 수 없으면 묻기(비대화형은 `[ ]`). 준비 중 중단에도 이번 실행이 띄운 서버 끄기 (HF-08)
+- [ ] 3.4 usecase-do 종료 처리: 반영 직전에 원본 DoD가 아직 `(확인: usecase)`인지 확인(다른 방법으로 바뀌었으면 반영하지 않고 보고. 확인 방법 표시가 없는 예전 계획서의 기준은 지금처럼 반영. `workflow-usecase-plan.md:361`의 매핑 기준과 같게). 완료 보고 마지막 줄의 다음 커맨드 판정도 지금 `(확인: usecase)`인 매핑 기준만 `반영되지 않고 남음`으로 보고, 다른 방법으로 바뀐 기준은 `workflow-do` 분기로 보낸다. 원본 계획서가 `완료`가 되면 `workflow-do` 형식의 PR 본문 초안을 보여 줌 (HF-03, HF-10)
 
 ### Phase 4. status·roadmap 판정 — 대기 (0%)
-- [ ] 4.1 status: init 기록 파일이 현재 브랜치에 없고 다른 로컬 브랜치에만 있으면 알림 한 줄(결정 #2). 미결 세기를 do 준비 3번과 같은 표현·섹션으로. 회귀 판정에서 `이전 문서`로 교체된 usecase와 마지막 실행이 `브랜치 불일치`인 UC 제외. 원격 추적 브랜치가 같은 이름 로컬보다 앞서 있으면 원격도 검색하고 같은 경로는 합침 (HF-01, HF-09, HF-10, HF-12)
-- [ ] 4.2 roadmap: 현황에서 `취소`로 시작하는 업무는 계획서 찾기·상태 바로잡기·다음 커맨드에서 뺌. 회귀 판정을 4.1과 같게. 다음 커맨드의 usecase 분기를 status와 같은 매핑 대조로 (HF-09, HF-10)
+- [ ] 4.1 status: init 기록 파일이 현재 브랜치에 없고 다른 로컬 브랜치에만 있으면 알림 한 줄(결정 #2). 미결 세기를 do 준비 3번과 같은 표현·섹션으로. `이전 문서`로 교체된 usecase는 `usecase 연결`에서 빼서 회귀와 다음 커맨드 판정 모두에서 제외하고, 회귀 판정에서 마지막 실행이 `브랜치 불일치`인 UC 제외. 다음 커맨드의 `매핑된 완료 기준이 반영되지 않음` 판정은 원본 계획서에서 지금 `(확인: usecase)`인 기준만 센다(3.4와 같은 기준). 원격 추적 브랜치가 같은 이름 로컬보다 앞서 있으면 원격도 검색하고 같은 경로는 합침. 그렇게 원격에서만 찾은 계획서는 `git switch --track` 대신 로컬 브랜치로 전환한 뒤 원격을 합치라고 안내(`git switch <브랜치>` 후 `git merge --ff-only <원격>/<브랜치>`, 로컬에만 있는 커밋도 있으면 갈라졌다고 적음) (HF-01, HF-09, HF-10, HF-12)
+- [ ] 4.2 roadmap: 현황에서 `취소`로 시작하는 업무는 계획서 찾기·상태 바로잡기·다음 커맨드에서 뺌. 회귀·다음 커맨드 판정의 usecase 제외(이전 문서, 브랜치 불일치, 확인 방법이 바뀐 기준)를 4.1과 같게. 다음 커맨드의 usecase 분기를 status와 같은 매핑 대조로 (HF-09, HF-10)
 
 ### Phase 5. 시험 도구와 E2E 확인 — 대기 (0%)
-- [ ] 5.1 `tools/flow-test/`에 init 흐름 샘플(CLAUDE.md·`.claude/` 없는 Node 할 일 앱, conventional 커밋 13개) 생성 스크립트와 단계 실행 스크립트(새 세션·이어서, 결과 줄 뒤 대기 시간 지정, Windows 경로로 요약) 추가
-- [ ] 5.2 E2E 확인: `claude -p`(Bash 도구 없음)로 init → plan(추천안) → do 첫 Phase까지 실행해, 작업 브랜치에 CLAUDE.md·`.claude/rules/workflow/`·`.claude/workflow-init.yaml`이 있고 init 완료 보고가 `다음:` 줄로 끝나며 plan·do가 진행 표시 스크립트를 첫 시도에 `run-bash.ps1`로 실행하는지 확인. 결과를 `ai-work/plans/261201/231122_flow_handoff_fixes_results.md`에 기록
+- [ ] 5.1 `tools/flow-test/`에 init 흐름 샘플(CLAUDE.md·`.claude/` 없는 Node 할 일 앱, conventional 커밋 13개) 생성 스크립트와 단계 실행 스크립트(새 세션·이어서, 결과 줄 뒤 대기 시간 지정, Windows 경로로 요약) 추가. 단계 실행 스크립트는 Bash 도구를 빼고 실행한다(`--allowedTools`에서 `Bash`를 빼고 `--disallowedTools Bash`. 지금 `tools/flow-test/run.sh:66`은 `Bash`를 허용한다) 요약에 세션 첫 줄의 도구 목록에 Bash가 있는지 적는다
+- [ ] 5.2 E2E 확인: `claude -p`(Bash 도구 없음 — 요약의 도구 목록으로 확인)로 init → plan(추천안) → do 첫 Phase까지 실행해, 작업 브랜치에 CLAUDE.md·`.claude/rules/workflow/`·`.claude/workflow-init.yaml`이 있고 init 완료 보고가 `다음: /workflow:workflow-plan` 줄로 끝나며 plan·do가 진행 표시 스크립트를 첫 시도에 `run-bash.ps1`로 실행하고 한글 출력을 그대로 읽는지 확인. 결과를 `ai-work/plans/261201/231122_flow_handoff_fixes_results.md`에 기록
 
 ### Phase 6. 문서와 버전 — 대기 (0%)
 - [ ] 6.1 README: 흐름(init 뒤 합치기), 공통 파일(`scripts/run-bash.ps1`, `tools/run-bash-test/`, `tools/flow-test/` 추가분), plan-review(동적 확인 하지 않음, 비대화형 Codex 동의), usecase(정리 UC, PR 초안)
@@ -192,19 +195,20 @@
 ## 6. 완료 기준 (Definition of Done)
 - [ ] DoD-1 `run-bash.ps1`이 Git Bash를 찾아 스크립트를 실행하고 인자와 종료 코드를 그대로 전달하며, `System32`·`WindowsApps`의 bash는 고르지 않고, 찾지 못하면 `bash 없음`과 종료 코드 127을 낸다 (확인: 명령 powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-bash-test/test.ps1)
 - [ ] DoD-2 `plan-progress.sh --fix`가 `### Phase 1. 통계 — 완료율 계산 (100%)` 같은 제목의 이름을 지우지 않고 상태를 붙이며, 기존 진행 표시 계산은 그대로다 (확인: 명령 bash tools/plan-progress-test/test.sh)
-- [ ] DoD-3 init 직후 추천안대로 plan을 실행하면 작업 브랜치에 CLAUDE.md, `.claude/rules/workflow/`, `.claude/workflow-init.yaml`이 있고, init 완료 보고가 `다음:` 줄로 끝난다 (확인: 테스트 5.2)
+- [ ] DoD-3 init 직후 추천안대로 plan을 실행하면 작업 브랜치에 CLAUDE.md, `.claude/rules/workflow/`, `.claude/workflow-init.yaml`이 있고, init 완료 보고가 `다음: /workflow:workflow-plan <요구사항>` 줄로 끝난다 (확인: 테스트 5.2)
 - [ ] DoD-4 Bash 도구가 없는 `claude -p` 세션에서 plan·do가 진행 표시 스크립트를 첫 시도에 `run-bash.ps1`로 실행한다 (확인: 테스트 5.2)
 - [ ] DoD-5 기존 시험이 통과한다 (확인: 명령 bash tools/codex-test/test-run.sh && bash tools/init-test/test-templates.sh)
-- [ ] DoD-6 HF-03~HF-10, HF-12의 규칙이 해당 커맨드·agent·템플릿에 들어갔다 (확인: 사용자)
-- [ ] DoD-7 같은 계획서 상태에서 status, roadmap, do, usecase-do의 다음 커맨드·미결·회귀 판정이 같은 기준을 쓴다 (확인: 사용자)
+- [ ] DoD-6 HF-03~HF-10, HF-12의 규칙과, E2E가 다루지 않는 HF-01(status 알림, plan의 빠지는 파일·섹션 안내)·HF-02(review의 Codex 분기, 실행 정책 차단 사유)의 규칙이 해당 커맨드·agent·skill·템플릿에 들어갔다 (확인: 사용자)
+- [ ] DoD-7 같은 계획서 상태에서 status, roadmap, do, usecase-do의 다음 커맨드·미결·회귀 판정이 같은 기준을 쓴다. 대조할 조건: `workflow-do` 준비 3번의 미결 표현 목록과 리뷰 조치 표현, `이전 문서`로 교체된 usecase, 마지막 실행이 `브랜치 불일치`인 UC, 확인 방법이 `usecase`에서 바뀐 기준, `취소` 업무(roadmap). 커맨드 역할에 따라 의도한 차이(예: 보류한 미결만 남았을 때 do는 마지막 줄을 쓰지 않음)는 그대로 둔다 (확인: 사용자)
 
 ## 7. 리스크 및 고려사항
 - 이 세션이 실행하는 커맨드는 설치된 플러그인(1.16.0)이다. 이 계획의 변경은 저장소 소스(1.18.0 → 1.19.0)에 하고, 설치본에는 플러그인을 업데이트해야 반영된다. E2E(5.2)는 `--plugin-dir`로 저장소 소스를 쓴다.
-- `run-bash.ps1`은 그룹 정책으로 `-ExecutionPolicy Bypass`가 막힌 환경에서 실행되지 않는다. 그때 커맨드 문장은 지금처럼 `bash 없음` 처리로 넘어가고 직접 센다(진행 표시) / Codex를 건너뛴다. (1.2에 적는다)
+- `run-bash.ps1`은 그룹 정책으로 `-ExecutionPolicy Bypass`가 막힌 환경에서 실행되지 않는다. 그때 커맨드 문장은 사유를 `run-bash.ps1 실행 불가 — <오류 요지>`로 적고(`Git Bash 없음`과 구별) 지금의 대체 동작대로 직접 센다(진행 표시) / Codex를 건너뛴다. (1.2에 적는다)
+- Windows PowerShell 5.1은 bash의 UTF-8 출력을 콘솔 코드 페이지(cp949)로 읽어 `plan-progress.sh`의 한글 출력(`적힌 값 → 맞는 값`)이 깨진다. 리뷰 1차에 이 저장소 환경에서 재현했고, 래퍼에서 `[Console]::OutputEncoding`을 UTF-8로 두면 한글 출력·한글 인자·종료 코드가 그대로 전달되는 것을 확인했다. (1.1에 넣는다)
 - PortableGit은 `git --exec-path`가 `<루트>\mingw64\libexec\git-core`라 상위 두 단계(`mingw64`)에는 `bin\bash.exe`가 없다. E2E에서 모델이 이 경로에서 실패했다(시험 결과 P2). 래퍼는 `libexec\git-core`에서 Git 루트까지 거슬러 올라가 찾는다. (1.1 시험에 넣는다)
 - HF-04(결정 #1)로 review는 브라우저 동작(폼 제출 차단 등)을 확인할 수 없다. 이런 지적은 `(동작 미확인)`으로 남고, 확인은 usecase로 넘어간다.
 - HF-07은 템플릿 규칙 블록 문구를 바꾼다. 진행 중인 계획서는 다음 `workflow-do`·`workflow-plan-review` 실행 때 묻지 않고 새 문구로 올라간다. (CHANGELOG `계획서 형식` 줄)
-- HF-06으로 정리 UC가 선행 미통과여도 실행되면, 선행 UC가 데이터를 만들지 못한 경우 삭제 대상이 없을 수 있다. 그 단계는 실패가 아니라 `대상 없음`으로 통과시킨다. 대상 UC 표시가 없는 예전 usecase 문서는 지금처럼 동작한다.
+- HF-06으로 정리 UC가 선행 미통과여도 실행되면, 선행 UC가 데이터를 만들지 못한 경우 삭제 대상이 없을 수 있다. 그 데이터의 삭제 단계 묶음 전체를 실패가 아니라 `대상 없음`으로 통과시키고, 대상 UC가 통과했는데 대상이 없는 경우를 가리지 않도록 `4. 실행 결과` 비고에 남긴다. (결정 #8) 대상 UC 표시가 없는 예전 usecase 문서는 지금처럼 동작한다.
 - status의 init 알림(결정 #2)은 사용자가 init 브랜치를 일부러 버린 경우에도 나온다. 알림 한 줄이고 다음 커맨드 판정에는 쓰지 않는다.
 - E2E(5.2)는 `claude -p` 비용(약 $5~8)과 메모리가 든다. 지난 E2E는 서버·브라우저·Codex가 겹쳐 메모리 부족으로 한 번 끊겼다. 단계를 하나씩 실행하고 Codex를 함께 돌리지 않는다.
 - 요구사항 문서가 근거로 링크한 `ai-work/tests/261201_flow_e2e_init_findings.md`는 git이 추적하지 않는다. (이전 시험 결과 `ai-work/tests/261201_flow_e2e_findings.md`와 같다)
@@ -213,3 +217,32 @@
 | 일시 | 구분 | 내용 |
 |------|------|------|
 | 2026-12-01 23:11:22 | 계획 | 작업계획서 생성 (Phase 7개, 작업항목 19개, 완료 기준 7개) · 리뷰 권장: Phase 3개 이상, 작업항목 10개 이상 |
+| 2026-12-01 23:29:14 | 리뷰 | 1차 리뷰: 지적 18건, 반영 18건, 체크 항목 26 → 26 |
+
+## 9. 리뷰 결과
+
+### 1차 (2026-12-01 23:29:14)
+
+| # | 관점 | 심각도 | 지적 사항 | 조치 |
+|---|------|--------|-----------|------|
+| 1 | 리스크 | 높음 | Windows PowerShell 5.1에서 래퍼가 bash를 그대로 부르면 `plan-progress.sh`의 UTF-8 한글 출력이 cp949로 읽혀 깨진다. 리뷰 중 이 환경(PortableGit)에서 재현했고 `[Console]::OutputEncoding` UTF-8 설정으로 출력·한글 인자·종료 코드 4가 그대로 전달됨을 확인. 1.1 시험 목록에 한글 출력이 없다 | 1.1에 UTF-8 출력과 한글 출력·인자·PortableGit 시험 추가, 4장·7장 반영 |
+| 2 | 영향 범위 누락 | 중간 | 2.2로 init 브랜치를 `현재 브랜치 기준`으로 고르면 `workflow-plan.md:293`의 5단계 규칙이 `생성 안 함`을 추천해 새 작업이 init 브랜치(`chore/workflow-init`, `workflow-init.md:149`)에서 진행된다 | 반영 (결정 #7) — 2.2에 5단계 예외 추가 |
+| 3 | 요구사항 커버리지 | 중간 | HF-07 "뒤 커맨드는 `이번 … 만`을 제약으로 읽지 않는다"의 읽는 쪽(`workflow-do`, `workflow-plan-review.md:82` 관점 8)이 2.3에 없다(4장에는 do가 있음). 규칙 블록을 갱신하지 않는 usecase-plan(37행)·usecase-do(56행)는 예전 계획서에서 범위 없이 기록한다 | 2.3에 읽는 쪽 두 곳과 기록 쪽 두 곳 추가, 4장 반영 |
+| 4 | 요구사항 커버리지 | 중간 | HF-09는 교체된 usecase를 "회귀·다음 커맨드 판정에서 뺀다"인데 4.1·4.2는 회귀 판정에서만 뺀다. status 다음 커맨드 표(`workflow-status.md:67-69`)는 연결된 usecase의 단계·매핑으로 고른다 | 4.1을 `usecase 연결`에서 빼는 것으로, 4.2를 회귀·다음 커맨드 모두로 고침 |
+| 5 | 영향 범위 누락 | 중간 | HF-05(비대화형 Codex 대화 동의)를 2.4가 review에만 넣는다. `codex-review/SKILL.md:30`은 AskUserQuestion이 없으면 보내지 않게 하고 review 절대 규칙(32행)도 Codex를 하지 않는다고 해 동의를 받아도 건너뛴다. 동의 후 실행 시점·기록도 정해지지 않았다 | 2.4에 SKILL.md·32행, 동의 받은 실행에서 `run.sh` 실행·`review · Codex` 기록 추가, 4장 반영 |
+| 6 | 완료 기준 | 중간 | DoD-4는 Bash 도구가 없는 세션이 전제인데 `tools/flow-test/run.sh:66`은 `--allowedTools`에 Bash를 넣는다. Bash 부재를 강제·확인하는 절차가 5.1·5.2에 없다 | 5.1에 Bash 제외 실행과 도구 목록 요약, 5.2에 확인 추가 |
+| 7 | 요구사항 커버리지 | 중간 | 정리 UC의 `대상 없음`을 "그 단계"만 `[V]`로 두면 데이터 하나를 지우는 4단계 묶음(`tools/flow-test/fixtures.sh:441-444`)의 뒤 click·dialog가 실패한다. 대상 UC가 통과했는데 대상이 없는 경우도 통과로 가려진다 | 반영 (결정 #8) — 3.1 묶음 표시, 3.2 묶음 전체 `[V]`와 비고, 7장 |
+| 8 | 영향 범위 누락 | 중간 | 3.4가 `(확인: usecase)` 표시만 반영하면 표시가 없는 예전 계획서의 기준(`workflow-usecase-plan.md:361`이 매핑 허용)이 영구히 반영되지 않는다 (Codex) | 3.4에 표시 없는 예전 기준은 지금처럼 반영 추가 |
+| 9 | 영향 범위 누락 | 중간 | 확인 방법이 `usecase`에서 바뀐 기준은 3.4로 반영되지 않지만 다음 커맨드 판정(`workflow-usecase-do.md:279`, `workflow-status.md:69`)은 여전히 usecase-do를 다시 안내한다 (Codex) | 3.4·4.1·4.2에 현재 `(확인: usecase)`인 기준만 세는 규칙 추가 |
+| 10 | 영향 범위 누락 | 중간 | HF-12로 로컬보다 앞선 원격에서만 찾은 계획서에 `workflow-status.md:75`가 `git switch --track`을 안내하면 같은 이름 로컬 브랜치가 있어 실패한다 (Codex) | 4.1에 로컬 전환 후 `git merge --ff-only` 안내, 갈라짐 표시 추가 |
+| 11 | 영향 범위 누락 | 중간 | 1.2의 PowerShell 문장 `${CLAUDE_PLUGIN_ROOT}`는 PowerShell 변수라 치환되지 않은 곳(agent 등)에서 빈 값이 된다. `workflow-init.md:192`는 `$env:CLAUDE_PLUGIN_ROOT`와 없을 때의 경로를 쓴다 (Codex) | 1.2에 init의 PowerShell 경로 규칙을 따르도록 추가 |
+| 12 | 결정 사항 | 중간 | 3.3 문장에 결과 이름 `확인 필요`가 있어 `workflow-do` 준비 3번(5. 작업 항목의 미결 표현 찾기)이 구현 전에 미결로 묻는다 (Codex) | 3.3을 "사용자 확인을 요청하며 돌려주면"으로 고침. DoD-7도 같은 표현을 직접 쓰지 않게 씀 |
+| 13 | 리스크 | 낮음 | 실행 정책 차단은 래퍼가 127을 내지 않는데 7장은 `bash 없음` 처리라고 해 1.2(127일 때만 `Git Bash 없음`)와 어긋난다 (Codex) | 1.2·7장에 `run-bash.ps1 실행 불가` 사유로 구별 |
+| 14 | 요구사항 커버리지 | 낮음 | 2.2의 "CLAUDE.md가 빠진다"는 기존 CLAUDE.md에 섹션만 더한 경우(`workflow-init.md:26`)에 틀리고, `.claude/CLAUDE.md`(39행)가 산출물 판정에서 빠진다 (Codex) | 2.2에 대상 CLAUDE.md 범위와 빠지는 파일·섹션 안내로 고침 |
+| 15 | 요구사항 커버리지 | 낮음 | HF-01 다음 커맨드는 `/workflow:workflow-plan <요구사항>`인데 2.1·DoD-3은 `<요구사항>`이 없거나 `다음:`만 본다 (Codex) | 2.1·5.2·DoD-3 고침, 지금 마지막 줄(`project.md` 안내) 위치도 2.1에 적음 |
+| 16 | 영향 범위 누락 | 낮음 | 3.1의 대상 UC 표시와 `(되돌리기 어려움)`이 모두 `값 / 기대결과` 칸 끝을 요구한다(`workflow-usecase-plan.md:273`) (Codex) | 3.1에 `(되돌리기 어려움)` 앞에 둔다고 적음 |
+| 17 | 완료 기준 | 낮음 | DoD-6은 E2E가 다루지 않는 HF-01(status 알림)·HF-02(review Codex 분기)를 빼고, DoD-7은 대조할 조건이 없어 의도한 차이(보류 미결만 남은 do)까지 불일치로 볼 수 있다 (Codex) | DoD-6에 HF-01·HF-02 일부 추가, DoD-7에 대조 조건과 의도한 차이 적음 |
+| 18 | 문서 정합성 | 낮음 | 4장의 runner 변경 `확인 창을 연 채 돌려줄 때 알림`은 `usecase-runner.md:36`에 이미 있다 | 4장·3.3에 기존 규칙임을 적음 |
+
+- 체크 항목 수: 반영 전 26 → 반영 후 26
+- 지적 없는 관점: 2 작업 분해 수준 — 작업항목 19개의 범위 ↔ HF-01~HF-12 묶음(한 항목이 한 커맨드 묶음 또는 한 HF); 4 순서/의존성 — Phase 1(래퍼) → 1.2 실행 문장, 4.2가 4.1 기준을 씀, Phase 5 E2E가 Phase 1~2 결과를 씀; 병렬 그룹은 대부분 문구 변경(하)이고 2.2·2.4 외에는 파일이 겹쳐 표시 없음이 맞음; 7 테스트 계획 — 1.1·1.3 시험이 항목 안에 있고, 문서 규칙은 DoD-6·7 사용자 확인; DB·API·화면 정의 — 해당 없음 (커맨드 문서·스크립트만 바뀜)
