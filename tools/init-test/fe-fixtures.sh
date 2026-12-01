@@ -42,7 +42,11 @@ c() { git add -A && git commit -q -m "$1"; }
 
 start() {
   d="$fx/$1"
-  rm -rf "$d"
+  if [ -e "$d" ]; then
+    # 표시 파일은 마지막에 지운다. 잠긴 파일 때문에 중간에 실패해도 표시가 남아 다음 실행이 다시 지울 수 있다
+    find "$d" -mindepth 1 -maxdepth 1 ! -name "$marker" -exec rm -rf {} +
+    rm -rf "$d"
+  fi
   mkdir -p "$d"
   cd "$d"
   git init -q -b main

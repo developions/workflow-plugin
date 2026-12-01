@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 50% (10/20) |
-| 최종 갱신 | 2026-12-01 13:21:09 |
+| 전체진행률 | 55% (11/20) |
+| 최종 갱신 | 2026-12-01 14:01:24 |
 
 ## 진행률
 
-`[■■■■■□□□□□] 50%`
+`[■■■■■□□□□□] 55%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -77,6 +77,8 @@
 | 3 | 2026-12-01 12:04:06 | review · Codex | Codex 교차 리뷰를 할까요? (저장소를 읽기 전용으로 열람해 계획서·요구사항 문서·관련 소스를 Codex 설정의 모델 제공자로 전송) | 보내지 않음(추천) / Codex에도 보냄 | Codex에도 보냄 | 받은 13건, 채택 9건 (중복 2건, 제외 2건) · openai/gpt-6.2-astra |
 | 4 | 2026-12-01 12:57:26 | review | 1.1 `fe-fixtures.sh`가 같은 이름의 샘플을 지우고 다시 만들 때, 빌더가 만들지 않은 같은 이름의 저장소까지 지울 수 있다. 어떻게 할까요? | 표시 파일 확인 후 삭제(추천) / 계획대로 이름만 보고 삭제 | 표시 파일 확인 후 삭제 | 리뷰 1차 #5, 작업항목 1.1·DoD-1 |
 | 5 | 2026-12-01 12:57:26 | review | `workflow-init.md:65` 선택값 목록의 `ts-enum`(enum/union, TypeScript)도 고칠까요? (FE-12는 :278만 가리킴) | :65도 고침(추천) / :278만 고침 | :65도 고침 | 리뷰 1차 #9, 작업항목 3.3·DoD-7, 4. 영향 범위 |
+| 6 | 2026-12-01 13:57:25 | do · 4.2 | code-review 지적 중 fe-run.sh의 것을 반영할까요? | #1 실패 시 종료 코드(추천) / #3 기본 샘플 목록(추천) / #4 FE_RUN_JOBS 검사(추천) / #2 apply 세션 확인(추천) | #1, #3, #4, #2 | 이번 변경, nit |
+| 7 | 2026-12-01 13:57:25 | do · 4.2 | code-review 지적 중 fe-fixtures.sh의 것을 반영할까요? | #5 표시 파일을 마지막에 삭제(추천) / #6 표시 파일을 커밋에서 뺌(계획서와 충돌: 결정 #4·1.1) | #5 | 첫 질문에서 답이 비어 사용자 요청으로 다시 물음. #6은 결정 #4대로 미반영 |
 
 ### 설계안 비교
 대안 없음: 정해진 시나리오를 확인하고 버전·문서를 고치는 작업이라 방법이 하나뿐이다. 샘플을 준비하는 방식은 결정 #1로 정했다.
@@ -145,9 +147,9 @@
 - [V] 3.3 요구사항 문서 수정 (FE-12): `workflow-init-mvp.md` M-13(:80)의 “최대 4개라 질문 하나로 된다” 뒤에 `workflow-init-react.md` FE-07(백엔드·프론트엔드 두 질문)을 가리키는 줄, 8장 1.11 행(:197)의 `typescript`에 `workflow-init-react.md`로 옮김 표시. `workflow-init.md:278` `typescript.md` 행에서 `export 함수의 반환 타입 명시, enum/union(선택값)`을 빼고 `workflow-init-react.md`를 가리킴. `workflow-init.md:65` 선택값 목록의 `ts-enum`(enum/union, TypeScript)에 `workflow-init-react.md` FE-03으로 뺐다는 표시 (결정 #5)
 - [V] 3.4 버전 1.16.0: `plugin.json` `version`, `marketplace.json` `metadata.version`·`plugins[].version`. `CHANGELOG.md` 맨 위에 `## [1.16.0] - 2026-12-01` 절(`### 추가`·`### 변경`): `workflow-init` React·TypeScript 규칙(`react.md` 27개, `typescript.md` 4개)과 감지 근거, 스택 질문을 백엔드·프론트엔드 두 질문으로, Next.js·하위 `package.json` 프론트 명령 알림, `workflow-plan`의 규칙 읽기 시점·`react.md` 적용 범위 문장, `tools/init-test/fe-*.sh`. `common.md`가 `tv=4`가 되어 이미 깐 프로젝트는 다시 실행하면 `업데이트`를 묻는다는 문장 (FE-10)
 
-### Phase 4. 코드 정리 및 리뷰 — 진행 (50%)
+### Phase 4. 코드 정리 및 리뷰 — 완료 (100%)
 - [V] 4.1 `/simplify`로 변경 코드 정리
-- [ ] 4.2 `/code-review medium`으로 리뷰 후 선택한 지적 사항 반영
+- [V] 4.2 `/code-review medium`으로 리뷰 후 선택한 지적 사항 반영
 
 ## 6. 완료 기준 (Definition of Done)
 - [ ] DoD-1 `fe-fixtures.sh`가 샘플 8개(fe1~fe8)를 커밋과 Claude Code 확인용 파일까지 만들고, fe8의 `common.md`가 `tv=3`이며, `.wf-fixture` 없는 같은 이름 디렉토리는 지우지 않는다 (확인: 테스트 1.1)
@@ -191,6 +193,8 @@
 | 2026-12-01 13:17:22 | 항목 | 3.4 완료 — plugin.json·marketplace.json(metadata·plugins[]) 1.16.0, CHANGELOG 맨 위 [1.16.0] 절(추가: react.md 27개·typescript.md 4개·감지 근거·Next.js와 하위 package.json 알림·fe-*.sh / 변경: 두 질문, common.md tv=4로 다시 실행하면 업데이트를 묻는다는 문장, workflow-plan 규칙 읽기 시점·적용 범위 문장) (검증: DoD-8 명령 — 1.16.0 marketplace 2·plugin 1, 첫 절 1.16.0, 절 안 업데이트 문장 / test-templates.sh 통과 88·실패 0) |
 | 2026-12-01 13:17:22 | Phase | Phase 3 완료 (4/4) |
 | 2026-12-01 13:21:09 | 항목 | 4.1 완료 — simplify(관점 4개): fe-run.sh 단계별 claude 명령 두 개를 프롬프트 배열 하나로, 출력 경로 변수·$SECONDS, MSYS_NO_PATHCONV를 위에서 한 번 export하고 pwd -W와의 관계를 주석으로. fe-fixtures.sh 샘플 이름을 samples 한 곳에서만(메인 루프가 start 호출), fe1·fe8 공통 boot_vite_base, 1.15.0 스택 old_stacks 한 곳, 기록 파일 version을 f2fcbde plugin.json에서 읽음. 미반영: w()·git config 프로세스 수(드문 실행이라 이득 작음), 동시 실행 카운터 방식, MSYS2_ARG_CONV_EXCL로 바꾸기(검증된 방식 유지) (검증: 새 빌더 샘플이 이전과 파일·커밋 제목 같음, .wf-fixture 없는 디렉토리 exit 1, fe7 preview·apply(--continue) 실행) |
+| 2026-12-01 14:01:24 | 항목 | 4.2 완료 — code-review medium: 지적 6건(모두 nit), 반영 5건 — fe-run.sh 실패 샘플이 있으면 exit 1(#1), apply는 샘플을 만든 뒤의 preview가 마지막 실행일 때만(#2), 기본 목록은 .wf-fixture가 있는 디렉토리만·없으면 오류(#3), FE_RUN_JOBS는 1 이상 정수(#4), fe-fixtures.sh 샘플 삭제 때 표시 파일을 마지막에(#5) (미반영: #6 표시 파일을 커밋에서 빼기 — 결정 #4) (검증: 가짜 claude로 기본 목록·실패 exit 1·JOBS four/0 exit 2·apply preview 뒤 실행·rerun 뒤와 preview 없음은 건너뜀·빈 fixtures 오류, 가짜 rm으로 삭제 중간 실패 시 표시 파일 유지 후 다시 실행 성공. 첫 시험에서 PATH 설정 실수로 scratchpad 샘플 7개 preview가 실제 claude로 실행됨 — 쓰기 없음) |
+| 2026-12-01 14:01:24 | Phase | Phase 4 완료 (2/2) |
 
 ## 9. 리뷰 결과
 
