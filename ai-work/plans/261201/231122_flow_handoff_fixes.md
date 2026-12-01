@@ -6,13 +6,13 @@
 | 작업 브랜치 | `fix/flow-handoff` |
 | 커밋 방식 | 자동 |
 | 이슈 | - |
-| 작업상태 | 진행 |
-| 전체진행률 | 73% (19/26) |
-| 최종 갱신 | 2026-12-02 00:28:22 |
+| 작업상태 | 완료 |
+| 전체진행률 | 100% (26/26) |
+| 최종 갱신 | 2026-12-02 00:30:36 |
 
 ## 진행률
 
-`[■■■■■■■□□□] 73%`
+`[■■■■■■■■■■] 100%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -128,6 +128,8 @@
 | 11 | 2026-12-02 00:24:40 | do · 7.2 | code-review 중요 지적 중 반영할 것 (#2 status 미결 grep의 `\(` PowerShell 오류, #3 `진행중 (50%)` 꼬리 중복, #1 범위 없는 대화 지시가 `이번 … 만`으로 빠짐) | #2(추천) / #3 / #1 (HF-07과 충돌) | #2, #3, #1 | #1은 HF-07 변경 — 범위 없는 행은 `이후 계속`. #3은 HF-11 보완(`진행중`·`완료됨`도 꼬리) |
 | 12 | 2026-12-02 00:24:40 | do · 7.2 | code-review nit 중 반영할 것 (1/2) | #5 init 브랜치 섹션 판정(추천) / #4 정리 대상 없음 오판 / #8 상대 exec-path | #5, #4, #8 | 결정 #8(묶음 전체 [V])은 그대로 |
 | 13 | 2026-12-02 00:24:40 | do · 7.2 | code-review nit 중 반영할 것 (2/2) | #9 init-run.sh 종료 코드(추천) / #6 init·plan 안내 불일치 (HF-01·결정 #7과 충돌) / #7 중첩 PowerShell 인코딩 (발생 조건 없음으로 봄) | #9, #6, #7 | #6은 init 안내 문구 보완(합치기 안내·결정 #7 유지). #7은 cp949 바깥 셸에서 깨짐을 재현해 반영 |
+| 14 | 2026-12-02 00:29:50 | do · DoD-6 | DoD-6: HF-03~HF-10, HF-12와 E2E가 다루지 않는 HF-01·HF-02 규칙이 커맨드·agent·skill·템플릿에 들어갔나요? | 충족 — [V]로 표시 / 미충족 — 수정 작업항목 추가 / 나중에 확인 ([ ] 유지) | 충족 — [V]로 표시 | 근거: 1.2·2.1~2.4·3.1~3.4·4.1~4.2 이력, code-review 반영 9건 |
+| 15 | 2026-12-02 00:29:50 | do · DoD-7 | DoD-7: status·roadmap·do·usecase-do의 다음 커맨드·미결·회귀 판정이 같은 기준을 쓰나요? | 충족 — [V]로 표시 / 미충족 — 수정 작업항목 추가 / 나중에 확인 ([ ] 유지) | 충족 — [V]로 표시 | usecase 예외 정의를 한곳으로 모으는 구조 정리는 후속 |
 
 ### 설계안 비교
 | 안 | 요약 | 변경 파일 | 장점 | 단점 / 리스크 | 작업량 | 성립 전제 |
@@ -199,13 +201,13 @@
 - [V] 7.2 `/code-review medium`으로 리뷰 후 선택한 지적 사항 반영
 
 ## 6. 완료 기준 (Definition of Done)
-- [ ] DoD-1 `run-bash.ps1`이 Git Bash를 찾아 스크립트를 실행하고 인자와 종료 코드를 그대로 전달하며, `System32`·`WindowsApps`의 bash는 고르지 않고, 찾지 못하면 `bash 없음`과 종료 코드 127을 낸다 (확인: 명령 powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-bash-test/test.ps1)
-- [ ] DoD-2 `plan-progress.sh --fix`가 `### Phase 1. 통계 — 완료율 계산 (100%)` 같은 제목의 이름을 지우지 않고 상태를 붙이며, 기존 진행 표시 계산은 그대로다 (확인: 명령 bash tools/plan-progress-test/test.sh)
-- [ ] DoD-3 init 직후 추천안대로 plan을 실행하면 작업 브랜치에 CLAUDE.md, `.claude/rules/workflow/`, `.claude/workflow-init.yaml`이 있고, init 완료 보고가 `다음: /workflow:workflow-plan <요구사항>` 줄로 끝난다 (확인: 테스트 5.2)
-- [ ] DoD-4 Bash 도구가 없는 `claude -p` 세션에서 plan·do가 진행 표시 스크립트를 첫 시도에 `run-bash.ps1`로 실행한다 (확인: 테스트 5.2)
-- [ ] DoD-5 기존 시험이 통과한다 (확인: 명령 bash tools/codex-test/test-run.sh && bash tools/init-test/test-templates.sh)
-- [ ] DoD-6 HF-03~HF-10, HF-12의 규칙과, E2E가 다루지 않는 HF-01(status 알림, plan의 빠지는 파일·섹션 안내)·HF-02(review의 Codex 분기, 실행 정책 차단 사유)의 규칙이 해당 커맨드·agent·skill·템플릿에 들어갔다 (확인: 사용자)
-- [ ] DoD-7 같은 계획서 상태에서 status, roadmap, do, usecase-do의 다음 커맨드·미결·회귀 판정이 같은 기준을 쓴다. 대조할 조건: `workflow-do` 준비 3번의 미결 표현 목록과 리뷰 조치 표현, `이전 문서`로 교체된 usecase, 마지막 실행이 `브랜치 불일치`인 UC, 확인 방법이 `usecase`에서 바뀐 기준, `취소` 업무(roadmap). 커맨드 역할에 따라 의도한 차이(예: 보류한 미결만 남았을 때 do는 마지막 줄을 쓰지 않음)는 그대로 둔다 (확인: 사용자)
+- [V] DoD-1 `run-bash.ps1`이 Git Bash를 찾아 스크립트를 실행하고 인자와 종료 코드를 그대로 전달하며, `System32`·`WindowsApps`의 bash는 고르지 않고, 찾지 못하면 `bash 없음`과 종료 코드 127을 낸다 (확인: 명령 powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-bash-test/test.ps1)
+- [V] DoD-2 `plan-progress.sh --fix`가 `### Phase 1. 통계 — 완료율 계산 (100%)` 같은 제목의 이름을 지우지 않고 상태를 붙이며, 기존 진행 표시 계산은 그대로다 (확인: 명령 bash tools/plan-progress-test/test.sh)
+- [V] DoD-3 init 직후 추천안대로 plan을 실행하면 작업 브랜치에 CLAUDE.md, `.claude/rules/workflow/`, `.claude/workflow-init.yaml`이 있고, init 완료 보고가 `다음: /workflow:workflow-plan <요구사항>` 줄로 끝난다 (확인: 테스트 5.2)
+- [V] DoD-4 Bash 도구가 없는 `claude -p` 세션에서 plan·do가 진행 표시 스크립트를 첫 시도에 `run-bash.ps1`로 실행한다 (확인: 테스트 5.2)
+- [V] DoD-5 기존 시험이 통과한다 (확인: 명령 bash tools/codex-test/test-run.sh && bash tools/init-test/test-templates.sh)
+- [V] DoD-6 HF-03~HF-10, HF-12의 규칙과, E2E가 다루지 않는 HF-01(status 알림, plan의 빠지는 파일·섹션 안내)·HF-02(review의 Codex 분기, 실행 정책 차단 사유)의 규칙이 해당 커맨드·agent·skill·템플릿에 들어갔다 (확인: 사용자)
+- [V] DoD-7 같은 계획서 상태에서 status, roadmap, do, usecase-do의 다음 커맨드·미결·회귀 판정이 같은 기준을 쓴다. 대조할 조건: `workflow-do` 준비 3번의 미결 표현 목록과 리뷰 조치 표현, `이전 문서`로 교체된 usecase, 마지막 실행이 `브랜치 불일치`인 UC, 확인 방법이 `usecase`에서 바뀐 기준, `취소` 업무(roadmap). 커맨드 역할에 따라 의도한 차이(예: 보류한 미결만 남았을 때 do는 마지막 줄을 쓰지 않음)는 그대로 둔다 (확인: 사용자)
 
 ## 7. 리스크 및 고려사항
 - 이 세션이 실행하는 커맨드는 설치된 플러그인(1.16.0)이다. 이 계획의 변경은 저장소 소스(1.18.0 → 1.19.0)에 하고, 설치본에는 플러그인을 업데이트해야 반영된다. E2E(5.2)는 `--plugin-dir`로 저장소 소스를 쓴다.
@@ -255,6 +257,14 @@
 | 2026-12-02 00:28:22 | 계획 변경 | code-review 반영으로 HF-07 변경 — 범위가 적히지 않은 대화 지시 행은 `이번 … 만`이 아니라 `이후 계속`으로 봄(기존 계획서의 지속 지시 보존, 결정 #11). 요구사항 문서 HF-07 반영 표시를 `일부 반영`으로. init 안내에 합치지 않고 plan을 시작해도 된다는 문장 보완(HF-01 합치기 안내·결정 #7 유지, 결정 #13) |
 | 2026-12-02 00:28:22 | 항목 | 7.2 완료 — code-review: 지적 9건(중요 3·nit 6), 반영 9건. #1 범위 없는 대화 지시는 `이후 계속`(템플릿·do·plan-review·README·CHANGELOG), #2 status 미결 grep 괄호를 `'('`·`')'`로(bash·PowerShell 같은 112줄 확인), #3 `진행중`·`완료됨`·`대기중` 꼬리 인식과 시험 1건, #4 정리 묶음 첫 단계에 비슷한 요소가 있으면 `대상 없음` 대신 확인 필요, #5 CLAUDE.md 섹션은 그 파일 diff로, #6 init 안내 보완, #7 래퍼 호출 8곳·plan-review 2곳·README에 `[Console]::OutputEncoding = [Text.Encoding]::UTF8;` 앞붙임(cp949 바깥 셸에서 깨짐 재현·해결 확인), #8 드라이브 없는 exec-path는 PATH 후보로와 시험 1건, #9 init-run.sh 결과 없이 FLOW_MAX_S 초과 시 멈춤·claude 종료 코드·stderr 크기 요약. skill이 고친 파일 없음(스냅샷 대조). 검증: run-bash-test 15·plan-progress-test 23·codex-test 23·init-test 88 통과, `bash -n` |
 | 2026-12-02 00:28:22 | Phase | Phase 7 완료 (2/2) |
+| 2026-12-02 00:30:36 | 항목 | DoD-1 확인 — `powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-bash-test/test.ps1` 15건 통과 |
+| 2026-12-02 00:30:36 | 항목 | DoD-2 확인 — `bash tools/plan-progress-test/test.sh` 23건 통과(완료율 계산 이름 보존·기존 계산 사례 포함) |
+| 2026-12-02 00:30:36 | 항목 | DoD-3 확인 — 테스트 5.2: `feature/todo-due-date`에 CLAUDE.md·`.claude/rules/workflow/`·`.claude/workflow-init.yaml` 있음, init 완료 보고 마지막 줄 `다음: /workflow:workflow-plan <요구사항>` |
+| 2026-12-02 00:30:36 | 항목 | DoD-4 확인 — 테스트 5.2: Bash 도구 없는 세션에서 plan 1회·do 2회 진행 표시 스크립트를 첫 시도에 `run-bash.ps1`로 실행(7.2의 출력 인코딩 앞붙임은 E2E 뒤에 더함. cp949 바깥 셸 재현·해결은 따로 확인) |
+| 2026-12-02 00:30:36 | 항목 | DoD-5 확인 — codex-test 23·init-test 88 통과 |
+| 2026-12-02 00:30:36 | 항목 | DoD-6 확인 — 사용자 확인 |
+| 2026-12-02 00:30:36 | 항목 | DoD-7 확인 — 사용자 확인 |
+| 2026-12-02 00:30:43 | do 종료 | 완료 5건(5.2, 6.1, 6.2, 7.1, 7.2)·완료 기준 7건(DoD-1~7), 남음 0건 / 변경 파일 21개 / run-bash-test 15·plan-progress-test 23·codex-test 23·init-test 88 통과, E2E s7-3~s7-5 통과 / 계획 변경 1건·결정 7건 추가(#9~#15) / 커밋 5회 / 미커밋: 없음 |
 
 ## 9. 리뷰 결과
 
