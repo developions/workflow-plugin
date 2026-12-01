@@ -20,6 +20,21 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 
 ---
 
+## [1.16.0] - 2026-12-01
+
+### 추가
+- `workflow-init`: React·TypeScript 규칙 템플릿. 지원 스택이 9개(`common`, `git`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`, `react`, `typescript`)가 된다. (요구사항 `ai-work/requirements/workflow-init-react.md`)
+  - `react.md`(tv=1, 규칙 27개): 렌더링·Hooks·Effect, API 호출(실패 판정·공통 클라이언트), 보안(`dangerouslySetInnerHTML`, URL 스킴, 환경 변수 비밀 값, 토큰 저장, CSRF, 로그), 접근성. 본문 첫머리의 적용 범위 문장으로 JSP 화면용 스크립트·빌드 설정 파일에는 적용하지 않는다.
+  - `typescript.md`(tv=1, 규칙 4개): 외부 데이터 확인, `@ts-ignore` 금지(이유를 적은 `@ts-expect-error`는 허용 — Google TypeScript Style Guide와 다른 선택), `strict`, 처리하지 않은 Promise.
+  - 감지: `react`는 어느 `package.json`이든 의존성 키가 정확히 `react`일 때, `typescript`는 tsconfig가 있는 디렉토리 아래 앱 소스 `*.ts`·`*.tsx`가 있을 때(`*.d.ts`·`*.config.ts`만 있으면 감지하지 않음).
+- `workflow-init` 알림: Next.js 의존성(전용 규칙 없음), 하위 디렉토리 `package.json`의 프론트 명령(`build`·`test`·`lint`·`typecheck`. CLAUDE.md에 넣지 않음).
+- `tools/init-test/fe-fixtures.sh`·`fe-run.sh`: React·TypeScript 시나리오 샘플 8개를 만들고 `workflow-init`을 `preview`·`apply`·`rerun` 단계로 `claude -p` 실행한다.
+
+### 변경
+- `workflow-init`: 스택 질문을 백엔드(Java·MyBatis·JSP·eGovFrame)와 프론트엔드(React·TypeScript) 두 질문으로 나눠 한 번에 묻는다. (질문당 선택지가 4개까지라서)
+- `workflow-init` `common.md`(tv=4): COMMON-002의 먼저 읽을 규칙 파일 목록에 `react.md`·`typescript.md`. `common.md`의 `tv`가 오르므로, 이미 깐 프로젝트는 다시 실행하면 `common.md` `업데이트`를 묻고 새로 감지된 React·TypeScript도 묻는다.
+- `workflow-plan`: `paths` 규칙은 맞는 파일을 Read·Write·Edit할 때 읽히고 새 파일은 Write가 끝난 뒤 읽히므로 계획 단계에서 규칙 파일을 직접 읽는다. `react.md`는 `paths`가 넓어 적용 범위 문장으로 영향 범위 파일에 걸리는지 판단한다.
+
 ## [1.15.0] - 2026-11-30
 
 ### 변경

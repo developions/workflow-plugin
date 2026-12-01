@@ -62,7 +62,7 @@
 
 - R-16. **선택값**: 프로젝트마다 다른 부분은 정해진 선택지 중 하나로만 고른다. 자유 문장은 받지 않는다. (자유 문장이 필요한 규칙은 `프로젝트 추가 규칙`에 쓴다)
   - 선택지 값은 공백 없는 영문 토큰이다. 화면에 보일 이름은 따로 둔다. (조건 문법이 공백으로 조건을 나누기 때문이다)
-  - 1.10.0 선택값과 딸린 스택: `java`(8/11/17/21/25, Java), `boot`(none/2/3, Spring Boot), `persistence-ns`(javax/jakarta, JPA), `egov`(none/4, eGovFrame), `build`(maven/gradle, Java), `package-style`(layer/feature, Java), `spring-config`(none/xml/java, Spring Framework), `ts-enum`(enum/union, TypeScript), `commit-format`(conventional/project), `branch-format`(default/project), `tools`(checkstyle·spotless·pmd·eslint·prettier·stylelint 중 감지된 것의 목록)
+  - 1.10.0 선택값과 딸린 스택: `java`(8/11/17/21/25, Java), `boot`(none/2/3, Spring Boot), `persistence-ns`(javax/jakarta, JPA), `egov`(none/4, eGovFrame), `build`(maven/gradle, Java), `package-style`(layer/feature, Java), `spring-config`(none/xml/java, Spring Framework), `ts-enum`(enum/union, TypeScript — 1.16.0에서 `ai-work/requirements/workflow-init-react.md` FE-03으로 뺌), `commit-format`(conventional/project), `branch-format`(default/project), `tools`(checkstyle·spotless·pmd·eslint·prettier·stylelint 중 감지된 것의 목록)
   - **스택과 선택값**: 딸린 스택이 꺼져 있으면 그 선택값은 `none`(또는 없음)으로 본다. rules 파일은 켠 스택의 것만 만든다. (예: Spring Boot 스택을 끄면 `boot=3`이 감지돼도 Boot 문장을 그리지 않는다. eGovFrame 스택을 켜야 `egov.md`를 만든다)
   - **선택지 밖의 감지값**(예: Java 7, Boot 1.x): 가장 가까운 선택지를 추천해 묻고, 감지값과 함께 `decisions`에 남긴다. (감지하는 업무 04의 일)
   - 선택값 이름·선택지·딸린 스택과 스택 이름(토큰)은 업무 01이 확정한다. 렌더러가 조건 판정과 "딸린 스택이 꺼지면 `none`"을 적용하기 때문이다. 뒤 업무가 새 선택값이 필요하면 로드맵 수정으로 01의 약속을 바꾼다.
@@ -275,7 +275,7 @@
 | `mybatis.md` | MyBatis 3 공식 문서, MyBatis-Spring 문서 | `${}` 금지(정렬 컬럼은 허용 목록으로), namespace는 Mapper FQCN, `<where>`/`<if>`/`<foreach>` 사용, `SELECT *` 금지, resultMap 사용 기준 |
 | `jpa.md` | Hibernate ORM User Guide, Spring Data JPA Reference, Spring Boot Reference | 연관관계 LAZY 명시, `open-in-view` 끄기, N+1은 fetch join이나 `@EntityGraph`로, `@Enumerated(STRING)`, 운영 `ddl-auto`는 validate/none, setter 지양 |
 | `jsp.md` | Jakarta Standard Tag Library 명세, OWASP XSS Prevention Cheat Sheet | 스크립틀릿 금지, 출력은 `<c:out>`/`fn:escapeXml`, 공통 레이아웃 include, inline script 대신 JS 파일 |
-| `typescript.md` | TypeScript Handbook, typescript-eslint 설정(strict), Google TypeScript Style Guide | `strict` 사용, `any` 대신 `unknown`, export 함수의 반환 타입 명시, enum/union(선택값) |
+| `typescript.md` | TypeScript Handbook, typescript-eslint 설정(strict), Google TypeScript Style Guide | `strict` 사용, `any` 대신 `unknown`. 1.16.0의 `typescript.md`는 `ai-work/requirements/workflow-init-react.md`(FE-02 규칙, FE-03 넣지 않는 것)를 따른다 |
 
 ## 7. 테스트
 

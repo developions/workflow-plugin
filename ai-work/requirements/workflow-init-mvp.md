@@ -78,6 +78,7 @@
   - (구현하며 더함) eGovFrame 5.x 이상(`org.egovframe.rte` groupId에 하이픈 artifactId `egovframe-rte-*`, 버전 5.x)은 4.x와 import 패키지가 같아 import만으로는 가를 수 없다. 의존성 버전으로 가르고 5.x는 알림만 한다. 빌드 도구 없이 `WEB-INF/lib`에 jar를 두는 프로젝트는 jar 파일 이름의 버전을 근거로 쓴다.
 
 - M-13. 감지된 스택을 AskUserQuestion(multiSelect)으로 확인받는다. 선택지는 감지된 것만이고(eGovFrame은 한 버전만 선택지에 오르므로 최대 4개라 질문 하나로 된다), 질문 본문에 모두 고르기를 추천한다고 적는다. 감지된 스택이 하나뿐이면 선택지가 2개 이상이어야 하므로 `<스택> 규칙 깔기 (Recommended)` / `깔지 않음`으로 묻는다. `common`은 묻지 않고 항상 깐다. (1.12.0부터 `git`도 같다) 감지된 스택이 하나도 없으면 `common.md`만 깔지 묻는다.
+  - (1.16.0) React·TypeScript가 더해져 감지 스택이 최대 6개가 되므로 “최대 4개라 질문 하나로 된다”가 맞지 않게 됐다. 백엔드·프론트엔드 두 질문으로 나눈다. `ai-work/requirements/workflow-init-react.md` FE-07
 - M-14. **명령 감지**: 빌드 도구별로 정한 규칙으로 빌드·테스트·단일 테스트·lint·로컬 실행 명령을 찾는다. (Maven Wrapper/Maven, Gradle Wrapper/Gradle, `package.json` scripts의 `build`·`test`·`lint`·`start`/`dev`) 감지 규칙 표는 업무 01이 정한다. 찾지 못한 것은 `(미정)`이다.
 - M-15. **git 형식 감지**: `git log --format=%s -30`으로 커밋 제목 형식을, 브랜치 목록으로 브랜치 명명을 짐작한다. 짐작한 형식을 추천으로, 기본값(Conventional Commits, `<type>/<summary>`)을 다른 선택지로 묻는다. 관례가 보이지 않으면 묻지 않고 기본값을 쓴다.
 - M-16. 명령에 비밀 값(비밀번호, 토큰, 접속 문자열의 계정)이 들어 있으면 그 부분을 `<비밀 값>`으로 바꿔 쓰고 알린다.
@@ -194,7 +195,7 @@
 
 | 단계 | 넣을 것 | 원래 요구 항목 |
 |------|---------|----------------|
-| 1.11 | 템플릿 추가(`spring-boot`, `spring-framework`, `jpa`, `typescript`). `workflow-plan-review`에 `프로젝트 규칙` 관점(지적에 규칙 ID) | R-37 나머지 행, R-55 |
+| 1.11 | 템플릿 추가(`spring-boot`, `spring-framework`, `jpa`, `typescript`(→ 1.16.0에서 `react`와 함께 `ai-work/requirements/workflow-init-react.md`로 옮김)). `workflow-plan-review`에 `프로젝트 규칙` 관점(지적에 규칙 ID) | R-37 나머지 행, R-55 |
 | 1.12 | 예외 등록을 커맨드로(규칙 ID·범위·이유), 기존 코드 다수 위반이면 "새 코드부터 적용" 안내 | R-13, R-34, R-43 |
 | 1.13 | 필수 검사 게이트: `명령` 섹션에 필수 표시, `workflow-do`가 통과를 확인한 뒤에만 `[V]` | (AX 검토 지적 #7), R-14 일부 |
 | 필요할 때 | 선택값과 조건 렌더링, 관리 블록·해시·`kept`, 수정 모드 지시 | R-07~R-11, R-16~R-26, R-48~R-53, R-03 |
