@@ -6,13 +6,13 @@
 | 작업 브랜치 | `feat/workflow-init-react` |
 | 커밋 방식 | 자동 |
 | 이슈 | - |
-| 작업상태 | 대기 |
-| 전체진행률 | 0% (0/13) |
-| 최종 갱신 | 2026-12-01 00:45:19 |
+| 작업상태 | 진행 |
+| 전체진행률 | 15% (2/13) |
+| 최종 갱신 | 2026-12-01 10:59:47 |
 
 ## 진행률
 
-`[□□□□□□□□□□] 0%`
+`[■□□□□□□□□□] 15%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -126,6 +126,8 @@
 |---|------|------|------|--------|------|------|
 | 1 | 2026-12-01 00:44:41 | plan | 출처 원문을 확인했더니 규칙 초안과 다를 때 초안을 어디까지 고칠까요? | 출처만 고침, 뜻이 바뀌면 물음(추천) / 원문에 맞게 규칙 문장도 고침 / 근거 없는 규칙은 뺌 | 출처만 고침, 뜻이 바뀌면 물음 | 업무 파일 `정하지 않은 것` 3번. 작업항목 1.1·1.2, 리스크 |
 | 2 | 2026-12-01 00:44:41 | plan | 업무 03에 넘길 규칙 ID별 출처 확인 결과를 어디에 둘까요? | 계획서 옆 별도 파일(추천) / 02가 README 출처 표에 직접 씀 / 저장소 밖 파일 | 계획서 옆 별도 파일 | 업무 파일 `정하지 않은 것` 2번. `ai-work/plans/261201/004519_init_react_templates_sources.md` |
+| 3 | 2026-12-01 10:53:53 | do · 1.1 | KWCAG 2.2 원문을 WebFetch로 열지 못했습니다(wa.or.kr 등 연결 끊김). 어떻게 할까요? | Chrome으로 원문 확인(추천) / 이름만 남김 (2차 출처 확인) / 출처에서 뺌 | Chrome으로 원문 확인 | Chrome 확장이 연결되지 않아 로컬 Playwright 브라우저로 kwacc.or.kr 인증 안내를 엶. 결과 파일 `KWCAG 2.2` |
+| 4 | 2026-12-01 10:57:58 | do · 1.1 | 지침 본문은 kwacc.or.kr의 PDF(`WA_품질인증심사_세부지표(KWCAG2.2).pdf`)로만 볼 수 있습니다. 내려받아 검사 항목을 확인할까요? | 받지 않고 이름만 출처로(추천) / PDF를 내려받아 확인 | PDF를 내려받아 확인 | scratchpad에 받음(약 408KB, 29쪽). 검사 항목 1·10·11·28·29를 REACT-040·041 근거로 씀 |
 
 ### 설계안 비교
 대안 없음: 파일 구성(M-07, 문서 FE-01), `paths`(문서 2장 B·C), 규칙 초안(FE-01·02)과 넣지 않을 것(FE-03)이 요구사항에 정해져 있고, 규칙 줄 형식·ID 번호·출처 괄호는 기존 템플릿(`java.md`, `jsp.md`, `common.md`) 관례를 따르므로 구현 방법이 하나다.
@@ -153,9 +155,9 @@
 
 ## 5. 작업 항목
 
-### Phase 1. 출처 원문 확인 — 대기 (0%)
-- [ ] 1.1 `react.md` 초안 27행의 출처를 원문으로 확인하고 결과 파일 `ai-work/plans/261201/004519_init_react_templates_sources.md`를 만든다. 초안 행마다 문서 이름, URL, 확인 날짜, 근거 절, 버전·라이선스를 적는다. 대상: react.dev(Components and Hooks must be pure, React calls Components and Hooks, Rules of Hooks, `useRef`, `useState`, `use`, Rendering Lists, Preserving and Resetting State, Queueing a Series of State Updates, You Might Not Need an Effect, Choosing the State Structure, Removing Effect Dependencies, Synchronizing with Effects, `useEffect`, react-dom common components), eslint-plugin-react-hooks 규칙 이름(`purity`·`refs`·`immutability`·`static-components`·`rules-of-hooks`·`exhaustive-deps`·`set-state-in-effect`), Fetch 표준 `Response.ok`, axios `validateStatus`, OWASP(XSS Prevention, Mass Assignment, HTML5 Security, Session Management, Logging), Vite Env Variables and Modes, CRA Adding Custom Environment Variables, Spring Security CSRF(JavaScript Applications), WCAG 2.2(H91, 4.1.3), KWCAG 2.2, eslint-plugin-jsx-a11y. 문서 5장 `확인하지 못한 것` 4건(디지털포용법 조문, OWASP Session Management의 `sessionStorage` 문장, `dangerouslySetInnerHTML` 경고 원문, Vite React TS 템플릿 `build` 스크립트)의 결과도 적는다. 원문이 초안과 다르면 결과 파일에 다른 점을 적고, 출처 표기만 고칠 것인지 규칙 뜻을 바꿔야 하는지 나눈다. 뜻을 바꿔야 하면 그 규칙마다 사용자에게 묻는다. 확인되지 않은 문서는 출처에서 빼고, 근거가 남지 않는 규칙은 `workflow 기준`으로 둔다. (결정 #1) (전제: 문서 5장)
-- [ ] 1.2 `typescript.md` 초안 4행의 출처를 원문으로 확인하고 같은 결과 파일에 더한다. 대상: TS Handbook(Narrowing, Type Assertions, Non-null Assertion), TS 3.9 릴리스 노트(`@ts-expect-error`), TSConfig Reference(`strict`), Google TypeScript Style Guide(`any`, assertions, `@ts-ignore`·`@ts-expect-error`·`@ts-nocheck`), typescript-eslint `ban-ts-comment`·`no-floating-promises`(기본 옵션 포함). Google 가이드와 다르게 `@ts-expect-error`를 허용한다는 것을 업무 03이 README 출처 표에 옮길 수 있게 결과 파일에 적는다. 다른 점의 처리는 1.1과 같다. (결정 #1) (전제: 문서 5장)
+### Phase 1. 출처 원문 확인 — 완료 (100%)
+- [V] 1.1 `react.md` 초안 27행의 출처를 원문으로 확인하고 결과 파일 `ai-work/plans/261201/004519_init_react_templates_sources.md`를 만든다. 초안 행마다 문서 이름, URL, 확인 날짜, 근거 절, 버전·라이선스를 적는다. 대상: react.dev(Components and Hooks must be pure, React calls Components and Hooks, Rules of Hooks, `useRef`, `useState`, `use`, Rendering Lists, Preserving and Resetting State, Queueing a Series of State Updates, You Might Not Need an Effect, Choosing the State Structure, Removing Effect Dependencies, Synchronizing with Effects, `useEffect`, react-dom common components), eslint-plugin-react-hooks 규칙 이름(`purity`·`refs`·`immutability`·`static-components`·`rules-of-hooks`·`exhaustive-deps`·`set-state-in-effect`), Fetch 표준 `Response.ok`, axios `validateStatus`, OWASP(XSS Prevention, Mass Assignment, HTML5 Security, Session Management, Logging), Vite Env Variables and Modes, CRA Adding Custom Environment Variables, Spring Security CSRF(JavaScript Applications), WCAG 2.2(H91, 4.1.3), KWCAG 2.2, eslint-plugin-jsx-a11y. 문서 5장 `확인하지 못한 것` 4건(디지털포용법 조문, OWASP Session Management의 `sessionStorage` 문장, `dangerouslySetInnerHTML` 경고 원문, Vite React TS 템플릿 `build` 스크립트)의 결과도 적는다. 원문이 초안과 다르면 결과 파일에 다른 점을 적고, 출처 표기만 고칠 것인지 규칙 뜻을 바꿔야 하는지 나눈다. 뜻을 바꿔야 하면 그 규칙마다 사용자에게 묻는다. 확인되지 않은 문서는 출처에서 빼고, 근거가 남지 않는 규칙은 `workflow 기준`으로 둔다. (결정 #1) (전제: 문서 5장)
+- [V] 1.2 `typescript.md` 초안 4행의 출처를 원문으로 확인하고 같은 결과 파일에 더한다. 대상: TS Handbook(Narrowing, Type Assertions, Non-null Assertion), TS 3.9 릴리스 노트(`@ts-expect-error`), TSConfig Reference(`strict`), Google TypeScript Style Guide(`any`, assertions, `@ts-ignore`·`@ts-expect-error`·`@ts-nocheck`), typescript-eslint `ban-ts-comment`·`no-floating-promises`(기본 옵션 포함). Google 가이드와 다르게 `@ts-expect-error`를 허용한다는 것을 업무 03이 README 출처 표에 옮길 수 있게 결과 파일에 적는다. 다른 점의 처리는 1.1과 같다. (결정 #1) (전제: 문서 5장)
 
 ### Phase 2. 템플릿 작성 — 대기 (0%)
 - [ ] 2.1 `react.md`를 만든다. (`4. 영향 범위`의 구성) 초안 한 행을 규칙 하나로 쓰고 `허용`은 규칙 문장 안의 예외로 쓴다. 규칙 끝 괄호에 1.1에서 확인한 출처의 짧은 이름과 린트 규칙 이름(예: `(Rendering Lists)`, `(Rules of Hooks, react-hooks rules-of-hooks)`, `(workflow 기준)`, 관련 COMMON 규칙 ID)을 적는다. (`jsp.md` 관례) `출처:` 줄에는 1.1에서 확인한 문서만 쓴다. 문서 2장 E(16.8~19 공통 문장, `use` 예외만), G(토큰·세션 ID 새 저장 금지, 공통 인증 모듈은 통과, 기존 저장 로직 변경은 `project.md`에 예외), H(같은 앱이 쓰는 방식, 선택값 없음), I(KWCAG 2.2·WCAG 2.2, `인증 대상` 문장 없음)와 FE-03의 넣지 않는 것을 지킨다. 좋은 예·나쁜 예는 필요한 규칙에만 짧게 붙인다. (M-10) `bash tools/init-test/test-templates.sh`에서 `react.md` 검사(100줄 이내, LF, frontmatter `paths`, 따옴표, 표시 줄, `tv`, 출처 줄, 없앤 규칙 줄, 접두어 `REACT`)가 모두 PASS인지 본다. (`typescript.md 없음` 실패는 2.2에서 풀린다)
@@ -188,3 +190,7 @@
 | 일시 | 구분 | 내용 |
 |------|------|------|
 | 2026-12-01 00:45:19 | 계획 | 작업계획서 생성 (Phase 2개, 작업항목 6개, 완료 기준 7개) · 리뷰 권장: 없음 |
+| 2026-12-01 10:47:42 | do 시작 | 범위: 전체 / 브랜치: feat/workflow-init-react / 기준 커밋: aa42317 / 진행률 0% (0/13) / 기준 상태: test-templates.sh 통과 70, 실패 2 (`react.md 없음`·`typescript.md 없음` — 2.1·2.2가 만들 파일, 기존 실패로 둠) |
+| 2026-12-01 10:59:47 | 항목 | 1.1 완료 — react.md 초안 27행 출처를 원문으로 확인, 결과 파일 작성 (문서 41개, 다른 점 D1~D17, 규칙 뜻 바꿀 곳 없음 — D1 Fetch 표준→MDN `Response.ok`, D2 axios 문서 이전 등 출처만 고침). 5장 `확인하지 못한 것` 4건 확인 (디지털포용법 제19·21·22조 맞음 — 조문은 follaw.co.kr 본). KWCAG 2.2는 kwacc.or.kr 심사 세부지표 PDF로 검사 항목 확인 (결정 #3·#4). 검증: 결과 파일의 규칙 ID 27개 |
+| 2026-12-01 10:59:47 | 항목 | 1.2 완료 — typescript.md 초안 4행 출처 확인, 결과 파일에 더함 (TS Handbook Narrowing·Everyday Types, TS 3.9 릴리스 노트, TSConfig `strict`, Google TS Style Guide, typescript-eslint `ban-ts-comment`·`no-floating-promises` v8.74.0). Google 가이드와 다른 `@ts-expect-error` 허용은 D11, `ignoreVoid` 기본값 `true`보다 엄격한 선택은 D10 — 규칙 뜻 유지 (결정 #1) |
+| 2026-12-01 10:59:47 | Phase | Phase 1 완료 (2/2) |
