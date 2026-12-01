@@ -1,4 +1,4 @@
-<!-- workflow-init: common tv=3 -->
+<!-- workflow-init: common tv=4 -->
 # 공통 코드 규칙
 
 출처: OWASP Cheat Sheet Series(SQL Injection Prevention, Cross Site Scripting Prevention, Authorization, Cross-Site Request Forgery Prevention, Mass Assignment, Password Storage, Input Validation, File Upload, Unvalidated Redirects and Forwards, Error Handling, Logging, Secrets Management), OWASP Top 10 2025, Spring Framework Reference(Using @Transactional, Rollback Rules, @InitBinder), workflow 기준
@@ -8,7 +8,7 @@
 ## 적용 범위
 
 - **COMMON-001** 이 규칙들은 새로 쓰거나 고치는 코드에 적용한다. 기존 코드를 규칙에 맞추려고 요청 범위 밖의 코드를 고치지 않는다.
-- **COMMON-002** 파일을 새로 만들거나 고치기 전에, 그 파일 종류에 해당하는 `.claude/rules/workflow/` 규칙 파일(`java.md`, `mybatis.md`, `jsp.md`, `egov3.md`, `egov4.md` 중 있는 것)을 먼저 읽는다. MyBatis 매핑 XML(`<mapper namespace=`가 있는 파일)은 이름·경로가 `mybatis.md`의 `paths`에 맞지 않아도 `mybatis.md`를 읽는다.
+- **COMMON-002** 파일을 새로 만들거나 고치기 전에, 그 파일 종류에 해당하는 `.claude/rules/workflow/` 규칙 파일(`java.md`, `mybatis.md`, `jsp.md`, `egov3.md`, `egov4.md`, `react.md`, `typescript.md` 중 있는 것)을 먼저 읽는다. MyBatis 매핑 XML(`<mapper namespace=`가 있는 파일)은 이름·경로가 `mybatis.md`의 `paths`에 맞지 않아도 `mybatis.md`를 읽는다.
 - **COMMON-003** `(새 파일)`이 붙은 규칙은 새로 만드는 파일에만 적용한다. 기존 파일을 고칠 때는 그 파일이 이미 쓰는 방식을 따른다. 표시가 없는 규칙은 새로 쓰거나 고치는 메서드·SQL 문·화면 블록 단위로 적용한다.
 
 ## 보안

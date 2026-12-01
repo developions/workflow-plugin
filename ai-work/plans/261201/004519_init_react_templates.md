@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 15% (2/13) |
-| 최종 갱신 | 2026-12-01 10:59:47 |
+| 전체진행률 | 46% (6/13) |
+| 최종 갱신 | 2026-12-01 11:03:22 |
 
 ## 진행률
 
-`[■□□□□□□□□□] 15%`
+`[■■■■□□□□□□] 46%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -159,11 +159,11 @@
 - [V] 1.1 `react.md` 초안 27행의 출처를 원문으로 확인하고 결과 파일 `ai-work/plans/261201/004519_init_react_templates_sources.md`를 만든다. 초안 행마다 문서 이름, URL, 확인 날짜, 근거 절, 버전·라이선스를 적는다. 대상: react.dev(Components and Hooks must be pure, React calls Components and Hooks, Rules of Hooks, `useRef`, `useState`, `use`, Rendering Lists, Preserving and Resetting State, Queueing a Series of State Updates, You Might Not Need an Effect, Choosing the State Structure, Removing Effect Dependencies, Synchronizing with Effects, `useEffect`, react-dom common components), eslint-plugin-react-hooks 규칙 이름(`purity`·`refs`·`immutability`·`static-components`·`rules-of-hooks`·`exhaustive-deps`·`set-state-in-effect`), Fetch 표준 `Response.ok`, axios `validateStatus`, OWASP(XSS Prevention, Mass Assignment, HTML5 Security, Session Management, Logging), Vite Env Variables and Modes, CRA Adding Custom Environment Variables, Spring Security CSRF(JavaScript Applications), WCAG 2.2(H91, 4.1.3), KWCAG 2.2, eslint-plugin-jsx-a11y. 문서 5장 `확인하지 못한 것` 4건(디지털포용법 조문, OWASP Session Management의 `sessionStorage` 문장, `dangerouslySetInnerHTML` 경고 원문, Vite React TS 템플릿 `build` 스크립트)의 결과도 적는다. 원문이 초안과 다르면 결과 파일에 다른 점을 적고, 출처 표기만 고칠 것인지 규칙 뜻을 바꿔야 하는지 나눈다. 뜻을 바꿔야 하면 그 규칙마다 사용자에게 묻는다. 확인되지 않은 문서는 출처에서 빼고, 근거가 남지 않는 규칙은 `workflow 기준`으로 둔다. (결정 #1) (전제: 문서 5장)
 - [V] 1.2 `typescript.md` 초안 4행의 출처를 원문으로 확인하고 같은 결과 파일에 더한다. 대상: TS Handbook(Narrowing, Type Assertions, Non-null Assertion), TS 3.9 릴리스 노트(`@ts-expect-error`), TSConfig Reference(`strict`), Google TypeScript Style Guide(`any`, assertions, `@ts-ignore`·`@ts-expect-error`·`@ts-nocheck`), typescript-eslint `ban-ts-comment`·`no-floating-promises`(기본 옵션 포함). Google 가이드와 다르게 `@ts-expect-error`를 허용한다는 것을 업무 03이 README 출처 표에 옮길 수 있게 결과 파일에 적는다. 다른 점의 처리는 1.1과 같다. (결정 #1) (전제: 문서 5장)
 
-### Phase 2. 템플릿 작성 — 대기 (0%)
-- [ ] 2.1 `react.md`를 만든다. (`4. 영향 범위`의 구성) 초안 한 행을 규칙 하나로 쓰고 `허용`은 규칙 문장 안의 예외로 쓴다. 규칙 끝 괄호에 1.1에서 확인한 출처의 짧은 이름과 린트 규칙 이름(예: `(Rendering Lists)`, `(Rules of Hooks, react-hooks rules-of-hooks)`, `(workflow 기준)`, 관련 COMMON 규칙 ID)을 적는다. (`jsp.md` 관례) `출처:` 줄에는 1.1에서 확인한 문서만 쓴다. 문서 2장 E(16.8~19 공통 문장, `use` 예외만), G(토큰·세션 ID 새 저장 금지, 공통 인증 모듈은 통과, 기존 저장 로직 변경은 `project.md`에 예외), H(같은 앱이 쓰는 방식, 선택값 없음), I(KWCAG 2.2·WCAG 2.2, `인증 대상` 문장 없음)와 FE-03의 넣지 않는 것을 지킨다. 좋은 예·나쁜 예는 필요한 규칙에만 짧게 붙인다. (M-10) `bash tools/init-test/test-templates.sh`에서 `react.md` 검사(100줄 이내, LF, frontmatter `paths`, 따옴표, 표시 줄, `tv`, 출처 줄, 없앤 규칙 줄, 접두어 `REACT`)가 모두 PASS인지 본다. (`typescript.md 없음` 실패는 2.2에서 풀린다)
-- [ ] 2.2 `typescript.md`를 만든다. (`4. 영향 범위`의 구성) 초안 4행을 TYPESCRIPT-001~004로 쓰고, 끝 괄호에 1.2에서 확인한 출처와 린트 규칙 이름(`typescript-eslint ban-ts-comment`, `no-floating-promises`)을 적는다. 반환 타입 명시·enum/union·`type`/`interface` 규칙은 넣지 않는다. (FE-03) `bash tools/init-test/test-templates.sh`가 모두 통과하는지 본다.
-- [ ] 2.3 `common.md` COMMON-002의 파일 목록을 `java.md`, `mybatis.md`, `jsp.md`, `egov3.md`, `egov4.md`, `react.md`, `typescript.md`로 바꾸고 표시 줄을 `tv=4`로 올린다. 다른 줄은 바꾸지 않는다. `bash tools/init-test/test-templates.sh`(`common.md` 표시 줄·`tv` 검사)가 통과하는지 본다.
-- [ ] 2.4 결과 파일에 규칙 ID 열을 채워 초안 행과 2.1·2.2에서 정한 ID를 잇고, 확인 결과가 템플릿의 출처 괄호·`출처:` 줄과 맞는지 맞춘다. 템플릿의 모든 `REACT-`·`TYPESCRIPT-` ID가 결과 파일에 있고 결과 파일에 템플릿에 없는 ID가 없는지 DoD-5의 명령으로 확인한다. (로드맵 약속: 규칙 ID별 출처 확인 결과)
+### Phase 2. 템플릿 작성 — 완료 (100%)
+- [V] 2.1 `react.md`를 만든다. (`4. 영향 범위`의 구성) 초안 한 행을 규칙 하나로 쓰고 `허용`은 규칙 문장 안의 예외로 쓴다. 규칙 끝 괄호에 1.1에서 확인한 출처의 짧은 이름과 린트 규칙 이름(예: `(Rendering Lists)`, `(Rules of Hooks, react-hooks rules-of-hooks)`, `(workflow 기준)`, 관련 COMMON 규칙 ID)을 적는다. (`jsp.md` 관례) `출처:` 줄에는 1.1에서 확인한 문서만 쓴다. 문서 2장 E(16.8~19 공통 문장, `use` 예외만), G(토큰·세션 ID 새 저장 금지, 공통 인증 모듈은 통과, 기존 저장 로직 변경은 `project.md`에 예외), H(같은 앱이 쓰는 방식, 선택값 없음), I(KWCAG 2.2·WCAG 2.2, `인증 대상` 문장 없음)와 FE-03의 넣지 않는 것을 지킨다. 좋은 예·나쁜 예는 필요한 규칙에만 짧게 붙인다. (M-10) `bash tools/init-test/test-templates.sh`에서 `react.md` 검사(100줄 이내, LF, frontmatter `paths`, 따옴표, 표시 줄, `tv`, 출처 줄, 없앤 규칙 줄, 접두어 `REACT`)가 모두 PASS인지 본다. (`typescript.md 없음` 실패는 2.2에서 풀린다)
+- [V] 2.2 `typescript.md`를 만든다. (`4. 영향 범위`의 구성) 초안 4행을 TYPESCRIPT-001~004로 쓰고, 끝 괄호에 1.2에서 확인한 출처와 린트 규칙 이름(`typescript-eslint ban-ts-comment`, `no-floating-promises`)을 적는다. 반환 타입 명시·enum/union·`type`/`interface` 규칙은 넣지 않는다. (FE-03) `bash tools/init-test/test-templates.sh`가 모두 통과하는지 본다.
+- [V] 2.3 `common.md` COMMON-002의 파일 목록을 `java.md`, `mybatis.md`, `jsp.md`, `egov3.md`, `egov4.md`, `react.md`, `typescript.md`로 바꾸고 표시 줄을 `tv=4`로 올린다. 다른 줄은 바꾸지 않는다. `bash tools/init-test/test-templates.sh`(`common.md` 표시 줄·`tv` 검사)가 통과하는지 본다.
+- [V] 2.4 결과 파일에 규칙 ID 열을 채워 초안 행과 2.1·2.2에서 정한 ID를 잇고, 확인 결과가 템플릿의 출처 괄호·`출처:` 줄과 맞는지 맞춘다. 템플릿의 모든 `REACT-`·`TYPESCRIPT-` ID가 결과 파일에 있고 결과 파일에 템플릿에 없는 ID가 없는지 DoD-5의 명령으로 확인한다. (로드맵 약속: 규칙 ID별 출처 확인 결과)
 
 ## 6. 완료 기준 (Definition of Done)
 - [ ] DoD-1 템플릿 형식 검사가 모두 통과한다. (100줄 이내, LF, 표시 줄, `paths` 따옴표, ID 접두어 `REACT-`·`TYPESCRIPT-`, ID 중복 없음) (확인: 명령 bash tools/init-test/test-templates.sh)
@@ -194,3 +194,8 @@
 | 2026-12-01 10:59:47 | 항목 | 1.1 완료 — react.md 초안 27행 출처를 원문으로 확인, 결과 파일 작성 (문서 41개, 다른 점 D1~D17, 규칙 뜻 바꿀 곳 없음 — D1 Fetch 표준→MDN `Response.ok`, D2 axios 문서 이전 등 출처만 고침). 5장 `확인하지 못한 것` 4건 확인 (디지털포용법 제19·21·22조 맞음 — 조문은 follaw.co.kr 본). KWCAG 2.2는 kwacc.or.kr 심사 세부지표 PDF로 검사 항목 확인 (결정 #3·#4). 검증: 결과 파일의 규칙 ID 27개 |
 | 2026-12-01 10:59:47 | 항목 | 1.2 완료 — typescript.md 초안 4행 출처 확인, 결과 파일에 더함 (TS Handbook Narrowing·Everyday Types, TS 3.9 릴리스 노트, TSConfig `strict`, Google TS Style Guide, typescript-eslint `ban-ts-comment`·`no-floating-promises` v8.74.0). Google 가이드와 다른 `@ts-expect-error` 허용은 D11, `ignoreVoid` 기본값 `true`보다 엄격한 선택은 D10 — 규칙 뜻 유지 (결정 #1) |
 | 2026-12-01 10:59:47 | Phase | Phase 1 완료 (2/2) |
+| 2026-12-01 11:02:05 | 항목 | 2.1 완료 — `react.md` 작성 (63줄, 규칙 27개: 렌더링 001~005, Hooks·Effect 010~014, API 호출 020~025, 보안 030~036, 접근성 040~041, 관례 050~051, `tv=1`). 관리 문장 다음에 문서 2장 B 적용 범위 문장 원문, 그 다음에 React 16.8~19·Server Components·React Compiler 범위 문장. 검증: test-templates.sh에서 react.md 9개 검사 PASS (남은 실패 `typescript.md 없음`은 2.2). 약속 대조: `react.md` `tv=1` 일치 |
+| 2026-12-01 11:02:41 | 항목 | 2.2 완료 — `typescript.md` 작성 (20줄, TYPESCRIPT-001~004, `tv=1`). 반환 타입·enum/union·`type`/`interface` 규칙 없음 (관리 문장에 기존 코드를 따른다고만 적음). 검증: test-templates.sh 통과 88, 실패 0 (기존 실패 2건 해소). 약속 대조: `typescript.md` `tv=1` 일치 |
+| 2026-12-01 11:03:10 | 항목 | 2.3 완료 — `common.md` COMMON-002 파일 목록에 `react.md`·`typescript.md`를 더하고 표시 줄 `tv=3` → `tv=4` (다른 줄 변경 없음, 2줄). 검증: test-templates.sh 통과 88, 실패 0, DoD-4 명령으로 두 줄 확인. 약속 대조: COMMON-002 파일 목록·`common.md` `tv=4` 일치 |
+| 2026-12-01 11:03:22 | 항목 | 2.4 완료 — 결과 파일의 규칙 ID 열(REACT 27개, TYPESCRIPT 4개)을 템플릿 ID와 대조, 출처 괄호·`출처:` 줄의 문서가 결과 파일 문서 목록에 있음을 확인 (TYPESCRIPT-002 행의 Google 가이드는 다른 선택의 비교 대상, D11). 검증: DoD-5 명령 diff 차이 없음. 약속 대조: 규칙 ID별 출처 확인 결과 파일 경로 일치 |
+| 2026-12-01 11:03:22 | Phase | Phase 2 완료 (4/4) |
