@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 50% (13/26) |
-| 최종 갱신 | 2026-12-01 23:51:46 |
+| 전체진행률 | 53% (14/26) |
+| 최종 갱신 | 2026-12-01 23:57:22 |
 
 ## 진행률
 
-`[■■■■■□□□□□] 50%`
+`[■■■■■□□□□□] 53%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -180,9 +180,9 @@
 - [V] 4.1 status: init 기록 파일이 현재 브랜치에 없고 다른 로컬 브랜치에만 있으면 알림 한 줄(결정 #2). 미결 세기를 do 준비 3번과 같은 표현·섹션으로. `이전 문서`로 교체된 usecase는 `usecase 연결`에서 빼서 회귀와 다음 커맨드 판정 모두에서 제외하고, 회귀 판정에서 마지막 실행이 `브랜치 불일치`인 UC 제외. 다음 커맨드의 `매핑된 완료 기준이 반영되지 않음` 판정은 원본 계획서에서 지금 `(확인: usecase)`인 기준만 센다(3.4와 같은 기준). 원격 추적 브랜치가 같은 이름 로컬보다 앞서 있으면 원격도 검색하고 같은 경로는 합침. 그렇게 원격에서만 찾은 계획서는 `git switch --track` 대신 로컬 브랜치로 전환한 뒤 원격을 합치라고 안내(`git switch <브랜치>` 후 `git merge --ff-only <원격>/<브랜치>`, 로컬에만 있는 커밋도 있으면 갈라졌다고 적음) (HF-01, HF-09, HF-10, HF-12)
 - [V] 4.2 roadmap: 현황에서 `취소`로 시작하는 업무는 계획서 찾기·상태 바로잡기·다음 커맨드에서 뺌. 회귀·다음 커맨드 판정의 usecase 제외(이전 문서, 브랜치 불일치, 확인 방법이 바뀐 기준)를 4.1과 같게. 다음 커맨드의 usecase 분기를 status와 같은 매핑 대조로 (HF-09, HF-10)
 
-### Phase 5. 시험 도구와 E2E 확인 — 대기 (0%)
-- [ ] 5.1 `tools/flow-test/`에 init 흐름 샘플(CLAUDE.md·`.claude/` 없는 Node 할 일 앱, conventional 커밋 13개) 생성 스크립트와 단계 실행 스크립트(새 세션·이어서, 결과 줄 뒤 대기 시간 지정, Windows 경로로 요약) 추가. 단계 실행 스크립트는 Bash 도구를 빼고 실행한다(`--allowedTools`에서 `Bash`를 빼고 `--disallowedTools Bash`. 지금 `tools/flow-test/run.sh:66`은 `Bash`를 허용한다) 요약에 세션 첫 줄의 도구 목록에 Bash가 있는지 적는다
-- [ ] 5.2 E2E 확인: `claude -p`(Bash 도구 없음 — 요약의 도구 목록으로 확인)로 init → plan(추천안) → do 첫 Phase까지 실행해, 작업 브랜치에 CLAUDE.md·`.claude/rules/workflow/`·`.claude/workflow-init.yaml`이 있고 init 완료 보고가 `다음: /workflow:workflow-plan` 줄로 끝나며 plan·do가 진행 표시 스크립트를 첫 시도에 `run-bash.ps1`로 실행하고 한글 출력을 그대로 읽는지 확인. 결과를 `ai-work/plans/261201/231122_flow_handoff_fixes_results.md`에 기록
+### Phase 5. 시험 도구와 E2E 확인 — 진행 (50%)
+- [V] 5.1 `tools/flow-test/`에 init 흐름 샘플(CLAUDE.md·`.claude/` 없는 Node 할 일 앱, conventional 커밋 13개) 생성 스크립트와 단계 실행 스크립트(새 세션·이어서, 결과 줄 뒤 대기 시간 지정, Windows 경로로 요약) 추가. 단계 실행 스크립트는 Bash 도구를 빼고 실행한다(`--allowedTools`에서 `Bash`를 빼고 `--disallowedTools Bash`. 지금 `tools/flow-test/run.sh:66`은 `Bash`를 허용한다) 요약에 세션 첫 줄의 도구 목록에 Bash가 있는지 적는다
+- [~] 5.2 E2E 확인: `claude -p`(Bash 도구 없음 — 요약의 도구 목록으로 확인)로 init → plan(추천안) → do 첫 Phase까지 실행해, 작업 브랜치에 CLAUDE.md·`.claude/rules/workflow/`·`.claude/workflow-init.yaml`이 있고 init 완료 보고가 `다음: /workflow:workflow-plan` 줄로 끝나며 plan·do가 진행 표시 스크립트를 첫 시도에 `run-bash.ps1`로 실행하고 한글 출력을 그대로 읽는지 확인. 결과를 `ai-work/plans/261201/231122_flow_handoff_fixes_results.md`에 기록
 
 ### Phase 6. 문서와 버전 — 대기 (0%)
 - [ ] 6.1 README: 흐름(init 뒤 합치기), 공통 파일(`scripts/run-bash.ps1`, `tools/run-bash-test/`, `tools/flow-test/` 추가분), plan-review(동적 확인 하지 않음, 비대화형 Codex 동의), usecase(정리 UC, PR 초안)
@@ -236,6 +236,9 @@
 | 2026-12-01 23:51:06 | 항목 | 4.1 완료 — status: init 미병합 알림(결정 #2, 다음 커맨드 판정에 안 씀), 미결 세기를 do 준비 3번 표현·섹션으로(리뷰 조치·결정 선택 칸·설계안 선택 포함, grep을 괄호로 묶음, 백틱 안 언급 제외 — do 준비 3번 제외 목록에도 같은 줄 추가), `이전 문서`로 교체된 usecase 연결 제외, 회귀에서 `브랜치 불일치` UC 제외, 다음 커맨드 매핑 판정을 지금 `(확인: usecase)` 기준만, 앞선 원격 검색·합치기와 `git merge --ff-only`·갈라짐 안내. 검증: 미결 grep을 이 계획서에 실행해 섹션 분류 확인 |
 | 2026-12-01 23:51:46 | 항목 | 4.2 완료 — roadmap 현황: `취소`로 시작하는 업무를 계획서 찾기·바로잡기·다음 커맨드에서 제외, `usecase 연결`(이전 문서 제외)과 회귀의 `브랜치 불일치` 제외를 status와 같게, 진행 업무의 완료 기준 분기를 status 3번 표와 같은 매핑 대조(지금 `(확인: usecase)` 기준만)로. 검증: 템플릿 취소 표기(`취소 (<사유>)`)와 대조 |
 | 2026-12-01 23:51:46 | Phase | Phase 4 완료 (2/2) |
+| 2026-12-01 23:55:39 | 항목 | 5.1 완료 — `tools/flow-test/init-fixture.sh`(CLAUDE.md·`.claude/` 없는 Node 할 일 앱, conventional 커밋 13개, 요구사항 문서, 샘플 테스트 통과)와 `init-run.sh`(new·cont, `--wait`, `--allowedTools`에서 Bash 빼고 `--disallowedTools Bash`, Windows 경로 안내, 브랜치별 init 산출물 유무), `summarize.js`에 세션 도구의 Bash 유무와 진행 표시 첫 시도 판정 추가. 기존 `run.sh`(S1~S6)는 그대로. 검증: 샘플 생성·`bash -n`, 지난 E2E 결과로 요약 확인 |
+| 2026-12-01 23:57:22 | 항목 | 5.2 진행 중 멈춤 — 샘플 `C:\intellij\flowtest-e2e\fixtures\s7-todo-init`. s7-1 init(Bash 도구 없음 확인, 비대화형이라 미리보기에서 멈춤, $0.53) 뒤 s7-2 적용이 시스템 메모리 부족으로 Claude Code가 백그라운드 작업을 멈춤. 멈추기 전에 `chore/workflow-init`에 init 커밋(`e72e6ae`)까지 됐고 완료 보고(`다음:` 줄)는 받지 못함. 메모리가 부족할 수 있어 자동으로 다시 실행하지 않음 |
+| 2026-12-01 23:57:22 | do 중단 | 완료 14건(1.1~5.1), 남음 5건(5.2 `[~]`, 6.1, 6.2, 7.1, 7.2)·완료 기준 7 / 변경 파일 18개 / run-bash-test 14·plan-progress-test 22·codex-test 23·init-test 88 통과 / 계획 변경 0건·결정 0건 / 커밋 5회 / 미커밋: 없음 / 사유: E2E(5.2) 실행이 시스템 메모리 부족으로 멈춤 |
 
 ## 9. 리뷰 결과
 
