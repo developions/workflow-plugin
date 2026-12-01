@@ -8,7 +8,7 @@
 | 이슈 | - |
 | 작업상태 | 진행 |
 | 전체진행률 | 66% (2/3) |
-| 최종 갱신 | 2026-12-01 11:07:13 |
+| 최종 갱신 | 2026-12-01 12:00:00 |
 
 > **로드맵 관리 규칙** — 이 로드맵으로 작업하는 사람과 AI는 아래를 지킨다.
 > - 업무 하나가 업무 파일 하나, 작업계획서 하나다. 업무 계획서는 `/workflow:workflow-plan @<업무 파일>`로 만든다. 로드맵은 요구사항과 업무 순서만 다루고, 설계(설계안 비교, DB·API·화면 정의, 작업항목)는 업무 계획서에서 한다.
@@ -201,7 +201,7 @@
 |---|------|------|------|------|--------|
 | 01 | 감지·질문·연동 | `01_detect_ask.md` | - | 완료 | `ai-work/plans/261201/003148_init_react_detect_ask.md` |
 | 02 | 템플릿 | `02_templates.md` | - | 완료 | `ai-work/plans/261201/004519_init_react_templates.md` |
-| 03 | 확인·배포 | `03_verify_release.md` | 01, 02 | 대기 | - |
+| 03 | 확인·배포 | `03_verify_release.md` | 01, 02 | 진행 | `ai-work/plans/261201/120000_init_react_verify_release.md` |
 
 ## 3. 공통 결정 · 업무 간 약속
 
@@ -236,3 +236,4 @@
 | 2026-12-01 00:41:15 | 업무 완료 | 01 완료 — ai-work/plans/261201/003148_init_react_detect_ask.md |
 | 2026-12-01 00:45:19 | 업무 진행 | 02 진행 — ai-work/plans/261201/004519_init_react_templates.md |
 | 2026-12-01 11:07:13 | 업무 완료 | 02 완료 — ai-work/plans/261201/004519_init_react_templates.md |
+| 2026-12-01 12:00:00 | 업무 진행 | 03 진행 — ai-work/plans/261201/120000_init_react_verify_release.md |
