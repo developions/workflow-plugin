@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 60% (18/30) |
-| 최종 갱신 | 2026-12-01 20:58:10 |
+| 전체진행률 | 63% (19/30) |
+| 최종 갱신 | 2026-12-01 21:03:12 |
 
 ## 진행률
 
-`[■■■■■■□□□□] 60%`
+`[■■■■■■□□□□] 63%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -178,8 +178,8 @@
 - [V] 4.1 README: agent 절(usecase-runner — UC마다 새 브라우저, `(정리)`), usecase 실행 환경(직접 띄운 서버 끄기, 비대화형), 흐름(다음 커맨드), 공통 파일(`tools/flow-test/`, `tools/plan-progress-test/`), 이슈 트래커 연결(조회하지 않음)
 - [V] 4.2 버전 1.17.0: `plugin.json`·`marketplace.json`, CHANGELOG 절(변경·수정, `계획서 형식: 진행 관리 규칙의 이슈 줄`)
 
-### Phase 5. 코드 정리 및 리뷰 — 대기 (0%)
-- [ ] 5.1 `/simplify`로 변경 코드 정리
+### Phase 5. 코드 정리 및 리뷰 — 진행 (50%)
+- [V] 5.1 `/simplify`로 변경 코드 정리
 - [ ] 5.2 `/code-review medium`으로 리뷰 후 선택한 지적 사항 반영
 
 ## 6. 완료 기준 (Definition of Done)
@@ -239,6 +239,7 @@
 | 2026-12-01 20:57:04 | 항목 | 4.1 완료 — README: agent 절(usecase-runner — UC마다 새 브라우저, `(정리)`·`run_code_unsafe` 조건), usecase 실행 환경(health 시간 초과, 직접 띄운 서버 끄기, 비대화형 처리, 되돌리기 어려운 단계가 있는 UC 미실행, 반영 대상), 흐름(do·usecase-do·status 다음 커맨드 규칙), 공통 파일(`plan-progress.sh` 제목 처리와 tools/plan-progress-test, tools/flow-test E2E), 이슈 트래커 연결(조회하지 않음) / 검증: 지시문(usecase-do 35·139-140행, usecase-plan 250·265행)과 대조 |
 | 2026-12-01 20:58:10 | 항목 | 4.2 완료 — 버전 1.17.0: plugin.json·marketplace.json(2곳), CHANGELOG 1.17.0 절(변경 10줄·수정 3줄·추가 1줄, `계획서 형식`: 진행 관리 규칙의 이슈 줄·`자동` 예외 줄) / 검증: JSON 파싱, plan-progress-test 17건·codex-test 23건·init-test 88건 통과 |
 | 2026-12-01 20:58:10 | Phase | Phase 4 완료 (2/2) |
+| 2026-12-01 21:03:12 | 항목 | 5.1 완료 — simplify(재사용·단순화·효율·수정 깊이 4관점): fixtures.sh 두 앱의 공통 파일을 `app_common`으로 합치고 usecase 표기 규칙 블록을 usecase-plan에서 뽑아 씀(생성 결과 동일 확인), run.sh case 2개 병합·죽은 대입 제거·대기 간격 5→2초, plan-progress-test 안 쓰는 출력 파일 제거, usecase-do 준비 6의 버려지는 `browser_resize` 제거(2단계에서만 맞춤) / 미반영: `(정리)` 규칙 삭제(결정 #3·UR-02), runner의 `실행하지 않을 단계` 경로 삭제(1.3에서 안전장치로 남김), 다음 커맨드 표 한 곳으로 모으기·이슈 조회 금지 문장 위치 이동·console 입력 이름 변경·브랜치 불일치 판정 합치기(규칙 구조 변경, 동작 영향), PLAN/USE 상수 공유·fe-fixtures 헬퍼 재사용(파일마다 단독 실행 관례) / 검증: fixtures.sh 전후 생성 결과 diff(커밋 해시 외 동일), plan-progress-test 17건·codex-test 23건·init-test 88건 통과 |
 
 ## 9. 리뷰 결과
 

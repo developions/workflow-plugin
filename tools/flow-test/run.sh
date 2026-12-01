@@ -25,16 +25,13 @@ out="$base/out"; mkdir -p "$out"
 PLAN=ai-work/plans/261201/090000_feature.md
 USE=ai-work/usecases/261201/100000_check.md
 
+cmd="/workflow:workflow-usecase-do @$USE"
 case "$sc" in
   s1-*|s5-*) port=3200; pre=1 ;;
   s2-*|s3-*) port=3100; pre=1 ;;
   s4-*)      port=3100; pre=0 ;;
-  s6-*)      port=0;    pre=0 ;;
+  s6-*)      port=0;    pre=0; cmd="/workflow:workflow-plan-review @$PLAN" ;;
   *) echo "모르는 시나리오: $sc" >&2; exit 2 ;;
-esac
-case "$sc" in
-  s6-*) cmd="/workflow:workflow-plan-review @$PLAN" ;;
-  *)    cmd="/workflow:workflow-usecase-do @$USE" ;;
 esac
 
 health() { [ "$port" != 0 ] && curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://localhost:$port/health" 2>/dev/null; }
@@ -47,7 +44,7 @@ n=1; while [ -e "$out/$sc-$n.jsonl" ]; do n=$((n+1)); done
 name="$sc-$n"
 if [ -z "$more" ] || { [[ "$sc" == s6-* ]] && [ "$more" = do ]; }; then
   sid=$(node -e 'console.log(crypto.randomUUID())'); echo "$sid" > "$sidf"; sess=(--session-id "$sid")
-  [ "$more" = do ] && { cmd="/workflow:workflow-do @$PLAN"; more=""; }
+  [ "$more" = do ] && cmd="/workflow:workflow-do @$PLAN"
   prompt=$cmd
 else
   [ -f "$sidf" ] || { echo "이을 세션 없음: $sidf" >&2; exit 1; }
@@ -72,7 +69,7 @@ stuck=0; seen=0
 while kill -0 "$cp" 2>/dev/null; do
   if [ "$seen" = 0 ] && grep -q '"type":"result"' "$out/$name.jsonl" 2>/dev/null; then seen=$SECONDS; fi
   if [ "$seen" != 0 ] && [ $((SECONDS - seen)) -ge 60 ]; then stuck=1; kill "$cp" 2>/dev/null; break; fi
-  sleep 5
+  sleep 2
 done
 wait "$cp" 2>/dev/null
 

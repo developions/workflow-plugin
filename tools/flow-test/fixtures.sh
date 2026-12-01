@@ -41,20 +41,24 @@ git_init() { # 시나리오 디렉토리를 git 저장소로 만들고 첫 커�
 }
 
 rules_block() { sed -n '/^> \*\*진행 관리 규칙\*\*/,/^> - `8\. 작업 이력`/p' "$tpl"; }
+uc_rules_block() { sed -n '/^> \*\*표기 규칙\*\*/,/^> - 실행은/p' "$root/plugins/workflow/commands/workflow-usecase-plan.md"; }
+
+# 두 앱이 같은 꼴로 쓰는 파일: app_common <디렉토리> <이름> <포트>
+#   package.json, server.js, CLAUDE.md, usecase-env의 .gitignore와 environment.yaml 앞부분(환경). 로그인·계정 부분은 앱마다 이어 쓴다
+app_common() {
+  local d=$1 name=$2 port=$3
+  printf '{ "name": "%s", "version": "1.0.0", "private": true, "scripts": { "start": "node server.js", "test": "node --test" } }\n' "$name" > "$d/package.json"
+  printf "'use strict';\nconst http = require('node:http');\nconst { handler } = require('./app');\nconst PORT = Number(process.env.PORT) || %s;\nhttp.createServer(handler).listen(PORT, () => console.log(\`%s: http://localhost:\${PORT}\`));\n" "$port" "$name" > "$d/server.js"
+  printf '# %s\n\n## 명령\n- 테스트: `npm test`\n- 로컬 실행: `npm start` (http://localhost:%s, health: `/health`)\n' "$name" "$port" > "$d/CLAUDE.md"
+  mkdir -p "$d/ai-work/usecase-env"
+  printf '# workflow-usecase-plan / workflow-usecase-do 가 쓰는 테스트 실행 환경 (공용, 커밋한다)\ndefault: local\n\nenvironments:\n  local:\n    web: http://localhost:%s\n    api: http://localhost:%s\n    services:\n      - name: app\n        health: http://localhost:%s/health\n        start: npm start\n\n' "$port" "$port" "$port" > "$d/ai-work/usecase-env/environment.yaml"
+  printf 'environment.local.yaml\naccounts.yaml\n' > "$d/ai-work/usecase-env/.gitignore"
+}
 
 # ---------------------------------------------------------------- memo 앱
 memo_app() {
   local d=$1
-  cat > "$d/package.json" <<'EOF'
-{ "name": "memo", "version": "1.0.0", "private": true, "scripts": { "start": "node server.js", "test": "node --test" } }
-EOF
-  cat > "$d/server.js" <<'EOF'
-'use strict';
-const http = require('node:http');
-const { handler } = require('./app');
-const PORT = Number(process.env.PORT) || 3100;
-http.createServer(handler).listen(PORT, () => console.log(`memo: http://localhost:${PORT}`));
-EOF
+  app_common "$d" memo 3100
   cat > "$d/app.js" <<'EOF'
 'use strict';
 const fs = require('node:fs');
@@ -159,48 +163,18 @@ EOF
 </body>
 </html>
 EOF
-  cat > "$d/CLAUDE.md" <<'EOF'
-# memo
-
-## 명령
-- 테스트: `npm test`
-- 로컬 실행: `npm start` (http://localhost:3100, health: `/health`)
-EOF
-  mkdir -p "$d/ai-work/usecase-env"
-  cat > "$d/ai-work/usecase-env/environment.yaml" <<'EOF'
-# workflow-usecase-plan / workflow-usecase-do 가 쓰는 테스트 실행 환경 (공용, 커밋한다)
-default: local
-
-environments:
-  local:
-    web: http://localhost:3100
-    api: http://localhost:3100
-    services:
-      - name: app
-        health: http://localhost:3100/health
-        start: npm start
-
+  cat >> "$d/ai-work/usecase-env/environment.yaml" <<'EOF'
 login:
   enabled: false
 
 accounts: {}
 EOF
-  printf 'environment.local.yaml\naccounts.yaml\n' > "$d/ai-work/usecase-env/.gitignore"
 }
 
 # ---------------------------------------------------------------- auth 앱
 auth_app() {
   local d=$1
-  cat > "$d/package.json" <<'EOF'
-{ "name": "auth", "version": "1.0.0", "private": true, "scripts": { "start": "node server.js", "test": "node --test" } }
-EOF
-  cat > "$d/server.js" <<'EOF'
-'use strict';
-const http = require('node:http');
-const { handler } = require('./app');
-const PORT = Number(process.env.PORT) || 3200;
-http.createServer(handler).listen(PORT, () => console.log(`auth: http://localhost:${PORT}`));
-EOF
+  app_common "$d" auth 3200
   cat > "$d/app.js" <<'EOF'
 'use strict';
 const crypto = require('node:crypto');
@@ -242,27 +216,7 @@ async function handler(req, res) {
 }
 module.exports = { handler };
 EOF
-  cat > "$d/CLAUDE.md" <<'EOF'
-# auth
-
-## 명령
-- 테스트: `npm test`
-- 로컬 실행: `npm start` (http://localhost:3200, health: `/health`)
-EOF
-  mkdir -p "$d/ai-work/usecase-env"
-  cat > "$d/ai-work/usecase-env/environment.yaml" <<'EOF'
-# workflow-usecase-plan / workflow-usecase-do 가 쓰는 테스트 실행 환경 (공용, 커밋한다)
-default: local
-
-environments:
-  local:
-    web: http://localhost:3200
-    api: http://localhost:3200
-    services:
-      - name: app
-        health: http://localhost:3200/health
-        start: npm start
-
+  cat >> "$d/ai-work/usecase-env/environment.yaml" <<'EOF'
 login:
   enabled: true
   steps:
@@ -276,7 +230,6 @@ accounts:
   admin: 관리자
   user: 일반 사용자
 EOF
-  printf 'environment.local.yaml\naccounts.yaml\n' > "$d/ai-work/usecase-env/.gitignore"
   # 시험용 계정 (app.js의 지어낸 값). 무시 파일이라 커밋되지 않는다
   cat > "$d/ai-work/usecase-env/accounts.yaml" <<'EOF'
 # 커밋 금지. 테스트 전용 계정만 쓴다.
@@ -310,17 +263,8 @@ uc_doc() {
   mkdir -p "$(dirname "$f")"
   {
     printf '# %s\n\n| 항목 | 내용 |\n|------|------|\n| 작성일시 | 2026-12-01 10:00:00 |\n| 원본 작업계획서 | `%s` |\n| 작업 브랜치 | `main` |\n| 환경 | local |\n| 해상도 | 1280x800 |\n| 작업상태 | 대기 |\n| 전체진행률 | 0%% (0/0) |\n| 최종 갱신 | 2026-12-01 10:00:00 |\n\n## 진행률\n\n`[□□□□□□□□□□] 0%%`\n\n' "$title" "$plan"
-    cat <<'EOF'
-> **표기 규칙**
-> - `[ ]` 작업항목(대기/미실행) · `[~]` 진행중 · `[V]` 작업완료(검증 통과) · `[X]` 실패
-> - 전체진행률 = `[V]` 단계 수 ÷ 전체 단계 수 × 100, 소수점 버림. 진행률 바는 10%당 `■` 1칸.
-> - 작업상태: 대기(`[V]`·`[~]`·`[X]` 모두 0개) / 완료(모든 단계 `[V]`) / 진행(그 외)
-> - 표 칸 안의 `|`는 `\|`로 쓴다. (그대로 쓰면 표가 깨진다)
-> - URL·서버 기동·로그인 절차는 `ai-work/usecase-env/environment.yaml`의 `환경` 값을 따른다. 이 문서에는 web 기준 경로와 계정 역할만 쓰고, 계정 실제 값은 쓰지 않는다.
-> - 실행은 `/workflow:workflow-usecase-do @<이 파일>`로 한다. 증적은 이 파일 경로에서 `.md`를 뺀 `..._evidence/<실행 YYMMDD_HHMISS>/`에 저장된다.
-
-EOF
-    printf '## 1. 사전 조건\n- 실행 환경: `ai-work/usecase-env/environment.yaml`의 `local`\n%s\n\n## 2. 작업계획서 매핑\n| UC | 검증 대상 (작업계획서 항목 ID) |\n|----|-------------------------------|\n%s\n\n## 3. Usecase\n\n%s\n\n## 4. 실행 결과\n| 실행일시 | 대상 | 통과 | 실패 | 미실행 | 증적 / 비고 |\n|----------|------|------|------|--------|-------------|\n\n## 5. 작업 이력\n| 일시 | 내용 |\n|------|------|\n| 2026-12-01 10:00:00 | usecase 계획서 생성 |\n' "$pre" "$map" "$ucs"
+    uc_rules_block
+    printf '\n## 1. 사전 조건\n- 실행 환경: `ai-work/usecase-env/environment.yaml`의 `local`\n%s\n\n## 2. 작업계획서 매핑\n| UC | 검증 대상 (작업계획서 항목 ID) |\n|----|-------------------------------|\n%s\n\n## 3. Usecase\n\n%s\n\n## 4. 실행 결과\n| 실행일시 | 대상 | 통과 | 실패 | 미실행 | 증적 / 비고 |\n|----------|------|------|------|--------|-------------|\n\n## 5. 작업 이력\n| 일시 | 내용 |\n|------|------|\n| 2026-12-01 10:00:00 | usecase 계획서 생성 |\n' "$pre" "$map" "$ucs"
   } > "$f"
   bash "$root/plugins/workflow/scripts/plan-progress.sh" --fix "$f" > /dev/null
 }
