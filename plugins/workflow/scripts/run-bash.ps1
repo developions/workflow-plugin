@@ -2,6 +2,8 @@
 # 사용: powershell -NoProfile -ExecutionPolicy Bypass -File "<플러그인>\scripts\run-bash.ps1" <스크립트> [인자...]
 #       powershell -NoProfile -ExecutionPolicy Bypass -File "<플러그인>\scripts\run-bash.ps1" --find
 #       (--find: 실행하지 않고 고른 bash 경로만 출력하고 0, 못 찾으면 127. workflow-plan-review가 Codex를 묻기 전에 쓴다)
+# 부르는 쪽 PowerShell은 먼저 `[Console]::OutputEncoding = [Text.Encoding]::UTF8`을 둔다. (이 스크립트는 UTF-8로 내보내지만,
+# 바깥 PowerShell이 콘솔 코드 페이지(cp949)로 읽으면 한글이 깨진다)
 #
 # Git Bash를 다음 순서로 찾는다.
 #   1. `git --exec-path`(예: <Git 루트>\mingw64\libexec\git-core)에서 위로 거슬러 올라가며 `bin\bash.exe` → `usr\bin\bash.exe`
@@ -32,6 +34,9 @@ function Find-BashFromGit {
   }
   if (-not $exec -or $exec -eq '-') { return $null }
   $dir = $exec.Trim() -replace '/', '\'
+  # MSYS2·Cygwin git의 `/usr/lib/git-core`처럼 드라이브 문자가 없는 경로는 Git for Windows 배치가 아니다.
+  # (거슬러 올라가면 현재 드라이브의 루트에서 관계없는 bash를 고를 수 있다) PATH 후보로 넘긴다.
+  if ($dir -notmatch '^[A-Za-z]:\\') { return $null }
   # libexec\git-core → libexec → mingw64 → Git 루트. 여유를 두어 다섯 단계까지 본다.
   for ($i = 0; $i -lt 5 -and $dir; $i++) {
     foreach ($rel in @('bin\bash.exe', 'usr\bin\bash.exe')) {

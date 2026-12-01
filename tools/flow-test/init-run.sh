@@ -5,6 +5,8 @@
 #   new   새 세션에서 프롬프트(예: /workflow:workflow-init)를 실행한다.
 #   cont  마지막 new 세션을 이어 말(예: 추천안대로 적용하고 커밋)을 보낸다.
 #   --wait  결과 줄이 나온 뒤 claude가 스스로 끝나기를 기다리는 초(기본 60). 넘으면 `세션이 끝나지 않음`을 적고 멈춘다.
+#   결과 줄 없이 FLOW_MAX_S초(기본 1800)가 지나면 `결과 없이 시간 초과`를 적고 멈춘다. (권한 대기·멈춘 도구)
+#   요약에는 claude 종료 코드와 stderr 크기를 적는다. (바로 실패한 실행이 정상 종료로 보이지 않게)
 #   Bash 도구는 뺀다. (--allowedTools에 넣지 않고 --disallowedTools Bash) Bash 도구가 없는 Windows 세션의 동작을 보기 위해서다.
 #   claude -p에는 AskUserQuestion이 없어 커맨드는 비대화형 규칙대로 동작한다. (질문 목록을 내고 멈추면 cont로 답한다)
 #   결과: <기준 디렉토리>/out/s7-<n>.jsonl (stream-json), s7-<n>.txt (요약). 경로는 Windows 형식으로 알린다.
@@ -19,6 +21,7 @@
 set -uo pipefail
 
 wait_s=60
+max_s=${FLOW_MAX_S:-1800}
 if [ "${1:-}" = --wait ]; then
   wait_s=${2:-}; shift 2
   [[ "$wait_s" =~ ^[0-9]+$ ]] || { echo "--wait는 0 이상의 정수다: $wait_s" >&2; exit 2; }
@@ -59,9 +62,10 @@ stuck=0; seen=
 while kill -0 "$cp" 2>/dev/null; do
   if [ -z "$seen" ] && tail -n 3 "$out/$name.jsonl" 2>/dev/null | grep -q '"type":"result"'; then seen=$SECONDS; fi
   if [ -n "$seen" ] && [ $((SECONDS - seen)) -ge "$wait_s" ]; then stuck=1; kill "$cp" 2>/dev/null; break; fi
+  if [ -z "$seen" ] && [ $((SECONDS - t0)) -ge "$max_s" ]; then stuck=2; kill "$cp" 2>/dev/null; break; fi
   sleep 2
 done
-wait "$cp" 2>/dev/null
+wait "$cp" 2>/dev/null; rc=$?
 
 has() { git cat-file -e "$1:$2" 2>/dev/null && echo 있음 || echo 없음; }
 {
@@ -69,7 +73,12 @@ has() { git cat-file -e "$1:$2" 2>/dev/null && echo 있음 || echo 없음; }
   node "$root/tools/flow-test/summarize.js" "$out/$name.jsonl"
   echo "---- 실행 뒤 ----"
   echo "걸린 시간: $((SECONDS - t0))초"
-  [ "$stuck" = 1 ] && echo "세션이 끝나지 않음: 결과를 낸 뒤 ${wait_s}초 안에 끝나지 않아 멈춤" || echo "세션 종료: 스스로 끝남"
+  case "$stuck" in
+    1) echo "세션이 끝나지 않음: 결과를 낸 뒤 ${wait_s}초 안에 끝나지 않아 멈춤" ;;
+    2) echo "결과 없이 시간 초과: ${max_s}초 안에 결과 줄이 나오지 않아 멈춤" ;;
+    *) echo "세션 종료: 스스로 끝남" ;;
+  esac
+  echo "claude 종료 코드: $rc · stderr $(wc -c < "$out/$name.err" | tr -d ' ')바이트"
   echo "현재 브랜치: $(git branch --show-current)"
   for b in $(git for-each-ref --format='%(refname:short)' refs/heads); do
     echo "  $b: CLAUDE.md $(has "$b" CLAUDE.md) · .claude/rules/workflow $(has "$b" .claude/rules/workflow) · .claude/workflow-init.yaml $(has "$b" .claude/workflow-init.yaml)"

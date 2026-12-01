@@ -82,6 +82,12 @@ try {
   $r = Invoke-Wrapper '--find'
   Check ($r.Out[0] -eq 'D:\tools\Git\bin\bash.exe') 'System32·WindowsApps 후보 제외' ($r.Out -join ' | ')
 
+  # 4-1. MSYS2·Cygwin처럼 드라이브 문자가 없는 exec-path는 거슬러 찾지 않고 PATH 후보로
+  $env:WORKFLOW_RUN_BASH_EXEC_PATH = '/usr/lib/git-core'
+  $env:WORKFLOW_RUN_BASH_CANDIDATES = 'D:\tools\Git\bin\bash.exe'
+  $r = Invoke-Wrapper '--find'
+  Check ($r.Out[0] -eq 'D:\tools\Git\bin\bash.exe') '드라이브 없는 exec-path는 PATH 후보로' ($r.Out -join ' | ')
+
   # 5. 못 찾음: 후보가 System32·WindowsApps뿐이거나 없으면 `bash 없음`·127
   $env:WORKFLOW_RUN_BASH_EXEC_PATH = '-'
   $env:WORKFLOW_RUN_BASH_CANDIDATES = 'C:\Windows\System32\bash.exe;C:\Users\u\AppData\Local\Microsoft\WindowsApps\bash.exe'

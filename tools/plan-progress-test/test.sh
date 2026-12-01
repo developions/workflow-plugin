@@ -148,6 +148,9 @@ cat > "$tmp/word.md" <<'EOF'
 ### Phase 3. 마감 — 진행 중 (0%)
 - [V] 3.1 셋
 
+### Phase 4. 검토 — 진행중 (50%)
+- [V] 4.1 넷
+
 ## 6. 완료 기준 (Definition of Done)
 
 ## 8. 작업 이력
@@ -156,6 +159,7 @@ bash "$pp" --fix "$tmp/word.md" > /dev/null
 has "$tmp/word.md" "### Phase 1. 통계 — 완료율 계산 (100%) — 완료 (100%)" "상태 단어로 시작하는 이름(완료율 계산)은 지우지 않고 꼬리를 붙임"
 has "$tmp/word.md" "### Phase 2. 화면 — 진행률 표시 — 완료 (100%)" "이름의 진행률 표시는 두고 꼬리만 바꿈"
 has "$tmp/word.md" "### Phase 3. 마감 — 완료 (100%)" "설명이 붙은 꼬리(진행 중 (0%))는 꼬리로 보고 바꿈"
+has "$tmp/word.md" "### Phase 4. 검토 — 완료 (100%)" "손으로 쓴 꼬리(진행중 (50%))는 꼬리로 보고 바꿈"
 
 echo "통과 $pass, 실패 $fail"
 [ "$fail" = 0 ]
