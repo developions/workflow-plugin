@@ -80,6 +80,11 @@ From the start step to the UC's last step (if you reach a step not to run, up to
    - Fail: `[~]` → `[X]`. Append `→ 실제: ...` after that row's `값 / 기대결과` cell (write `|` in screen wording as `\|`; sensitive data per `Sensitive data on screen` in the absolute rules), and leave `<증적 디렉토리>/<단계ID>_fail.png` per `Evidence capture` below. If it was not taken, write `캡처 안 함 (<사유>)` in the evidence cell of the result.
    - For each step, change only that step's row. Do not recount progress, the progress bar or the UC title by hand; fix them all at once with the script in `Finishing the UC`. (Do not look up the time for each step)
 
+**Batching steps** (`단계 묶어 보내기`): each message costs a model turn, so do not send a message that only edits the plan. Once you have judged step N from its tool response, send in **one message, in this order**: the Edit that records step N's result (item 5), the Edit that changes step N+1 to `[~]` (item 1), and step N+1's first browser tool call (item 2's `browser_find`·`browser_snapshot`, or item 3's action tool). If the two rows are next to each other, one Edit may change both. Tool calls in one message run in the order sent, so `[~]` is still written before the tool runs.
+- Do not batch when step N+1 must wait for a decision: step N failed and you are judging whether later steps make sense (`Failure handling`), you are about to return `확인 필요`, step N+1 is a step not to run, or a confirmation dialog is open and step N+1 is not its `dialog` step.
+- If an Edit in that message failed (the old text did not match), the browser tool still ran. Read the row again and record step N+1's result as usual; do not run that tool again.
+- The last step of the UC is recorded together with the first call of `Finishing the UC` (`browser_console_messages`).
+
 ### Evidence capture (`증적 캡처`)
 
 Both `screenshot` steps and failure captures are taken with this procedure. If masking cannot be guaranteed, do not take the screenshot.
@@ -106,6 +111,10 @@ Both `screenshot` steps and failure captures are taken with this procedure. If m
   - If an element with a slightly different name exists or there are several candidates, so it looks like a plan-side error, get confirmation on which element to use. (The agent returns `확인 필요`) If you proceeded with the confirmed element, change the plan's target cell to the actual name.
 - If a target marked `(가정)` exactly matches an element on the actual screen, remove `(가정)`. If it does not match, confirm per the rule above.
 - If a step fails, judge whether the later steps of the same UC still make sense. If a precondition is broken and they make no sense, leave the remaining steps `[ ]` (not run) and end this UC. If the judgment is unclear, get confirmation. (The agent returns `확인 필요`)
+- **Tool timeout** (`도구 응답 없음`): if a browser tool returns an MCP timeout error (`sent no response or progress for N s`), do not call that tool again. The most common cause is a confirmation dialog (`alert`·`confirm`) that the action opened while it was running; the action then ran, and only the response never came. (`browser_press_key` with a key other than `Enter` waits on the key press without watching for dialogs, so it hangs when the key opens one) Call `browser_snapshot` once to see the state. While a dialog is open it does not hang; it returns at once with the error `does not handle the modal state`.
+  - If it returns that error, a dialog is open and the action ran. If this step's expected result or the next step is that dialog (a `dialog` step), judge this step against its expected result, record it, and continue with the `dialog` step as usual. Otherwise leave this step `[~]`, write `<도구> 응답 없음 (MCP timeout), 확인 창이 열려 있다` in `상황`, and return `확인 필요` with this step as the resume step. Do not close the dialog.
+  - If the snapshot comes back normally, you cannot tell whether the action ran. Leave this step `[~]`, write `<도구> 응답 없음 (MCP timeout)` and what the screen shows in `상황`, and return `확인 필요` with this step as the resume step. (The caller checks a state-changing `[~]` step on screen·network before running it again)
+  - In both cases write `MCP timeout: <단계 ID> <도구>` in the result.
 - **`(정리)` steps**: steps with `(정리)` at the end of `값 / 기대결과` (steps that revert routes·settings changed by earlier steps) are run if still remaining and recorded as usual, even when this UC ends with a failure or with a step not to run. Leave the other remaining steps `[ ]`. Do not run them when stopping with `확인 필요`. (After the answer, the same UC can be continued. If it is decided to end that UC, the caller runs them)
 
 ## Finishing the UC (`UC를 마칠 때`)
@@ -131,6 +140,7 @@ UC: UC-02 (실행한 단계: 02-01~02-05)
 정리 대상 없음: 07-01, 07-05 (정리 UC에서 대상이 없어 묶음을 `대상 없음`으로 통과한 묶음의 첫 단계. 없으면 이 줄을 뺀다)
 스크린샷 경로 방식: 상대 | 절대
 증적: 캡처 2건 (가림 적용 1건) | 캡처 안 함 (환경 설정) | 가림 실패 1건 — <선택자>: <오류>
+MCP timeout: 02-04 browser_press_key (도구가 응답하지 않아 timeout으로 끝난 단계. 없으면 이 줄을 뺀다)
 console error: 전체 4건, 이 UC 1건
 - TypeError: Cannot read properties of undefined (reading 'id') (main.js:120)
 
@@ -151,5 +161,5 @@ console error: 전체 4건, 이 UC 1건
 - 근거: dialog "회원을 삭제할까요?"
 ```
 
-- Omit the parts that do not apply (`실행하지 않음`, `실패`, `계획서를 고친 것`, `확인 필요`).
+- Omit the parts that do not apply (`실행하지 않음`, `MCP timeout`, `실패`, `계획서를 고친 것`, `확인 필요`).
 - For `실행 불가`, write only one line with the reason. (E.g. `Playwright MCP 도구 없음`)
