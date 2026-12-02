@@ -58,6 +58,7 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
 - 다른 문서가 이름으로 가리키는 장·이름표는 정의한 곳에 한글 이름을 괄호로 함께 둔다. (예: `**Editing the plan** (\`계획서 고치기\`)`) 다른 문서의 이름표를 가리킬 때는 그 문서에 있는 이름을 그대로 쓴다.
 - frontmatter의 `description`·`argument-hint`는 `/` 메뉴에 보이므로 한국어로 둔다.
 - `workflow-usecase-do`는 Playwright MCP가 설치되어 있어야 한다.
+  - 권장: `~/.claude/settings.json`에 `"env": { "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": "120000" }`. Playwright MCP의 `browser_press_key`는 Enter가 아닌 키로 확인 창(alert·confirm)이 뜨면 응답하지 않는데, 기본 idle timeout(30분)이 지나야 Claude Code가 포기한다. (실측 1건: UC 하나가 33분) 모든 MCP 도구에 적용되므로 오래 조용히 도는 MCP 도구를 쓰면 값을 그보다 길게 잡는다.
 - 파일·브랜치·git 상태를 바꾸는 커맨드는 `/`로 직접 입력했을 때만 실행된다. (`disable-model-invocation: true` — Claude가 대화 맥락만 보고 스스로 실행하지 않는다) 예외는 두 가지다.
   - `workflow-status`: 읽기 전용이라 Claude가 부를 수 있게 열어 두었다. "어디까지 했지?", "다음에 뭐 하면 돼?"처럼 진행 상황을 말로 물으면 Claude가 이 커맨드로 답한다.
   - skill 네 개(`db-design`, `api-design`, `ui-design`, `codex-review`): 커맨드가 Skill 도구로 불러야 하므로 열어 두었다. (아래 `skill` 참고)
@@ -127,6 +128,7 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
 - `item-implementer`는 같은 작업 트리에서 그룹 항목 수만큼(최대 3개) 동시에 실행된다. 그룹끼리는 동시에 돌지 않고 하나씩 실행한다. 손으로 고친 계획서에 한 그룹이 3개를 넘으면 `workflow-do`가 3개씩 나누어 차례로 실행한다. 항목마다 고칠 파일이 겹치지 않으므로 worktree를 쓰지 않는다. (Phase 커밋과 스테이징 규칙을 그대로 쓰기 위해서다) 검증(빌드·테스트·정의 대조)과 `[V]` 기록은 모든 agent가 끝난 뒤 메인이 항목마다 한다. agent가 애매한 점을 만나면 멈추고 `확인 필요`로 돌려주고, 커맨드가 물은 뒤 그 항목은 메인이 직접 이어서 구현한다.
 - `item-implementer`는 셸 도구 없이 Read·Write·Edit·Glob·Grep만 쓴다. git·빌드·테스트 금지를 지시문이 아니라 도구 범위로 막는다. 계획서에 없어 스스로 정한 세부(검증 규칙, 처리 순서 등)는 `직접 정한 것`으로 따로 돌려주고, 커맨드가 그중 요구사항 수준인 것만 사용자에게 확인한다.
 - agent가 백그라운드로 실행되는 환경에서도 커맨드는 그룹의 모든 agent 결과가 도착한 뒤에 결과 확인과 검증을 시작한다.
+- `usecase-runner`: 한 단계의 결과 기록, 다음 단계의 `[~]` 표시, 다음 단계의 브라우저 호출을 한 메시지로 보낸다. (같은 메시지의 도구는 보낸 순서대로 실행되므로 `[~]`는 여전히 도구 실행 전에 남는다) 계획서만 고치는 턴을 없애기 위해서다. 도구가 MCP timeout으로 끝나면 다시 부르지 않고, `browser_snapshot`으로 확인 창이 열렸는지 본 뒤 이어 가거나 `확인 필요`로 돌려준다.
 - `usecase-runner`의 단계 실행 규칙은 agent 파일 한 곳에 있다. UC가 1개이거나 예전 형식 문서이거나 agent를 쓸 수 없으면 커맨드가 그 파일을 읽어 직접 실행한다. agent가 Playwright 도구를 쓸 수 없으면 파일을 건드리지 않고 `실행 불가`를 돌려주고, 커맨드가 직접 실행으로 바꾼다.
 
 ### 병렬 구현 측정 (2026-11-21)

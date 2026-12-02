@@ -20,6 +20,17 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 
 ---
 
+## [1.21.0] - 2026-12-02
+
+### 변경
+- `usecase-runner`: 한 단계의 결과 기록, 다음 단계의 `[~]` 표시, 다음 단계의 첫 브라우저 호출을 한 메시지로 보낸다. 계획서만 고치는 턴을 없앤다. (지난 실행 기록 fixture 791턴 중 264턴이 Edit만 있는 턴이었다) 다음 단계가 판단을 기다려야 할 때(실패 뒤 판단, `확인 필요`, 실행하지 않을 단계, 열린 확인 창)는 묶지 않는다.
+- `workflow-usecase-do`: 준비의 읽기 전용 확인(git·check-ignore·health·시각), UC 사이의 `browser_close`·`browser_resize`·Agent 호출, 마무리의 계획서 편집을 묶어 보낸다. agent에 맡길 때는 프롬프트를 만들려고 `usecase-runner.md`를 미리 읽지 않는다.
+
+### 수정
+- `usecase-runner`·`workflow-usecase-do`: 브라우저 도구가 MCP timeout으로 끝나면 다시 부르지 않는다. `browser_snapshot`으로 확인 창이 열렸는지 보고, 그 창이 기대한 것이면 이어 가고 아니면 `확인 필요`로 돌려준다. 결과에 `MCP timeout:` 줄을 쓰고, 커맨드는 `4. 실행 결과` 비고와 완료 보고에 `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` 설정 권장을 적는다. (Enter가 아닌 키의 `browser_press_key`가 alert를 띄우면 응답하지 않아 기본 30분을 기다린 사례)
+
+---
+
 ## [1.20.0] - 2026-12-02
 
 ### 변경
