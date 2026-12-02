@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plan-progress.sh — 작업계획서 / usecase 계획서의 진행 표시가 체크 표기와 맞는지 확인한다.
 #
-# 사용: bash plan-progress.sh [--fix] <작업계획서 또는 usecase 계획서 경로>
+# 사용: bash plan-progress.sh [--fix] [--rules] <작업계획서 또는 usecase 계획서 경로>
 #
 # - 체크 표기를 세어 맞는 값을 계산하고, 문서에 적힌 값과 비교한다.
 #   작업계획서: `5. 작업 항목`·`6. 완료 기준`의 `- [ ]`·`- [~]`·`- [V]` 줄 (취소선 줄은 체크박스가 없어 빠진다)
@@ -24,10 +24,12 @@
 export LC_ALL=C
 
 fix=0
+rules=0
 file=""
 for a in "$@"; do
   case "$a" in
     --fix) fix=1 ;;
+    --rules) rules=1 ;;
     *) [ -z "$file" ] && file="$a" ;;
   esac
 done
@@ -38,6 +40,36 @@ fi
 if [ ! -f "$file" ]; then
   echo "실행 오류: 파일이 없다: $file"
   exit 1
+fi
+
+# `--rules`: 작업계획서의 `<!-- 규칙 블록 -->` 줄을 템플릿의 규칙 블록(첫 `>` 줄 묶음)으로 바꾼다.
+#   규칙 블록은 템플릿과 글자 하나 다르지 않으므로 모델이 생성하지 않고 이 스크립트가 넣는다. 표시 줄이 없으면 아무것도 하지 않는다.
+#   표시 줄이 CRLF면 넣는 줄도 CRLF로 쓴다.
+if [ "$rules" = 1 ] && grep -q '^<!-- 규칙 블록 -->'$'\r''\?$' "$file"; then
+  tpl="$(dirname "$0")/../templates/plan-template.md"
+  [ -f "$tpl" ] || { echo "실행 오류: 템플릿이 없다: $tpl"; exit 1; }
+  rtmp=$(mktemp) || { echo "실행 오류: 임시 파일을 만들 수 없다"; exit 1; }
+  n=$(PR_TPL="$tpl" PR_FILE="$file" PR_OUT="$rtmp" awk -v BINMODE=3 '
+    BEGIN {
+      inb = 0; nb = 0
+      while ((getline l < ENVIRON["PR_TPL"]) > 0) {
+        sub(/\r$/, "", l)
+        if (l ~ /^>/) { blk[++nb] = l; inb = 1 } else if (inb) break
+      }
+      out = ENVIRON["PR_OUT"]
+      while ((getline l < ENVIRON["PR_FILE"]) > 0) {
+        if (l ~ /^<!-- 규칙 블록 -->\r?$/) {
+          cr = (l ~ /\r$/) ? "\r" : ""
+          for (i = 1; i <= nb; i++) printf "%s%s\n", blk[i], cr > out
+        } else printf "%s\n", l > out
+      }
+      print nb
+    }')
+  if [ "${n:-0}" -gt 0 ] && cat "$rtmp" > "$file"; then
+    rm -f "$rtmp"; echo "규칙 블록 넣음 (${n}줄)"
+  else
+    rm -f "$rtmp"; echo "실행 오류: 규칙 블록을 넣지 못했다: $file"; exit 1
+  fi
 fi
 
 if grep -q '^## 3\. Usecase' "$file"; then

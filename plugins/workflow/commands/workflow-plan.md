@@ -325,7 +325,8 @@ Flesh out the chosen option (the only method, if step 3 was skipped) to a level 
 
 ### 7. Write the work plan
 Write what was sorted out through step 4, following the rules and template below. Read the template `${CLAUDE_PLUGIN_ROOT}/templates/plan-template.md` and use it. (See `Plan template` (`작업계획서 템플릿`) below.) Split work items into **verifiable units** and group them by Phase. At creation, all items are `[ ]`.
-- After writing, run `Progress display check` once to confirm that the checkbox item count (`N`) and the progress display match.
+- **Rule block** (`규칙 블록`): do not write the template's rule block (the `>` quote lines under `## 진행률`, from `> **진행 관리 규칙**` to the last `>` line) yourself. Write the single line `<!-- 규칙 블록 -->` in its place (right after the progress bar line and its blank line). The script fills it in with the template's wording exactly. (It is the same text in every plan; generating it only costs time)
+- After writing, run `Progress display check` once **with `--rules`** (put `--rules` before the plan path) to fill in the rule block and confirm that the checkbox item count (`N`) and the progress display match. The script prints `규칙 블록 넣음 (N줄)`. If the script cannot be run, replace the `<!-- 규칙 블록 -->` line with the template's rule block by Edit.
 - If this is a roadmap task plan, then do `로드맵 갱신` (roadmap update) of `Roadmap tasks`.
 
 ### 8. Commit the plan
@@ -397,7 +398,7 @@ The template is at `${CLAUDE_PLUGIN_ROOT}/templates/plan-template.md`. In step 7
   - Conversation instructions are written as `plan · 대화 지시`. For an instruction given as a command argument, use the time looked up when reading the `@경로` document (or when the command starts, if there is no document), and put it before the other decision rows. At the end of `비고`, write the scope of application (`(이번 plan만)` / `(이후 계속)`). (Template `결정 · 이력 기록 규칙`) E.g. `| 4 | ... | plan · 대화 지시 | - | - | 기존 DateUtil 대신 새 유틸을 만들 것 | 작업항목 1.2 반영 (이후 계속) |`, `| 5 | ... | plan · 대화 지시 | - | - | 이번에는 설계안 비교를 생략 | 4단계 생략 (이번 plan만) |`
   - Remember answers received before the plan file exists, and record them all when writing it.
 - Delete the template's `(예시)` rows and fill in the answers actually received.
-- Delete all of the template's `<!-- -->` guidance comments (requirements document, current-behavior table, DB·API·screen changes, work items, parallel groups) when writing is done, whether the content was filled in or not applicable. Leave no comments in the plan.
+- Delete all of the template's `<!-- -->` guidance comments (the `<!-- 규칙 블록 -->` line of step 7 is not a guidance comment; the script replaces it) (requirements document, current-behavior table, DB·API·screen changes, work items, parallel groups) when writing is done, whether the content was filled in or not applicable. Leave no comments in the plan.
 - If there are no decisions, keep only the header of the table and write one line `계획 단계에서 확인한 사항 없음` under the table. (Do not put it in as a row, because later commands add rows to the same table)
 - **Original requirement text**: in the quote block of `1. 요구사항`, put the sentence the user entered as is, without changing anything, including `@경로`.
 - **Sensitive-info masking** (`민감정보 가림`): if the original requirement text, the original item text of `### 요구사항 문서`, lines copied from a task file, or the original answer text of decisions contain sensitive information (`민감정보` in the template's `결정 · 이력 기록 규칙`), replace only that value with `<민감정보: 종류>`. This is the only exception to "as is". If anything was masked, write `민감정보 가림: <섹션> <종류> N건` in the completion report. (Do not write the value)
