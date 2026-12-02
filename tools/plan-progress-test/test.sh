@@ -161,5 +161,31 @@ has "$tmp/word.md" "### Phase 2. 화면 — 진행률 표시 — 완료 (100%)" 
 has "$tmp/word.md" "### Phase 3. 마감 — 완료 (100%)" "설명이 붙은 꼬리(진행 중 (0%))는 꼬리로 보고 바꿈"
 has "$tmp/word.md" "### Phase 4. 검토 — 완료 (100%)" "손으로 쓴 꼬리(진행중 (50%))는 꼬리로 보고 바꿈"
 
+# --rules: <!-- 규칙 블록 --> 줄을 템플릿의 첫 `>` 묶음으로 바꾼다 (작업계획서는 plan-template, 로드맵 README는 roadmap-template)
+tpldir="$root/plugins/workflow/templates"
+rules_of() { awk '/^>/ { print; b = 1; next } b { exit }' "$1" | tr -d '\r'; }
+plan_rules=$(rules_of "$tpldir/plan-template.md")
+road_rules=$(rules_of "$tpldir/roadmap-template.md")
+[ -n "$plan_rules" ] && [ -n "$road_rules" ] && ok "템플릿에서 규칙 블록을 읽음" || bad "템플릿 규칙 블록 없음"
+
+plan | awk '{ print } /^`\[/ { print ""; print "<!-- 규칙 블록 -->" }' > "$tmp/rules.md"
+out=$(bash "$pp" --rules "$tmp/rules.md")
+[[ "$out" == "규칙 블록 넣음 ("*"줄)"* ]] && ok "--rules: 넣은 줄 수 출력" || bad "--rules 출력 — $out"
+[[ "$out" == *"진행 표시 불일치"* ]] && ok "--rules: 넣은 뒤 진행 표시도 확인" || bad "--rules 뒤 확인 없음 — $out"
+lacks "$tmp/rules.md" "<!-- 규칙 블록 -->" "--rules: 표시 줄이 남지 않음"
+[ "$(rules_of "$tmp/rules.md")" = "$plan_rules" ] && ok "--rules: 작업계획서에 plan-template 블록이 그대로 들어감" || bad "--rules: 작업계획서 블록이 템플릿과 다름"
+cp "$tmp/rules.md" "$tmp/rules2.md"
+bash "$pp" --rules "$tmp/rules2.md" > /dev/null
+cmp -s "$tmp/rules.md" "$tmp/rules2.md" && ok "--rules: 표시 줄이 없으면 고치지 않음" || bad "--rules: 표시 줄 없이 파일이 바뀜"
+
+plan | awk '{ print } /^`\[/ { print ""; print "<!-- 규칙 블록 -->" }' | sed 's/$/\r/' > "$tmp/rules_crlf.md"
+bash "$pp" --rules "$tmp/rules_crlf.md" > /dev/null
+[ "$(grep -c $'\r$' "$tmp/rules_crlf.md")" = "$(wc -l < "$tmp/rules_crlf.md")" ] && ok "--rules: CRLF 파일은 넣은 줄도 CRLF" || bad "--rules: CRLF 파일에 LF 줄이 섞임"
+
+printf '# 로드맵\n\n| 항목 | 내용 |\n|------|------|\n| 작업상태 | 대기 |\n\n<!-- 규칙 블록 -->\n\n## 1. 요구사항\n\n## 2. 업무 목록\n| # | 업무 |\n' > "$tmp/README.md"
+out=$(bash "$pp" --rules "$tmp/README.md"); rc=$?
+[ "$rc" = 0 ] && [[ "$out" == "규칙 블록 넣음 ("*"줄)" ]] && ok "--rules: 로드맵 README는 넣은 결과만 출력 (종료 0)" || bad "--rules 로드맵 출력·종료 코드 — $rc $out"
+[ "$(rules_of "$tmp/README.md")" = "$road_rules" ] && ok "--rules: 로드맵 README에 roadmap-template 블록이 그대로 들어감" || bad "--rules: 로드맵 블록이 템플릿과 다름"
+
 echo "통과 $pass, 실패 $fail"
 [ "$fail" = 0 ]

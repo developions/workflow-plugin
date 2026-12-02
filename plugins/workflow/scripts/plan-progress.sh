@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plan-progress.sh — 작업계획서 / usecase 계획서의 진행 표시가 체크 표기와 맞는지 확인한다.
 #
-# 사용: bash plan-progress.sh [--fix] <작업계획서 또는 usecase 계획서 경로>
+# 사용: bash plan-progress.sh [--fix] [--rules] <작업계획서 또는 usecase 계획서 경로 | --rules면 로드맵 README도>
 #
 # - 체크 표기를 세어 맞는 값을 계산하고, 문서에 적힌 값과 비교한다.
 #   작업계획서: `5. 작업 항목`·`6. 완료 기준`의 `- [ ]`·`- [~]`·`- [V]` 줄 (취소선 줄은 체크박스가 없어 빠진다)
@@ -16,6 +16,8 @@
 # - `--fix`: 다른 곳을 맞는 값으로 고친다. (상단 표 전체진행률·작업상태, 진행률 바, Phase / UC 제목, 작업계획서의 `[x]`·`[X]`·`[v]` → `[V]`)
 #   체크 표기의 상태(`[ ]`·`[~]`·`[V]`)와 `최종 갱신`은 고치지 않는다. usecase 계획서의 작업상태는 사유와 함께 부른 쪽이 정하므로 고치지 않고 출력만 한다.
 #   줄 끝(CRLF/LF)은 그대로 둔다. (Windows Git Bash의 gawk는 텍스트 모드로 읽으면 CR을 지우므로 BINMODE=3으로 읽는다)
+# - `--rules`: 확인 전에 `<!-- 규칙 블록 -->` 줄을 템플릿의 규칙 블록으로 바꾸고 `규칙 블록 넣음 (N줄)`을 출력한다.
+#   `workflow-plan`(작업계획서)·`workflow-roadmap`(로드맵 README)이 새 문서를 쓴 직후에 부른다. 자세한 것은 아래 `--rules` 주석.
 #
 # 출력: 맞으면 `진행 표시 일치`, 다르면 `진행 표시 불일치 N곳`과 `적힌 값 → 맞는 값` 목록. (`--fix`면 고친 목록)
 # 종료 코드: 0 = 확인함(일치·불일치 모두. 체크 표기를 먼저 고치고 부르므로 불일치는 정상 경로다),
@@ -24,10 +26,12 @@
 export LC_ALL=C
 
 fix=0
+rules=0
 file=""
 for a in "$@"; do
   case "$a" in
     --fix) fix=1 ;;
+    --rules) rules=1 ;;
     *) [ -z "$file" ] && file="$a" ;;
   esac
 done
@@ -40,11 +44,45 @@ if [ ! -f "$file" ]; then
   exit 1
 fi
 
+# `--rules`: `<!-- 규칙 블록 -->` 줄을 템플릿의 규칙 블록(첫 `>` 줄 묶음)으로 바꾼다.
+#   규칙 블록은 템플릿과 글자 하나 다르지 않으므로 모델이 생성하지 않고 이 스크립트가 넣는다. 표시 줄이 없으면 아무것도 하지 않는다.
+#   템플릿: 로드맵 README(`## 2. 업무 목록`이 있음)는 roadmap-template.md, 그 밖은 plan-template.md.
+#   표시 줄이 CRLF면 넣는 줄도 CRLF로 쓴다. 로드맵 README는 진행 표시를 확인하지 않고 넣은 결과만 출력한다.
+inserted=0
+if [ "$rules" = 1 ] && grep -q '^<!-- 규칙 블록 -->'$'\r''\?$' "$file"; then
+  tpl="$(dirname "$0")/../templates/plan-template.md"
+  grep -q '^## 2\. 업무 목록' "$file" && tpl="$(dirname "$0")/../templates/roadmap-template.md"
+  [ -f "$tpl" ] || { echo "실행 오류: 템플릿이 없다: $tpl"; exit 1; }
+  rtmp=$(mktemp) || { echo "실행 오류: 임시 파일을 만들 수 없다"; exit 1; }
+  n=$(PR_TPL="$tpl" PR_FILE="$file" PR_OUT="$rtmp" awk -v BINMODE=3 '
+    BEGIN {
+      inb = 0; nb = 0
+      while ((getline l < ENVIRON["PR_TPL"]) > 0) {
+        sub(/\r$/, "", l)
+        if (l ~ /^>/) { blk[++nb] = l; inb = 1 } else if (inb) break
+      }
+      out = ENVIRON["PR_OUT"]
+      while ((getline l < ENVIRON["PR_FILE"]) > 0) {
+        if (l ~ /^<!-- 규칙 블록 -->\r?$/) {
+          cr = (l ~ /\r$/) ? "\r" : ""
+          for (i = 1; i <= nb; i++) printf "%s%s\n", blk[i], cr > out
+        } else printf "%s\n", l > out
+      }
+      print nb
+    }')
+  if [ "${n:-0}" -gt 0 ] && cat "$rtmp" > "$file"; then
+    rm -f "$rtmp"; echo "규칙 블록 넣음 (${n}줄)"; inserted=1
+  else
+    rm -f "$rtmp"; echo "실행 오류: 규칙 블록을 넣지 못했다: $file"; exit 1
+  fi
+fi
+
 if grep -q '^## 3\. Usecase' "$file"; then
   kind=usecase
 elif grep -q '^## 5\. ' "$file"; then
   kind=plan
 else
+  [ "$inserted" = 1 ] && exit 0
   echo "확인 대상 아님: 작업계획서(## 5.)나 usecase 계획서(## 3. Usecase) 형식이 아니다: $file"
   exit 0
 fi
