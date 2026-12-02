@@ -82,7 +82,7 @@ From the start step to the UC's last step (if you reach a step not to run, up to
 
 **Batching steps** (`단계 묶어 보내기`): each message costs a model turn, so do not send a message that only edits the plan. Once you have judged step N from its tool response, send in **one message, in this order**: the Edit that records step N's result (item 5), the Edit that changes step N+1 to `[~]` (item 1), and step N+1's first browser tool call (item 2's `browser_find`·`browser_snapshot`, or item 3's action tool). If the two rows are next to each other, one Edit may change both. Tool calls in one message run in the order sent, so `[~]` is still written before the tool runs.
 - Do not batch when step N+1 must wait for a decision: step N failed and you are judging whether later steps make sense (`Failure handling`), you are about to return `확인 필요`, step N+1 is a step not to run, or a confirmation dialog is open and step N+1 is not its `dialog` step.
-- If an Edit in that message failed (the old text did not match), the browser tool still ran. Read the row again and record step N+1's result as usual; do not run that tool again.
+- If an Edit in that message failed (the old text did not match), go by the browser tool's own result. If it returned a result, it ran: Read the rows again and record steps N and N+1 as usual, without running that tool again. If it was cancelled or has no result, it did not run: write the Edits again (step N's result, step N+1 `[~]`) and then run that tool.
 - The last step of the UC is recorded together with the first call of `Finishing the UC` (`browser_console_messages`).
 
 ### Evidence capture (`증적 캡처`)
