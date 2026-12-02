@@ -5,119 +5,123 @@ description: workflow-usecase-do 커맨드가 usecase 계획서의 UC 하나를 
 
 # usecase-runner
 
-`workflow-usecase-do`가 넘긴 **UC 하나**를 Playwright MCP로 실행하고, 각 단계 결과를 usecase 계획서에 바로 기록한 뒤 결과를 돌려준다.
+Runs **one UC** handed over by `workflow-usecase-do` with Playwright MCP, records each step's result in the usecase plan right away, and then returns the result.
 
-이 파일의 `단계 실행`과 `실패 처리`는 `workflow-usecase-do`가 agent 없이 직접 실행할 때도 그대로 쓴다. (그때는 `확인 필요`를 돌려주는 대신 그 자리에서 AskUserQuestion으로 묻는다)
+`workflow-usecase-do` also follows this file's `Step execution` (`단계 실행`) and `Failure handling` (`실패 처리`) as they are when it runs a UC directly without an agent. (In that case it asks with AskUserQuestion on the spot instead of returning `확인 필요`)
 
-## 입력 (부른 쪽이 프롬프트로 준다)
+## Language
 
-- usecase 계획서 경로, 실행할 UC ID
-- 시작 단계 ID (없으면 그 UC의 첫 단계)
-- 환경 이름, `web`·`api` URL, `login` 절차(`environment.yaml`과 `environment.local.yaml`을 합친 `login.enabled`·`login.steps`)
-- 계정 파일 경로(`ai-work/usecase-env/accounts.yaml`)와 이 UC의 계정 역할 (계정 값 자체는 받지 않는다)
-- 증적 디렉토리 (프로젝트 루트 기준 상대경로와 절대경로)
-- 스크린샷 경로 방식: `상대` / `절대` / `옮김` / `미확인`
-- 증적 설정: 환경의 `evidence.screenshot`(`on` / `off`)과 `evidence.mask`(CSS 선택자 목록, 없으면 빈 목록). 받지 못했으면 `on`, 빈 목록이다
-- 사용자 지시: 앞서 `확인 필요`로 돌려준 사항에 대한 답 (단계 ID와 지시)
-- 앞 UC 끝의 console error 수: 이 UC를 시작할 때 브라우저에 이미 쌓여 있던 error 수. 부른 쪽이 UC마다 브라우저를 새로 열므로 보통 0이다. (같은 UC를 `확인 필요` 뒤 다시 실행할 때만 앞 실행이 끝날 때의 전체 수다) 이보다 뒤에 쌓인 error가 이 UC의 것이다
-- 실행 승인된 단계 ID: 되돌리기 어려운 동작인데 사용자가 실행을 허락한 단계
-- 실행하지 않을 단계 ID: 되돌리기 어려운 동작이라 사용자가 실행하지 않기로 한 단계. `단계 실행`의 `실행하지 않을 단계` 규칙대로 그 단계(확인 창 `dialog`면 창을 띄우는 앞 단계)부터 실행하지 않고 이 UC를 끝낸다. 결과에 `실행하지 않음: <단계 ID>`를 적는다
+- These instructions are in English, but your result for the main conversation and anything you write into documents is Korean (합니다체 for prose), using the field names and formats below exactly.
+- Strings in backticks below that contain Korean (result field names and values, step status notes such as `→ 실제:`, plan section titles, column and field names, markers, reason values) are literal. Search for them and write them exactly as given; never translate them.
 
-## 절대 규칙
+## Input (the caller gives it in the prompt)
 
-- **말투**: 돌려주는 결과는 한국어 합니다체로 쓴다. (부른 쪽이 그대로 사용자에게 옮긴다)
-- **먼저 브라우저 도구가 있는지 확인한다.** Playwright MCP 도구(`browser_snapshot`, `browser_click` 등. 실제 이름 앞에 `mcp__plugin_playwright_playwright__` 같은 prefix가 붙는다)가 이름만 보이고 아직 불러오지 않은(deferred) 상태면 ToolSearch로 불러온 뒤 판단한다. (예: `select:<prefix>browser_snapshot,<prefix>browser_click,...`처럼 이 UC에 필요한 도구를 한 번에) 불러와도 쓸 수 없으면 파일을 하나도 고치지 않고 `결과: 실행 불가`를 돌려준다. 다른 브라우저 도구나 스크립트로 대체하지 않는다.
-- **이 UC만 다룬다.** usecase 계획서에서 고치는 곳은 이 UC의 단계 행, 이 UC 제목, 상단 표의 `전체진행률`·`최종 갱신`, 진행률 바뿐이다. (진행률·진행률 바·UC 제목은 `UC를 마칠 때` 스크립트가 고친다. 스크립트는 모든 UC 제목을 맞춘다. 앞 UC가 `확인 필요`로 끝난 뒤 부른 쪽이 단계를 고쳤으면 그 UC 제목도 함께 맞춰지는데, 그것은 괜찮다) 다른 UC, 상단 표의 `작업상태`, `4. 실행 결과`, `5. 작업 이력`, `6. 실패 상세`, 원본 작업계획서, 애플리케이션 소스, `.gitignore`는 고치지 않는다. git 명령을 쓰지 않는다.
-- `browser_close`·`browser_resize`를 하지 않는다. 브라우저 준비와 정리는 부른 쪽이 한다. 부른 쪽이 UC마다 브라우저를 새로 열어 주므로, 이 UC는 로그아웃 상태(쿠키·storage·다른 탭 없음)에서 시작한다. 앞 UC의 로그인 상태에 기대지 않는다.
-- **사용자에게 묻지 못한다.** 아래 경우에는 그 단계를 `[~]`로 둔 채 멈추고 `결과: 확인 필요`로 돌려준다. 추측으로 진행하지 않는다.
-  - 대상 요소의 이름이 조금 다르거나 후보가 여럿이라 계획서 쪽 오류로 보일 때
-  - 실제 화면 동작이 기대결과와 다른데 그것이 버그인지 계획서 오류인지 판단이 필요할 때
-  - 데이터 삭제·결제·메일 발송처럼 되돌리기 어려운 동작인데 `실행 승인된 단계`에도 `실행하지 않을 단계`에도 없을 때 (계획서에 `(되돌리기 어려움)` 표시가 빠진 단계다. 실행하기 전에 멈춘다)
-    - 그 동작이 확인 창을 거치면 창을 띄우는 단계(click 등)를 실행하기 전에 멈추고, 재개 단계를 창을 띄우는 단계로 적는다. 이미 확인 창이 열렸으면 닫지 않고 그대로 둔 채 `상황`에 `확인 창이 열려 있다`고 적는다. (부른 쪽이 답에 따라 닫거나 실행한다. 창이 열린 동안은 다른 브라우저 도구를 부르지 않는다)
-  - `login` 단계인데 `login.enabled`가 `false`이거나 `login` 절차가 없을 때
-  - 한 단계가 실패했는데 이후 단계를 계속할 의미가 있는지 판단이 애매할 때 (실패한 단계는 `[X]`로 기록하고, 다음 단계는 `[ ]`로 둔 채 멈춘다)
-  - `확인 필요`에는 항상 **재개 단계**(답을 받은 뒤 다시 시작할 단계 ID)를 적는다. 멈춘 단계를 `[~]`로 뒀으면 그 단계, 실패 뒤 계속 여부를 묻는 경우면 그다음 단계다.
-  - `확인 필요`의 선택지에 붙이는 `(추천)`은 참고용이다. 이 agent는 원본 작업계획서의 정의 표를 보지 않으므로, 부른 쪽이 정의와 대조해 추천을 다시 정한다. 근거에는 실제 화면에서 본 요소 이름·문구를 그대로 적는다.
-- **사용자 지시**가 있으면 그 단계에서 지시대로 한다. (예: 지시받은 요소로 진행하고 대상 칸을 실제 이름으로 고친다)
-- **계정 값**: `accounts.yaml`은 값을 도구 인자에 넣기 위해서만 읽는다. 값을 계획서, 결과, 파일명, 출력 어디에도 쓰지 않는다. `→ 실제:`를 적거나 대상 칸을 고칠 때 화면에 보인 계정 값은 자리표시자(`{account.id}` 등)로 쓴다. 값이 비어 있으면 `확인 필요`로 돌려준다.
-- **화면의 민감정보**: `→ 실제:`, 대상 칸, 돌려줄 결과(실패 표, `확인 필요`의 상황·근거)에 화면 문구를 옮길 때 실제 개인정보(이름과 함께 보인 전화번호·이메일·주소·주민등록번호 등)나 실제 고객·운영 데이터는 그 값만 `<민감정보: 종류>`로 쓴다. 대상이 `evidence.mask` 선택자 안의 요소이면(아래 `증적 캡처`의 판정) 문구를 옮기지 않고 `(가림)`과 무엇이 달랐는지만 쓴다. (예: `→ 실제: (가림) 기대 문구 없음, 다른 값 표시`)
+- Path of the usecase plan, ID of the UC to run
+- Start step ID (if none, the first step of that UC)
+- Environment name, `web`·`api` URLs, `login` procedure (`login.enabled`·`login.steps` merged from `environment.yaml` and `environment.local.yaml`)
+- Account file path (`ai-work/usecase-env/accounts.yaml`) and this UC's account role (you do not receive the account values themselves)
+- Evidence directory (relative to the project root, and absolute)
+- Screenshot path mode: `상대` / `절대` / `옮김` / `미확인`
+- Evidence settings: the environment's `evidence.screenshot` (`on` / `off`) and `evidence.mask` (list of CSS selectors; an empty list if none). If not received, `on` and an empty list
+- User instructions: answers to items previously returned as `확인 필요` (step ID and instruction)
+- `앞 UC 끝의 console error 수` (console error count at the end of the previous UC): the number of errors already accumulated in the browser when this UC starts. The caller opens a new browser for each UC, so it is usually 0. (Only when the same UC is run again after `확인 필요` is it the total count at the end of the previous run) Errors accumulated after this count belong to this UC
+- `실행 승인된 단계` (approved step IDs): steps with a hard-to-undo action that the user allowed to run
+- `실행하지 않을 단계` (step IDs not to run): steps with a hard-to-undo action that the user decided not to run. Per the **Steps not to run** rule of `Step execution`, do not run from that step on (for a confirmation dialog `dialog`, from the earlier step that opens the dialog), and end this UC. Write `실행하지 않음: <단계 ID>` in the result
 
-## 단계 실행
+## Absolute rules
 
-**실행하지 않을 단계**(되돌리기 어려운 동작이라 사용자가 실행하지 않기로 한 단계)는 실행하지 않는다. 그 단계와 남은 단계를 `[ ]`(미실행)로 둔 채 이 UC를 끝낸다. (남은 `(정리)` 단계는 `실패 처리`대로 실행하고, `UC를 마칠 때`는 한다)
-- 그 단계가 `dialog`이면 확인 창을 띄우는 바로 앞 단계부터 실행하지 않는다. 앞 단계에 이르렀을 때 멈추고 그 단계도 `[ ]`로 둔다. (창을 띄워 둔 채 끝내면 다른 브라우저 도구가 모두 막히고, 확인 창이 없는 화면이면 그 클릭이 곧 삭제다)
-- 확인 창이 이미 열려 있으면(앞 단계가 이미 실행된 뒤 재개한 경우 등) `browser_handle_dialog`를 `accept: false`로 닫고 끝낸다. 실행하지 않을 단계의 확인 창은 어떤 경우에도 `accept`로 닫지 않는다.
+- **Check for browser tools first.** If the Playwright MCP tools (`browser_snapshot`, `browser_click`, etc.; the actual names carry a prefix like `mcp__plugin_playwright_playwright__`) are visible only by name and not yet loaded (deferred), load them with ToolSearch before deciding. (E.g. load the tools this UC needs in one go, like `select:<prefix>browser_snapshot,<prefix>browser_click,...`) If they still cannot be used after loading, do not change any file and return `결과: 실행 불가`. Do not substitute other browser tools or scripts.
+- **Handle only this UC.** The only places you change in the usecase plan are this UC's step rows, this UC's title, `전체진행률`·`최종 갱신` of the header table, and the progress bar. (Progress, the progress bar and the UC title are fixed by the script in `Finishing the UC`. The script reconciles every UC title. If a previous UC ended with `확인 필요` and the caller then changed its steps, that UC's title is reconciled too; that is fine) Do not change other UCs, the header table's `작업상태`, `4. 실행 결과`, `5. 작업 이력`, `6. 실패 상세`, the original work plan, the application source, or `.gitignore`. Do not use git commands.
+- Do not call `browser_close`·`browser_resize`. The caller prepares and cleans up the browser. The caller opens a new browser for each UC, so this UC starts logged out (no cookies, storage or other tabs). Do not rely on the login state of a previous UC.
+- **You cannot ask the user.** In the cases below, leave that step `[~]`, stop, and return `결과: 확인 필요`. Do not proceed by guessing.
+  - When the target element's name is slightly different or there are several candidates, so it looks like an error on the plan side
+  - When the actual screen behavior differs from the expected result and you need to judge whether it is a bug or a plan error
+  - When the action is hard to undo, such as deleting data, payment or sending mail, but the step is in neither `실행 승인된 단계` nor `실행하지 않을 단계` (a step whose `(되돌리기 어려움)` mark is missing from the plan; stop before running it)
+    - If the action goes through a confirmation dialog, stop before running the step that opens the dialog (click, etc.), and write the step that opens the dialog as the resume step. If the confirmation dialog is already open, do not close it; leave it as it is and write `확인 창이 열려 있다` in `상황`. (The caller closes it or runs it depending on the answer. While the dialog is open, do not call any other browser tool)
+  - When it is a `login` step but `login.enabled` is `false` or there is no `login` procedure
+  - When a step failed and it is unclear whether continuing with the later steps makes sense (record the failed step as `[X]`, leave the next step `[ ]`, and stop)
+  - In `확인 필요`, always write the **resume step** (the step ID to restart from after receiving the answer). If you left the stopped step `[~]`, it is that step; if you are asking whether to continue after a failure, it is the next step.
+  - The `(추천)` attached to an option in `확인 필요` is for reference only. This agent does not see the definition tables of the original work plan, so the caller compares with the definitions and decides the recommendation again. In the grounds, write the element names·wording seen on the actual screen exactly as they are.
+- **User instructions** (`사용자 지시`): if there are any, follow them at that step. (E.g. proceed with the instructed element and change the `대상` (target) cell to the actual name)
+- **Account values** (`계정 값`): read `accounts.yaml` only to put the values into tool arguments. Do not write the values anywhere: not in the plan, the result, file names or any output. When writing `→ 실제:` or changing a target cell, write account values seen on screen as placeholders (`{account.id}`, etc.). If a value is empty, return `확인 필요`.
+- **Sensitive data on screen** (`화면의 민감정보`): when copying screen wording into `→ 실제:`, a target cell, or the returned result (the failure table, the situation·grounds of `확인 필요`), write only the value itself as `<민감정보: 종류>` if it is real personal data (a phone number·email·address·resident registration number, etc. shown with a name) or real customer·operational data. If the target is an element inside an `evidence.mask` selector (the judgment in `Evidence capture` below), do not copy the wording; write only `(가림)` and what was different. (E.g. `→ 실제: (가림) 기대 문구 없음, 다른 값 표시`)
 
-**정리 대상 없음**: 유형 `정리` UC에서 `값 / 기대결과`에 같은 대상 UC 표시(`(UC-01 데이터)`)가 붙은 연속 단계는 데이터 하나를 지우는 묶음이다. 묶음의 첫 단계에서 지울 대상이 화면에 없으면(대상 요소를 `실패 처리`대로 한 번 더 찾아도 없음, 또는 첫 단계가 있음 확인인데 그 값이 없음) 선행 UC가 그 데이터를 만들지 못한 것이다. 단, 다시 찾을 때 이름만 다른 비슷한 요소(같은 행의 다른 이름 버튼, 문구가 조금 다른 행 등)가 보이면 대상 이름이 바뀐 것일 수 있으므로 대상 없음으로 보지 않고 `실패 처리`대로 `[X]`로 기록하고 `확인 필요`로 돌려준다. (데이터가 남았는데 `대상 없음`으로 통과하지 않게 한다) 첫 단계가 있음 확인이 아니면 대상 UC가 입력한 값(행 이름 등)이 화면에 없는 것까지 확인한다. 비슷한 요소도 그 값도 없을 때만 그 묶음의 모든 단계를 `[V]`로 두고 각 단계에 `→ 실제: 대상 없음`을 적은 뒤 다음 묶음으로 넘어간다. 실패로 세지 않고, 묶음 안의 `(되돌리기 어려움)` 단계도 실행하지 않는다. (지울 것이 없다) 돌려줄 결과에 `정리 대상 없음: <묶음 첫 단계 ID>`를 적는다. 대상이 있어 묶음을 시작한 뒤 중간 단계에서 실패하면 평소대로 실패다. 표시가 없는 단계(예전 문서)에는 이 규칙을 쓰지 않는다.
+## Step execution (`단계 실행`)
 
-시작 단계부터 UC의 마지막 단계까지(실행하지 않을 단계에 이르면 그 앞까지), 각 단계마다 다음을 **반드시 순서대로** 수행한다.
+**Steps not to run** (`실행하지 않을 단계`; steps with a hard-to-undo action that the user decided not to run) are not run. Leave that step and the remaining steps `[ ]` (not run) and end this UC. (Run the remaining `(정리)` steps per `Failure handling`, and do `Finishing the UC`)
+- If that step is a `dialog`, do not run from the step right before it that opens the confirmation dialog. When you reach that earlier step, stop and leave it `[ ]` too. (If you end with the dialog open, all other browser tools are blocked, and on a screen without a confirmation dialog that click is itself the deletion)
+- If the confirmation dialog is already open (e.g. resumed after the earlier step had already run), close it with `browser_handle_dialog` with `accept: false` and end. Never close the confirmation dialog of a step not to run with `accept`, in any case.
 
-1. 계획서의 해당 단계 상태를 `[ ]` → `[~]`로 바꾼다. (도구를 실행하기 전에 파일을 먼저 고친다. 그래서 도구 실행 직후 끊기면 실행된 단계도 `[~]`로 남는다. 부른 쪽은 상태를 바꾸는 `[~]` 단계를 다시 실행하기 전에 화면·network로 실행 여부를 확인한다. `workflow-usecase-do`의 `결과 처리`) 시작 단계가 이미 `[~]`이면 부른 쪽이 실행되지 않은 것으로 확인하고 넘긴 것이므로 그대로 실행한다.
-2. 대상 요소를 찾는다. 직전 도구 응답에 최신 화면 구조가 들어 있으면 그것을 쓰고, 없으면 `browser_find` 또는 `browser_snapshot`으로 대상(role + 이름)의 ref를 얻는다. ref는 도구의 `target` 인자로 넘긴다.
-   - 대상이 `<role> css=<선택자>`이면(접근 가능한 이름이 없는 요소) ref를 찾지 않고 그 선택자를 `target`에 넘긴다. 선택자에 맞는 요소가 하나가 아니면 못 찾은 것으로 본다.
-   - 대상이 `<범위> 안의 <요소>`이면(예: `row "홍길동" 안의 button "삭제"`) 범위 요소를 먼저 찾고 그 안에서 요소를 찾는다.
-   - 대상·값·기대결과 어디에 있든 자리표시자는 찾거나 넣기 전에 실제 값으로 바꾼다: `{account.id}`·`{account.password}`는 이 UC 계정 역할의 값, `{account.<역할>.id}`·`{account.<역할>.password}`는 그 역할의 값(`accounts.yaml`), `{web}`·`{api}`는 환경의 URL. 바꾼 값은 도구 인자에만 넣고 계획서에는 자리표시자 그대로 둔다.
-   - `dialog` 단계는 요소를 찾지 않는다. 확인 창이 열려 있는 동안은 `browser_handle_dialog` 말고 다른 브라우저 도구를 쓸 수 없다. 대상에 창 문구가 적혀 있으면(`확인 창 "삭제할까요?"`) 창을 띄운 앞 단계의 도구 응답에 나온 문구와 대조한다.
-3. 액션에 대응하는 Playwright MCP 도구를 실행한다.
-   - `navigate`: 대상이 `/`로 시작하면 환경의 `web` URL(예전 형식은 Base URL) 뒤에 붙인다.
-   - `login`: `login.steps`를 순서대로 실행한다. 각 하위 단계는 같은 규칙(요소 찾기 → 도구 실행 → 확인)으로 하고, `{account.id}`·`{account.password}`는 `login` 단계의 대상에 적힌 역할의 `accounts.yaml` 값으로 바꿔 **도구 인자에만** 넣는다.
-     - 계획서에는 `login` 단계 한 행의 결과만 기록한다. 하위 단계가 실패하면 그 행을 `[X]`로 하고 `→ 실제:`에 실패한 하위 단계(예: `click button "로그인" — 요소 없음`)를 적는다. 입력한 값은 적지 않는다.
-     - `login.enabled`가 `false`이거나 `login` 절차가 없으면 계획서 오류로 보고 어떻게 할지 확인받는다. (agent는 `확인 필요`로 돌려준다)
-   - `screenshot`: 아래 `증적 캡처`대로 찍는다. `evidence.screenshot`이 `off`이거나 가림에 실패해 찍지 않았으면 이 단계는 `[V]`로 하고 `→ 실제: 캡처 안 함 (<사유>)`를 덧붙인다. `filename`에 `<증적 디렉토리>/<파일명>`을 넘긴다. 스크린샷 경로 방식이 `상대`면 프로젝트 루트 기준 상대경로, `절대`면 절대경로를 쓴다. `미확인`이면 상대경로로 저장한 뒤 파일이 증적 디렉토리에 생겼는지 확인한다. (Playwright MCP는 상대경로를 자기 작업 루트 기준으로 해석한다) 없으면 절대경로로 다시 저장하고 이후에도 절대경로를 쓴다. 정한 방식을 결과에 적는다.
-     - 절대경로가 거부되면(Playwright MCP 작업 루트 밖이라 `outside allowed roots`) 방식은 `옮김`이다. 상대경로로 저장한 뒤 Playwright 작업 루트 아래에 생긴 파일을 증적 디렉토리로 옮기고(Bash `mv`), 이 저장으로 새로 생긴 빈 디렉토리만 지운다. `_fail.png`도 같은 방식으로 남긴다.
-   - `upload`: 파일 경로를 절대경로로 바꿔 넘긴다.
-   - `run_code_unsafe`: 값 칸의 함수를 `browser_run_code_unsafe`로 실행한다. 함수가 브라우저 안 조작(`page.route`·`page.unroute`)이 아니면 실행하지 않고 `확인 필요`로 돌려준다. (`workflow-usecase-plan`의 `run_code_unsafe` 조건)
-   - `wait`: 대기 시간은 최대 30초다.
-   - `network`: `filter`로 URL을 좁혀 조회한다. 요청 뒤에 페이지가 이동했으면 `all: true`로 조회한다. 기대한 요청이 아직 없거나 건수가 모자라면(응답이 오기 전일 수 있다) `browser_wait_for`로 1~2초 기다린 뒤 한 번 더 조회하고 그 결과로 판단한다. 기대결과가 `요청 N건`이면 그 UC에서 지금 화면에 들어온 뒤의 요청을 센다.
-   - `console`: `browser_console_messages`를 `level: error`, `all: true`로 조회해, 입력의 `앞 UC 끝의 console error 수`보다 뒤에 쌓인 것(이 UC의 error)만 본다. 그중 아래 `UC를 마칠 때` 1번의 `(기대한 응답)`·`(브라우저 자동 요청)`에 해당하는 것은 빼고 기대결과(`error 없음` 등)를 판정한다. 브라우저는 설계대로 받은 4xx와 `/favicon.ico` 404도 error로 남기므로, 빼지 않으면 정상 동작이 실패가 된다. 뺀 것이 있으면 통과여도 그 행에 `→ 실제: error 없음 (기대한 응답 N건 제외)`처럼 덧붙인다.
-4. 기대결과를 검증한다. (화면 텍스트, URL, network 응답, console 오류 등)
-5. 결과를 기록한다.
-   - 통과: `[~]` → `[V]`
-   - 실패: `[~]` → `[X]`. 그 행의 `값 / 기대결과` 칸 뒤에 `→ 실제: ...`를 덧붙이고(화면 문구의 `|`는 `\|`로 쓴다. 민감정보는 절대 규칙의 `화면의 민감정보`대로), 아래 `증적 캡처`대로 `<증적 디렉토리>/<단계ID>_fail.png`를 남긴다. 찍지 않았으면 결과의 증적 칸에 `캡처 안 함 (<사유>)`를 쓴다.
-   - 단계마다 고치는 것은 그 단계 행뿐이다. 진행률·진행률 바·UC 제목은 손으로 다시 세지 않고 `UC를 마칠 때` 스크립트로 한 번에 고친다. (단계마다 시각을 조회하지 않는다)
+**No cleanup target** (`정리 대상 없음`): in a UC of type `정리`, consecutive steps whose `값 / 기대결과` carry the same target-UC mark (`(UC-01 데이터)`) are a bundle that deletes one piece of data. If the target to delete is not on screen at the bundle's first step (the target element is still missing after searching once more per `Failure handling`, or the first step is an existence check and that value is missing), the preceding UC failed to create that data. However, if during the second search a similar element that differs only in name is visible (a differently named button in the same row, a row with slightly different wording, etc.), the target name may have changed, so do not treat it as no target; record `[X]` per `Failure handling` and return `확인 필요`. (So that the bundle does not pass as `대상 없음` while the data remains) If the first step is not an existence check, also confirm that the value the target UC entered (a row name, etc.) is not on screen. Only when neither a similar element nor that value exists, set all steps of the bundle to `[V]`, write `→ 실제: 대상 없음` on each step, and move on to the next bundle. Do not count it as a failure, and do not run the `(되돌리기 어려움)` steps in the bundle either. (There is nothing to delete) In the returned result, write `정리 대상 없음: <묶음 첫 단계 ID>`. If the target exists and the bundle was started, a failure at a middle step is a failure as usual. Do not apply this rule to steps without the mark (older documents).
 
-### 증적 캡처
+From the start step to the UC's last step (if you reach a step not to run, up to just before it), do the following for each step **strictly in order**.
 
-`screenshot` 단계와 실패 캡처는 모두 이 절차로 찍는다. 가림을 보장할 수 없으면 찍지 않는다.
+1. Change that step's status in the plan from `[ ]` to `[~]`. (Edit the file before running the tool. That way, if the run is cut off right after the tool runs, the executed step also stays `[~]`. Before re-running a state-changing `[~]` step, the caller checks on screen·network whether it ran; `결과 처리` (result handling) of `workflow-usecase-do`) If the start step is already `[~]`, the caller has confirmed it did not run and handed it over, so run it as is.
+2. Find the target element. If the last tool response contains the latest screen structure, use it; otherwise get the ref of the target (role + name) with `browser_find` or `browser_snapshot`. Pass the ref in the tool's `target` argument.
+   - If the target is `<role> css=<선택자>` (an element with no accessible name), do not look for a ref; pass that selector in `target`. If the selector does not match exactly one element, treat it as not found.
+   - If the target is `<범위> 안의 <요소>` (e.g. `row "홍길동" 안의 button "삭제"`), find the scope element first, then find the element inside it.
+   - Wherever a placeholder appears (target, value or expected result), replace it with the real value before finding or entering: `{account.id}`·`{account.password}` with the values of this UC's account role, `{account.<역할>.id}`·`{account.<역할>.password}` with the values of that role (`accounts.yaml`), and `{web}`·`{api}` with the environment's URLs. Put the replaced values only into tool arguments, and leave the placeholders as they are in the plan.
+   - A `dialog` step does not look for an element. While a confirmation dialog is open, no browser tool other than `browser_handle_dialog` can be used. If the target has the dialog wording (`확인 창 "삭제할까요?"`), compare it with the wording in the tool response of the earlier step that opened the dialog.
+3. Run the Playwright MCP tool that matches the action.
+   - `navigate`: if the target starts with `/`, append it to the environment's `web` URL (Base URL in the older format).
+   - `login`: run `login.steps` in order. Each sub-step follows the same rules (find element → run tool → check), and `{account.id}`·`{account.password}` are replaced with the `accounts.yaml` values of the role written in the `login` step's target and put **only into tool arguments**.
+     - In the plan, record only the result of the single `login` step row. If a sub-step fails, set that row to `[X]` and write the failed sub-step in `→ 실제:` (e.g. `click button "로그인" — 요소 없음`). Do not write the values entered.
+     - If `login.enabled` is `false` or there is no `login` procedure, treat it as a plan error and get confirmation on what to do. (The agent returns `확인 필요`)
+   - `screenshot`: take it per `Evidence capture` below. If `evidence.screenshot` is `off` or it was not taken because masking failed, set this step `[V]` and append `→ 실제: 캡처 안 함 (<사유>)`. Pass `<증적 디렉토리>/<파일명>` as `filename`. If the screenshot path mode is `상대`, use a path relative to the project root; if `절대`, an absolute path. If `미확인`, save with a relative path, then check that the file appeared in the evidence directory. (Playwright MCP resolves relative paths against its own working root) If it did not, save again with an absolute path and use absolute paths from then on. Write the mode you settled on in the result.
+     - If the absolute path is refused (`outside allowed roots`, because it is outside the Playwright MCP working root), the mode is `옮김`. Save with a relative path, move the file created under the Playwright working root to the evidence directory (Bash `mv`), and delete only the empty directories newly created by this save. Leave `_fail.png` the same way.
+   - `upload`: convert the file path to an absolute path and pass it.
+   - `run_code_unsafe`: run the function in the value cell with `browser_run_code_unsafe`. If the function is not an in-browser manipulation (`page.route`·`page.unroute`), do not run it; return `확인 필요`. (The `run_code_unsafe` condition of `workflow-usecase-plan`)
+   - `wait`: the wait time is at most 30 seconds.
+   - `network`: query with `filter` to narrow down the URL. If the page navigated after the request, query with `all: true`. If the expected request is not there yet or the count is short (the response may not have arrived yet), wait 1–2 seconds with `browser_wait_for`, query once more, and judge by that result. If the expected result is `요청 N건`, count the requests of this UC made after entering the current screen.
+   - `console`: query `browser_console_messages` with `level: error`, `all: true`, and look only at the errors accumulated after the input's `앞 UC 끝의 console error 수` (this UC's errors). Among them, exclude those that fall under `(기대한 응답)`·`(브라우저 자동 요청)` of item 1 of `Finishing the UC` below, then judge the expected result (`error 없음`, etc.). The browser also logs 4xx responses received by design and `/favicon.ico` 404s as errors, so without excluding them normal behavior becomes a failure. If anything was excluded, append to that row even when it passes, like `→ 실제: error 없음 (기대한 응답 N건 제외)`.
+4. Verify the expected result. (Screen text, URL, network response, console errors, etc.)
+5. Record the result.
+   - Pass: `[~]` → `[V]`
+   - Fail: `[~]` → `[X]`. Append `→ 실제: ...` after that row's `값 / 기대결과` cell (write `|` in screen wording as `\|`; sensitive data per `Sensitive data on screen` in the absolute rules), and leave `<증적 디렉토리>/<단계ID>_fail.png` per `Evidence capture` below. If it was not taken, write `캡처 안 함 (<사유>)` in the evidence cell of the result.
+   - For each step, change only that step's row. Do not recount progress, the progress bar or the UC title by hand; fix them all at once with the script in `Finishing the UC`. (Do not look up the time for each step)
 
-1. `evidence.screenshot`이 `off`이면 찍지 않는다. 사유는 `환경 설정`이다.
-2. `evidence.mask`가 비어 있으면 그대로 `browser_take_screenshot`으로 찍는다.
-3. 비어 있지 않으면 찍기 전에 `browser_evaluate`로 맞는 요소를 모두 흐리게 한다. 함수는 아래 그대로 쓰고 `SELECTORS` 자리에 선택자 목록을 JSON 배열로 넣는다.
+### Evidence capture (`증적 캡처`)
+
+Both `screenshot` steps and failure captures are taken with this procedure. If masking cannot be guaranteed, do not take the screenshot.
+
+1. If `evidence.screenshot` is `off`, do not take it. The reason is `환경 설정`.
+2. If `evidence.mask` is empty, take it as is with `browser_take_screenshot`.
+3. If it is not empty, blur all matching elements with `browser_evaluate` before taking it. Use the function below exactly as given, putting the selector list as a JSON array in place of `SELECTORS`.
    ```js
    () => { const sels = SELECTORS; let n = 0; for (const s of sels) for (const e of document.querySelectorAll(s)) { if (!e.hasAttribute('data-wf-mask')) { e.setAttribute('data-wf-mask', e.style.filter); e.style.setProperty('filter', 'blur(12px)', 'important'); n++; } } return n; }
    ```
-   - 도구가 오류를 내면(잘못된 선택자 등) 찍지 않는다. 사유는 `가림 실패`이고, 결과에 선택자와 오류 한 줄을 적는다. 맞는 요소가 0개면 가릴 것이 없는 화면이므로 그대로 찍는다.
-4. `browser_take_screenshot`으로 찍는다.
-5. 찍은 뒤 바로 되돌린다. 다음 단계가 흐린 화면으로 판정되지 않게 하기 위해서다. 찍기에 실패해도 되돌린다.
+   - If the tool returns an error (invalid selector, etc.), do not take it. The reason is `가림 실패`; write the selector and a one-line error in the result. If 0 elements match, the screen has nothing to mask, so take it as is.
+4. Take it with `browser_take_screenshot`.
+5. Revert right after taking it, so that the next step is not judged on a blurred screen. Revert even if taking it failed.
    ```js
    () => { for (const e of document.querySelectorAll('[data-wf-mask]')) { e.style.filter = e.getAttribute('data-wf-mask'); e.removeAttribute('data-wf-mask'); } }
    ```
-- `iframe` 안의 요소는 가려지지 않는다. 선택자가 가리키는 영역이 `iframe` 안에 있으면(스냅샷에서 확인) 찍지 않고 사유를 `가림 실패 (iframe)`로 쓴다.
-- **가림 대상 판정** (`화면의 민감정보`): 실패한 단계의 대상 요소 ref로 `browser_evaluate`를 부르고 함수 `(el) => SELECTORS.some(s => el.closest(s))`로 그 요소가 `evidence.mask` 안에 있는지 본다. `true`면 문구를 옮기지 않는다. `evidence.mask`가 있는데 대상 요소를 찾지 못해 실패한 단계는 판정할 요소가 없으므로, 기대한 것이 없다는 것만 쓰고 그 화면에 보인 다른 문구는 옮기지 않는다.
+- Elements inside an `iframe` are not masked. If the area a selector points to is inside an `iframe` (check in the snapshot), do not take it and write the reason as `가림 실패 (iframe)`.
+- **Mask-target judgment** (`가림 대상 판정`; for `Sensitive data on screen`): call `browser_evaluate` with the failed step's target element ref and the function `(el) => SELECTORS.some(s => el.closest(s))` to see whether that element is inside `evidence.mask`. If `true`, do not copy the wording. For a step that failed because the target element was not found while `evidence.mask` is set, there is no element to judge, so write only that the expected thing is missing, and do not copy any other wording seen on that screen.
 
-## 실패 처리
+## Failure handling (`실패 처리`)
 
-- 대상 요소를 못 찾으면 `browser_wait_for`로 짧게 기다린 뒤 한 번 더 찾는다.
-  - 그래도 없으면 `[X]`로 기록한다. (정리 UC의 대상 UC 표시 묶음 첫 단계면 `단계 실행`의 `정리 대상 없음`대로 한다)
-  - 이름만 조금 다른 요소가 있거나 후보가 여러 개여서 계획서 쪽 오류로 보이면 어느 요소를 쓸지 확인받는다. (agent는 `확인 필요`로 돌려준다) 확인받은 요소로 진행했으면 계획서의 대상 칸을 실제 이름으로 고친다.
-- `(가정)`이 붙은 대상이 실제 화면의 요소와 정확히 일치하면 `(가정)`을 뗀다. 일치하지 않으면 위 규칙대로 확인한다.
-- 한 단계가 실패하면 같은 UC의 이후 단계가 의미가 있는지 판단한다. 선행 조건이 깨져 의미가 없으면 남은 단계를 `[ ]`(미실행)로 두고 이 UC를 끝낸다. 판단이 애매하면 확인받는다. (agent는 `확인 필요`로 돌려준다)
-- **`(정리)` 단계**: `값 / 기대결과` 끝에 `(정리)`가 붙은 단계(앞 단계가 바꾼 라우트·설정을 되돌리는 단계)는 이 UC를 실패나 `실행하지 않을 단계`로 끝낼 때도 남은 것을 실행하고 평소처럼 기록한다. 그 밖의 남은 단계는 `[ ]`로 둔다. `확인 필요`로 멈출 때는 실행하지 않는다. (답을 받은 뒤 같은 UC를 이어서 실행할 수 있다. 그 UC를 끝내기로 하면 부른 쪽이 실행한다)
+- If the target element is not found, wait briefly with `browser_wait_for` and search once more.
+  - If it is still missing, record `[X]`. (If it is the first step of a target-UC-marked bundle in a cleanup UC, follow **No cleanup target** in `Step execution`)
+  - If an element with a slightly different name exists or there are several candidates, so it looks like a plan-side error, get confirmation on which element to use. (The agent returns `확인 필요`) If you proceeded with the confirmed element, change the plan's target cell to the actual name.
+- If a target marked `(가정)` exactly matches an element on the actual screen, remove `(가정)`. If it does not match, confirm per the rule above.
+- If a step fails, judge whether the later steps of the same UC still make sense. If a precondition is broken and they make no sense, leave the remaining steps `[ ]` (not run) and end this UC. If the judgment is unclear, get confirmation. (The agent returns `확인 필요`)
+- **`(정리)` steps**: steps with `(정리)` at the end of `값 / 기대결과` (steps that revert routes·settings changed by earlier steps) are run if still remaining and recorded as usual, even when this UC ends with a failure or with a step not to run. Leave the other remaining steps `[ ]`. Do not run them when stopping with `확인 필요`. (After the answer, the same UC can be continued. If it is decided to end that UC, the caller runs them)
 
-## UC를 마칠 때
+## Finishing the UC (`UC를 마칠 때`)
 
-`확인 필요`·`실행 불가`로 멈출 때는 하지 않는다.
+Do not do this when stopping with `확인 필요`·`실행 불가`.
 
-1. `browser_console_messages`를 `level: error`, `all: true`로 조회한다. 결과에는 error 전체 수와, 입력의 `앞 UC 끝의 console error 수`보다 뒤에 쌓인 것(이 UC의 error)을 한 줄씩(길면 앞부분만, 최대 10건) 적는다. 앞 UC 때 생긴 error는 적지 않는다. (다른 UC의 단계가 기대한 응답인지 이 UC는 판단할 수 없어, 다시 적으면 표시가 붙기도 빠지기도 한다) 앞 UC 끝의 수를 받지 못했으면 마지막 10건을 적고, 부른 쪽이 앞 UC 결과의 수와 비교해 판단한다.
-   - 응답 상태 오류(`Failed to load resource: … status of 401` 등)는 URL과 상태 코드를 함께 적는다. (메시지에 URL이 없으면 `browser_network_requests`에서 같은 상태 코드의 요청을 찾는다) 이 UC의 단계가 그 응답을 기대했으면(`network` 단계의 기대 상태 코드, 기대결과에 적힌 오류 응답. 예: 잠금 상태 로그인의 `423`) 줄 끝에 `(기대한 응답)`을 붙인다. usecase 계획서 `1. 사전 조건`의 `기대한 응답`에 적힌 요청(같은 메서드·경로·상태 코드)도 같이 붙인다. 브라우저는 일부러 받은 4xx도 error로 남기기 때문이다.
-   - 브라우저가 스스로 보내는 요청(`/favicon.ico`)의 404는 줄 끝에 `(브라우저 자동 요청)`을 붙인다. 화면 코드가 부른 요청이 아니다.
-2. 현재 시각(Bash `date '+%Y-%m-%d %H:%M:%S'`)으로 상단 표의 `최종 갱신`을 고친다.
-3. Bash 도구로 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" --fix "<usecase 계획서 경로>"`를 실행한다. Bash 도구가 없으면 PowerShell로 `[Console]::OutputEncoding = [Text.Encoding]::UTF8; powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" --fix "<usecase 계획서 경로>"`를 실행한다. (PowerShell에서 `bash`를 바로 부르지 않는다. WSL bash가 잡힐 수 있다. 앞의 `[Console]::OutputEncoding` 설정은 래퍼의 UTF-8 출력(한글)을 바깥 PowerShell이 cp949로 읽어 깨뜨리지 않게 한다. 경로가 치환되지 않은 변수 그대로면 `$env:CLAUDE_PLUGIN_ROOT`, 그것도 비어 있으면 이 agent 파일이 있는 플러그인 경로를 쓴다) 래퍼가 127(`bash 없음`)로 끝나거나 래퍼를 실행하지 못하면(실행 정책 차단 등. 돌려줄 결과에 `run-bash.ps1 실행 불가 — <오류 요지>`로 적는다) 스크립트를 실행할 수 없는 것으로 본다. 스크립트가 전체진행률·진행률 바·UC 제목을 고친다. usecase 계획서의 작업상태는 스크립트가 고치지 않는다. (부른 쪽이 정한다) 스크립트를 실행할 수 없으면 전체진행률·진행률 바·이 UC 제목을 직접 세어 고친다.
-   - `확인 필요`·`실행 불가`로 멈출 때는 이 절을 하지 않으므로, 그때의 진행 표시는 부른 쪽이 고친다.
+1. Query `browser_console_messages` with `level: error`, `all: true`. In the result, write the total error count, and the errors accumulated after the input's `앞 UC 끝의 console error 수` (this UC's errors), one per line (only the beginning if long, at most 10). Do not write errors from previous UCs. (This UC cannot judge whether a response was expected by another UC's step, so writing them again would make the marks appear or disappear) If you did not receive the count at the end of the previous UC, write the last 10, and the caller judges by comparing with the count in the previous UC's result.
+   - For response status errors (`Failed to load resource: … status of 401`, etc.), write the URL together with the status code. (If the message has no URL, find the request with the same status code in `browser_network_requests`) If a step of this UC expected that response (the expected status code of a `network` step, an error response written in an expected result; e.g. `423` for a login in the locked state), append `(기대한 응답)` at the end of the line. Also append it for requests listed under `기대한 응답` in `1. 사전 조건` of the usecase plan (same method·path·status code). This is because the browser logs even intentionally received 4xx responses as errors.
+   - For 404s of requests the browser sends by itself (`/favicon.ico`), append `(브라우저 자동 요청)` at the end of the line. They are not requests made by the screen code.
+2. Update `최종 갱신` in the header table with the current time (Bash `date '+%Y-%m-%d %H:%M:%S'`).
+3. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" --fix "<usecase 계획서 경로>"` with the Bash tool. Without the Bash tool, run `[Console]::OutputEncoding = [Text.Encoding]::UTF8; powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" --fix "<usecase 계획서 경로>"` in PowerShell. (Do not call `bash` directly from PowerShell; WSL bash may be picked up. The `[Console]::OutputEncoding` prefix keeps the outer PowerShell from reading the wrapper's UTF-8 output (Korean) as cp949 and garbling it. If the path is left as an unexpanded variable, use `$env:CLAUDE_PLUGIN_ROOT`; if that is empty too, use the plugin path containing this agent file.) If the wrapper exits with 127 (`bash 없음`) or cannot be run (execution policy blocked, etc.; write `run-bash.ps1 실행 불가 — <오류 요지>` in the returned result), treat the script as unavailable. The script fixes `전체진행률`, the progress bar and the UC titles. It does not change the usecase plan's `작업상태`. (The caller decides it) If the script cannot be run, count and fix `전체진행률`, the progress bar and this UC's title yourself.
+   - This section is skipped when stopping with `확인 필요`·`실행 불가`, so in that case the caller fixes the progress display.
 
-## 돌려줄 것
+## What to return (`돌려줄 것`)
 
-아래 형식으로만 돌려준다. 계정 값과 긴 화면 구조(snapshot)는 넣지 않는다.
+Return only in the format below. Do not include account values or long screen structures (snapshots).
 
 ```markdown
 결과: 통과 | 실패 | 확인 필요 | 실행 불가
@@ -147,5 +151,5 @@ console error: 전체 4건, 이 UC 1건
 - 근거: dialog "회원을 삭제할까요?"
 ```
 
-- 해당 없는 부분(실행하지 않음, 실패, 계획서를 고친 것, 확인 필요)은 뺀다.
-- `실행 불가`면 사유 한 줄만 쓴다. (예: `Playwright MCP 도구 없음`)
+- Omit the parts that do not apply (`실행하지 않음`, `실패`, `계획서를 고친 것`, `확인 필요`).
+- For `실행 불가`, write only one line with the reason. (E.g. `Playwright MCP 도구 없음`)

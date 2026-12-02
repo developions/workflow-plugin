@@ -6,168 +6,173 @@ disable-model-invocation: true
 
 # workflow-plan
 
-사용자가 입력한 요구사항을 바탕으로 **작업계획서**를 생성한다.
+Creates a **work plan (작업계획서)** from the requirements the user entered.
 
-## 입력
+## Language
+
+- These instructions are in English, but **everything shown to the user is Korean**, in the polite 합니다체 style: questions (AskUserQuestion question text and options), notices, and the completion report. Results of called skills (`/simplify`, `/code-review`, etc.) and agents that come back in English or another style are rewritten in Korean 합니다체 when relayed.
+- **Everything written into the work plan, the roadmap README (the task row it updates) and commit messages is Korean** too, following the formats below. Code, code comments and identifiers follow the project's own conventions, and git branch names follow the project's branch rules.
+- Strings in backticks below that contain Korean (section titles, field names, status values, markers, option labels, record and notice formats) are literal. Search for them and write them exactly as given; never translate them.
+
+## Input
 
 ```
 $ARGUMENTS
 ```
 
-입력에 `@경로`가 있으면 `@`를 뗀 경로의 파일(요구사항 문서, 화면 설계서 등)을 직접 읽어 요구사항에 포함한다. (자동 첨부에 기대지 않는다) 1단계의 기준 브랜치 확인보다 먼저 읽는다. 그 질문 본문에 알릴 근거이고, 브랜치를 바꾸면 문서가 달라지거나 없어질 수 있다. (1단계 참고) 읽은 직후 시각을 조회해 `### 요구사항 문서`의 읽은 시점으로 쓴다. (다음 명령에 붙여 조회해도 된다) 문서의 요구 항목은 계획서 `1. 요구사항` 아래 `### 요구사항 문서`에 옮긴다. 경로만 남기면 문서가 바뀌거나 지워졌을 때 계획의 근거를 잃는다. (형식은 `템플릿 작성 지침`의 `요구사항 문서`)
+If the input has `@경로`, read the file at the path without the `@` directly (requirements document, screen design document, etc.) and include it in the requirements. (Do not rely on auto-attachment.) Read it before the base-branch check of step 1. It is the basis for what that question's text reports, and switching branches can change or remove the document. (See step 1.) Right after reading, look up the current time and use it as the read time in `### 요구사항 문서`. (You may look it up by attaching it to the next command.) Copy the document's requirement items into `### 요구사항 문서` under `1. 요구사항` in the plan. If only the path is kept, the plan loses its basis when the document changes or is deleted. (Format: `요구사항 문서` in `Template writing guidelines`.)
 
-`@경로`가 `ai-work/roadmaps/` 아래 파일이면 로드맵 업무 계획서를 만든다. 아래 `로드맵 업무`가 일반 계획서와 다른 점을 정한다. 이때는 업무 파일만 있고 다른 문장이 없어도 진행한다.
+If `@경로` is a file under `ai-work/roadmaps/`, create a roadmap task plan. `Roadmap tasks` below sets how it differs from a regular plan. In this case, proceed even if there is only the task file and no other text.
 
-**이슈 키**: 입력에 이슈 트래커 표시가 있으면 상단 표 `이슈`에 쓴다. 알아보는 것은 이슈 URL(`…/issues/<번호>` → `#<번호>`, `…/browse/<KEY-번호>` → `<KEY-번호>`)과, `이슈`·`issue`·`refs` 바로 뒤의 `#<번호>`·`<KEY-번호>`(대문자로 시작하는 2글자 이상 + `-` + 숫자)뿐이다. 맨 `#3`이나 `UC-01`·`R-16`처럼 표시 없이 쓴 것은 이슈로 보지 않는다. (요구사항 번호와 헷갈린다) 칸에는 `<키>`, URL이 있으면 `<키> (<URL>)`로 쓴다. 여러 개면 `, `로 잇는다. 없으면 묻지 않고 `-`로 쓴다. 이슈 표시는 원문에서 지우지 않는다. 이 키는 커밋을 이슈에 잇는 데만 쓴다. 사용자가 시키지 않으면 이슈 트래커(MCP 도구 포함)에서 이슈 내용을 조회하지 않는다. (같은 번호가 다른 프로젝트의 이슈일 수 있고, 요구사항은 입력과 `@경로` 문서로만 정한다)
+**Issue key** (`이슈 키`): if the input has an issue-tracker marker, write it in `이슈` of the header table. Recognize only issue URLs (`…/issues/<번호>` → `#<번호>`, `…/browse/<KEY-번호>` → `<KEY-번호>`) and `#<번호>`·`<KEY-번호>` (2 or more characters starting with an uppercase letter + `-` + digits) right after `이슈`·`issue`·`refs`. A bare `#3`, or something written without a marker like `UC-01`·`R-16`, is not treated as an issue. (It gets confused with requirement numbers.) In the cell write `<키>`, or `<키> (<URL>)` if there is a URL. Join several with `, `. If there is none, do not ask; write `-`. Do not remove the issue marker from the original text. This key is used only to link commits to the issue. Unless the user asks, do not look up issue content in the issue tracker (including MCP tools). (The same number may be an issue of another project, and the requirements are set only by the input and the `@경로` documents.)
 
-입력이 비어 있으면 계획서를 만들지 않는다. 작업 요구사항을 문장으로 입력해 달라고 요청하고 종료한다. (AskUserQuestion은 선택지형이라 자유 서술을 받는 용도로 쓰지 않는다)
+If the input is empty, do not create a plan. Ask the user to enter the work requirements as sentences, and end. (AskUserQuestion is option-based, so do not use it to receive free text.)
 
-## 절대 규칙
+## Absolute rules
 
-- **보고 말투**: 사용자에게 하는 질문(AskUserQuestion의 질문·선택지 포함)과 완료 보고는 한국어 합니다체로 쓴다. 불러 쓴 skill(`/simplify`, `/code-review` 등)·agent의 결과가 영어이거나 말투가 달라도 옮길 때 바꿔 쓴다.
-- **애매한 사항은 직접 결정하지 않는다.** 요구사항의 범위, 기술 선택, 우선순위, 대상 화면/모듈, 완료 기준 등 해석이 둘 이상 가능한 사항은 반드시 AskUserQuestion으로 확답을 받은 뒤 계획서에 반영한다. 어느 단계에서 묻는지는 2단계의 분류를 따른다. (DB·API·화면 형식처럼 설계 skill이 관례·기본값으로 정하는 것은 묻지 않는다)
-  - 한 번에 최대 4개 질문까지 묶어서 묻고, 더 있으면 여러 번 나누어 묻는다. 추천안이 있으면 첫 번째 옵션에 두고 라벨 끝에 `(Recommended)`를 붙인다.
-  - 이 커맨드에서 받은 모든 AskUserQuestion 답(애매한 사항, 설계안 선택, 브랜치 선택 등)을 질문·선택지·선택 결과와 함께 계획서의 `2. 결정 사항`에 기록한다. 사용자가 대화로 직접 준 지시·정정도 기록한다. (요구사항 원문은 `1. 요구사항`에 따로 남긴다) 형식은 템플릿의 `결정 · 이력 기록 규칙`과 `템플릿 작성 지침`의 `결정 사항 기록`을 따른다.
-  - 사용자가 지금 정하지 않겠다고 답하면(직접 입력 등) 추측하지 말고 계획서의 해당 자리에 `(미결: 결정 #n)`을, 결정 사항 행 `#n`의 `선택`에 `(미결)`과 사용자 답 원문(예: `(미결) 지금은 정하지 않을게요`)을 남긴다. `workflow-do`가 시작 전에 다시 묻는다. 어느 단계(2·3·4단계)의 질문에서 미뤘든 같다.
-    - 표시는 그 답에 기대는 곳마다 붙인다: `1. 요구사항`의 요약, `### 요구사항 문서`의 반영 표시, `현재 동작 → 변경 후 동작` 표, `3. 작업 범위`, 정의 표의 칸과 비고, 작업항목, 완료 기준, 리스크 줄.
-    - 괄호 안에 다른 말을 섞지 않고 `(미결: 결정 #n)` 그대로 쓴다. 설명은 괄호 밖에 둔다. (예: `회차를 취소한 뒤의 표시 방식 (미결: 결정 #7)`. `(표시 방식은 미결: 결정 #7)`처럼 쓰면 `workflow-do`·`workflow-status`가 찾지 못한다)
-    - 4단계에서 설계 skill을 부르면 미결 사항도 초안과 함께 넘긴다. (`DB·API·화면 설계 skill`의 `미정 사항을 묻는 시점`)
-  - AskUserQuestion을 쓸 수 없는 환경(비대화형 실행 등)이면 추측으로 진행하지 말고, 질문 목록을 출력한 뒤 중단한다.
-- 이 커맨드는 **브랜치 생성, 계획서 작성, 계획서 커밋까지만** 수행한다. 구현은 `workflow-do`로 진행한다. 커밋은 5단계에서 정한 `커밋 방식`을 따르고(8단계), push는 하지 않는다. (로드맵 업무 계획서면 로드맵 README의 이 업무 행 갱신도 한다. 아래 `로드맵 업무`. 추적하지 않는 요구사항 문서가 있으면 그 문서의 커밋도 한다. 5단계, `끝에 한꺼번에`면 8단계)
+- **Do not decide ambiguous matters yourself.** Matters that can be read more than one way — requirement scope, technology choice, priority, target screen/module, completion criteria, etc. — must be confirmed with AskUserQuestion before they go into the plan. Which step asks follows the classification in step 2. (Do not ask about things a design skill sets by convention·default, such as DB·API·screen formats.)
+  - Bundle up to 4 questions at a time; if there are more, ask in several rounds. If there is a recommended option, put it first and append `(Recommended)` to the end of its label.
+  - Record every AskUserQuestion answer received in this command (ambiguous matters, design option choice, branch choice, etc.) in the plan's `2. 결정 사항` together with the question, options and chosen result. Also record instructions·corrections the user gives directly in conversation. (The original requirement text is kept separately in `1. 요구사항`.) For the format, follow the template's `결정 · 이력 기록 규칙` and `결정 사항 기록` in `Template writing guidelines`.
+  - If the user answers that they will not decide now (free input, etc.), do not guess. Leave `(미결: 결정 #n)` in the relevant place of the plan, and in `선택` of decision row `#n` leave `(미결)` and the user's answer verbatim (e.g. `(미결) 지금은 정하지 않을게요`). `workflow-do` asks again before starting. The same applies whichever step's question (step 2·3·4) it was deferred in.
+    - Attach the mark everywhere that relies on that answer: the summary of `1. 요구사항`, the reflection marker of `### 요구사항 문서`, the `현재 동작 → 변경 후 동작` table, `3. 작업 범위`, cells and notes of definition tables, work items, completion criteria, and risk lines.
+    - Write `(미결: 결정 #n)` exactly as is, mixing no other words inside the parentheses. Put explanations outside the parentheses. (E.g. `회차를 취소한 뒤의 표시 방식 (미결: 결정 #7)`. Written like `(표시 방식은 미결: 결정 #7)`, `workflow-do`·`workflow-status` cannot find it.)
+    - When calling design skills in step 4, pass undecided matters along with the draft. (`When to ask about undecided matters` in `DB·API·screen design skills`)
+  - In an environment where AskUserQuestion cannot be used (non-interactive run, etc.), do not proceed by guessing; print the list of questions and stop.
+- This command does **only branch creation, plan writing and the plan commit**. Implementation is done with `workflow-do`. Commits follow the `커밋 방식` set in step 5 (step 8); do not push. (For a roadmap task plan, it also updates this task's row in the roadmap README — see `Roadmap tasks` below. If there is an untracked requirements document, it also commits that document — step 5, or step 8 if `끝에 한꺼번에`.)
 
-## 로드맵 업무
-입력의 `@경로`가 `ai-work/roadmaps/` 아래 파일이면 `/workflow:workflow-roadmap`이 만든 로드맵의 업무 하나로 계획서를 만든다. 아래만 다르고 나머지 절차는 일반 계획서와 같다.
+## Roadmap tasks
+If `@경로` in the input is a file under `ai-work/roadmaps/`, create a plan for one task of a roadmap made by `/workflow:workflow-roadmap`. Only the following differs; the rest of the procedure is the same as for a regular plan.
 
-- **대상 업무 정하기**
-  - 업무 파일(`NN_*.md`)이면 그 업무다. 상단 표 `로드맵`의 README를 함께 읽는다.
-  - `README.md`를 지정했으면 `2. 업무 목록`에서 `대기`이면서 `선행`이 모두 `완료`인 업무를 행 순서대로 최대 3개 골라 어느 업무로 만들지 묻는다. (첫 번째에 `(Recommended)`, 마지막에 `중단`. 답은 `plan · 로드맵`으로 기록한다) 그런 업무가 없으면 막고 있는 선행 업무를 알리고 중단한다.
-  - 파일이 작업 트리에 없으면(로드맵 브랜치가 아닌 곳에서 실행) 로컬 브랜치마다 `git cat-file -e <브랜치>:<경로>`로 찾아 `<브랜치>로 전환` / `중단`을 묻는다. 전환은 `git switch <브랜치>`로 하고, 실패하면 stash나 강제 전환을 하지 않고 중단한다. 어디에도 없으면 알리고 중단한다.
-- **읽기**: 업무 파일 전체와 README의 `2. 업무 목록`(이 업무와 선행 업무의 행), `3. 공통 결정 · 업무 간 약속`을 읽는다. 선행 업무의 계획서(`계획서` 칸)는 `4. 영향 범위`와 정의(`### DB 변경`·`### API 변경`·`### 화면 변경`)만 읽는다. 선행 업무가 만든 것은 1단계에서 실제 코드로 확인한다.
-  - **다른 업무에 배정된 원문 항목**: 업무 파일의 요구 항목·`전제:`·`조건:`·`참고:` 줄이 원문 항목 번호(`R-16`, `문서 5장` 등)를 가리키는데 그 항목이 이 업무 파일에 없으면, README `### 요구사항 문서`에서 그 항목만 찾아 읽는다. 그 항목이 이 업무의 설계를 묶으면(이 업무가 만드는 것이 따라야 하는 규칙) 따르고, 근거로 `(문서 R-16, 로드맵 업무 03 배정)`처럼 적는다. README `1. 요구사항` 전체를 읽지는 않는다.
-  - 다른 업무가 정하기로 된 것(그 업무의 약속, 그 업무 파일의 `정하지 않은 것`)이 이 업무에 먼저 필요하면(앞 업무가 뒤 업무의 것을 써야 함) 추측하지 않는다. 2단계에서 `이 계획에서 정하고 로드맵에 반영 (Recommended)` / `그 부분은 이 업무에서 빼고 뒤 업무로 넘김`을 묻고, 앞의 것이면 완료 보고에 로드맵 수정 커맨드를 안내한다.
-- **시작 전 확인** (AskUserQuestion, 단계 `plan · 로드맵`. 답은 계획서를 쓸 때 `2. 결정 사항`에 기록한다)
-  - 이 업무의 `상태`가 `진행`·`완료`이고 `계획서` 칸에 경로가 있다: `기존 계획서로 계속 — 종료 (Recommended)` / `새 계획서 작성` / `중단`. 앞의 것을 고르면 아무것도 고치지 않고 `/workflow:workflow-do @<기존 계획서>`를 안내하고 끝낸다. (`완료 보고`의 `마지막 줄` 형식으로 쓴다) (이때는 기록할 계획서가 없으므로 결정 사항에 남기지 않는다) `새 계획서 작성`이면 기존 계획서는 그대로 두고, 7단계에서 README의 `계획서` 칸을 새 경로로 바꾼다.
-  - `선행` 업무 중 `완료`가 아닌 것이 있다: 질문 본문에 그 업무와 상태를 적는다. 선택지는 `중단 (Recommended)` / `그대로 진행 (선행 업무의 결과는 약속대로 있다고 보고 계획)`이다. 진행하면 그 가정을 `7. 리스크 및 고려사항`에 적는다.
-  - 이 업무에 걸린 `(미결)`이 있다: 업무 파일 전체, README `1. 요구사항`(요약과 `### 요구사항 문서`에서 이 업무 번호가 붙은 항목), `3. 공통 결정 · 업무 간 약속`(이 업무 번호가 걸린 줄)에서 찾는다. 인용 줄(`>`로 시작하는 규칙 블록)과 `4. 결정 사항`·`5. 작업 이력` 표 안의 글자는 세지 않는다. 여러 업무에 걸친 사항이라 로드맵에서 정해야 뒤 업무와 어긋나지 않는다. 질문 본문에 그 줄을 적는다. 선택지는 `로드맵에서 먼저 확정 — 종료 (Recommended)` / `이 계획에서 정함 (로드맵은 나중에 고침)`이다. 앞의 것이면 아무것도 고치지 않고 `/workflow:workflow-roadmap @<README> 미결 확정`을 안내하고 끝낸다. (`완료 보고`의 `마지막 줄` 형식으로 쓴다) (기록할 계획서가 없으므로 결정 사항에 남기지 않는다) 뒤의 것이면 그 사항을 2단계에서 묻고, 아래 `묻는 것`의 약속을 바꾸는 경우처럼 완료 보고에 로드맵 수정 커맨드를 안내한다.
-- **요구사항 문서**: 업무 파일의 `## 요구 항목`만 `### 요구사항 문서`에 옮긴다. 문서 경로는 업무 파일 경로다. (`workflow-do`·`workflow-roadmap`·`workflow-status`가 이 경로로 계획서와 업무를 잇는다) 나머지 섹션(`이 업무가 기대는 것`, `다른 업무에 넘길 것`, `정하지 않은 것`)은 옮기지 않고 1~4단계의 근거로 쓴다.
-  - `이 업무가 기대는 것`의 `전제:` 줄은 옮기지 않는다. 그 전제에 기대는 작업항목(시험 내용)·완료 기준·`7. 리스크 및 고려사항` 줄 끝에 `(전제: 문서 4장)`처럼 출처를 붙여, 전제가 틀리면 바뀌는 곳을 찾을 수 있게 한다.
-  - 요구 항목의 `(로드맵 결정 #n)`은 로드맵 README `4. 결정 사항`의 번호다. 그대로 옮긴다. 이 계획서에서 `(결정 #n)`은 이 계획서 `2. 결정 사항`의 번호만 가리킨다. 업무 파일에 `(결정 #n)`으로만 적혀 있으면(이전 버전으로 만든 로드맵) 로드맵 번호이므로 `(로드맵 결정 #n)`으로 바꿔 옮긴다. 그대로 두면 `workflow-plan-review`·`workflow-do`가 이 계획서의 다른 결정으로 읽는다.
-  - 요구사항 문서 밖에서 로드맵 README의 결정을 근거로 적을 때도 `(로드맵 결정 #n)`으로 쓴다. (현재 동작 표의 `변경 없음 (…)`, `3. 작업 범위`의 제외 사유, `4. 영향 범위`, 작업항목, 리스크 등. 예: `변경 없음 (이미 충족, 로드맵 결정 #2)`) 이 계획서에서 받은 답만 `(결정 #n)`이다.
-  - 항목 아래에 일부 이미 충족 줄(`이미 있음: … / 이 업무가 맡는 것: …`)이 있으면 그 줄도 항목과 함께 옮기고, 반영 표시는 항목 줄 끝에 `반영 — <이 업무가 맡는 것> (일부 이미 충족: <근거 path:line>)`으로 붙인다. 이미 있는 부분은 1단계에서 코드로 확인하고 다시 계획하지 않는다.
-  - 항목 아래에 나눠 맡는 줄(`이 업무가 맡는 것: … / 나머지: <업무 번호> …`)이 있으면 그 줄도 항목과 함께 옮기고, 반영 표시는 항목 줄 끝에 `반영 — <이 업무가 맡는 것> (나머지는 로드맵 업무 <번호>)`로 붙인다. 나머지가 여러 업무면 번호를 쉼표로 쓴다. (`(나머지는 로드맵 업무 02, 03)`) 나머지 부분은 작업항목·완료 기준에 넣지 않는다.
-  - 항목 아래나 `## 요구 항목` 첫머리(여러 항목에 걸리는 것)에 조건 줄(`조건: <원문>`)이 있으면 그 줄도 같은 자리에 옮긴다. 조건이 순서(먼저 할 일)를 정하면 Phase·작업항목 순서에, 결과에 따라 다른 업무가 바뀐다고 하면 `7. 리스크 및 고려사항`에 반영한다.
-  - 항목 아래의 `참고:` 줄(다른 업무에 배정된 원문 항목을 가리킴)과 `이유:` 줄도 항목과 함께 옮긴다. 반영 표시는 붙이지 않는다. (`참고:`가 가리키는 내용은 다른 업무의 몫이다) `참고:` 줄의 원문 항목은 위 `읽기`의 `다른 업무에 배정된 원문 항목`대로 읽어, 이 업무가 만드는 것이 그 내용(필드 목록, 형식)을 담을 수 있게 설계한다.
-- **묻는 것**
-  - README의 `공통 결정`과 `업무 간 약속`으로 정해진 것은 묻지 않는다. 약속에 이름이 적혀 있으면(코드에 이미 있는 이름, 사용자가 지정한 이름) 그 이름도 정해진 것이다. 다르게 해야 하면(코드가 약속과 다르다, 설계안이 약속을 바꿔야 한다) 2단계나 3단계에서 묻는다. 바꾸기로 하면 계획서 `2. 결정 사항`에 남기고, 로드맵은 이 커맨드에서 고치지 않는다. 완료 보고에 `/workflow:workflow-roadmap @<README> <변경 내용>`으로 로드맵을 고치라고 안내한다.
-  - 업무 파일의 `정하지 않은 것`은 이 계획에서 정할 사항이다. 2단계의 분류대로 해당 단계에서 묻는다. 그 분류로 사용자가 겪는 동작·공개 계약을 바꾸지 않는 구현 세부(2단계 끝의 구현 세부 규칙. 예: 시험 자료를 만드는 방법, 버전 값을 읽는 방법)이면 묻지 않고 정한 뒤 작업항목이나 `7. 리스크 및 고려사항`에 근거를 적는다.
-  - 업무 간 약속 중 이 업무가 제공하는 것은 약속에 이름이 없으면 이 계획에서 이름·저장 위치·방식을 정한다. (로드맵에는 보통 제공하는 것만 적혀 있다. 이름이 적혀 있으면 위 규칙대로 그 이름을 쓴다) 정한 이름은 정의 표(테이블·엔드포인트·화면)에 남긴다. 정의 표에 넣을 자리가 없는 것(모듈·함수, 세션 값, 설정 값, 파일 규칙)은 `4. 영향 범위`의 그 파일 줄 끝에 `(로드맵 약속: <제공하는 것> — <정한 이름>)`으로 적는다.
-    - 약속 표시는 그 이름을 정의하는 파일(내보내기·등록·발급·저장하는 곳)의 줄에 붙인다. 한 약속의 이름이 여러 파일에 걸치면 이름마다 그 파일 줄에 나눠 붙인다. (예: 세션 값 `memberId`는 세션 모듈 줄, 쿠키 `sid`는 쿠키를 발급하는 로그인 라우트 줄) `workflow-do`가 그 파일을 만드는 항목에서 이름을 대조한다.
-    - 약속이 정의 표의 행이면(엔드포인트, 응답 형식, 화면 등) 그 행을 만드는 파일 줄 끝에 `(로드맵 약속: <제공하는 것> — <정의 표 이름> <행>)`으로 행을 가리킨다. (예: `(로드맵 약속: 관리자 전용 기능 접근 막기 — API 변경 공통 거부)`) `workflow-plan-review`·`workflow-do`가 이 표시로 약속에 닿는 정의 행을 찾는다.
-    - 쓰는 업무의 `workflow-plan`이 위 `읽기`대로 이 계획서의 영향 범위와 정의를 읽는다.
-    - 이름도 파일도 없는 약속(정책·범위·순서만 넘기는 것. 예: `— 순서만`, "결과가 다르면 그 항목을 맡은 업무가 반영")은 약속 표시를 붙일 파일 줄이 없다. `3. 작업 범위`나 `7. 리스크 및 고려사항`에 `(로드맵 약속: <내용>)`으로 적고, 그 약속을 지키는 작업항목이 있으면 그 항목에도 같은 표시를 붙인다. 이 약속에는 아래 완료 기준을 두지 않는다.
-    - 요구사항 문서에서 옮긴 약속 행 끝의 `(문서 …)` 출처는 그 행의 이름이 모두 사용자가 지정한 이름이라는 뜻이다. (`workflow-roadmap`의 출처 표기) 위 `README의 공통 결정과 업무 간 약속으로 정해진 것`대로 묻지 않는다.
-    - `6. 완료 기준`에 구현이 약속을 제공하는지 확인하는 기준을 넣는다. 기준 문장에 약속에 적힌 이름을 모두 쓰고, `(확인: 테스트 x.y)`로 가리킨 작업항목의 테스트가 그 이름을 하나씩 모두 다루게 작업항목에 적는다. 한 약속 행이 여러 요소를 묶었으면(예: 템플릿 형식, 선택값 정의, 스크립트 사용법) 요소마다 완료 기준을 나눠도 된다. 그때 각 기준에는 그 요소의 이름만 쓰고, 기준을 모두 합치면 약속의 이름이 빠짐없이 들어가야 한다. (예: `DoD-4 로드맵 약속의 회원 정보와 로그인한 회원 식별값을 다른 모듈이 약속에 적힌 이름(req.user, requireLogin)으로 쓸 수 있다 (확인: 테스트 1.3)`이면 1.3의 테스트 목록에 `req.user`와 `requireLogin`을 모두 넣는다) 기준이 든 이름 중 가리킨 항목의 테스트가 다루지 않는 것이 있으면 `workflow-do`가 완료 기준을 확인할 때 미확인으로 남는다.
-- **브랜치 · 커밋 방식**: 모든 업무를 로드맵 브랜치에서 진행한다. 1단계 기준 브랜치 확인과 5단계 브랜치 질문을 하지 않는다. 대신 1단계 시작에서 아래를 확인하고, README 상단 표의 `작업 브랜치`·`커밋 방식`을 계획서에 그대로 쓴다. `이슈`는 입력에 이 업무의 이슈 표시가 있으면 그것을, 없으면 README 상단 표의 `이슈`를 쓴다. (README에 행이 없으면 `-`)
-  - README `작업 브랜치`가 `해당 없음`으로 시작하면 건너뛴다.
-  - 현재 브랜치가 README `작업 브랜치`와 같으면 그대로 진행한다.
-  - 다르면 묻는다. 질문 본문에 현재 브랜치, 로드맵 브랜치, 미커밋 변경 목록을 적는다. 선택지: `<작업 브랜치>로 전환 (Recommended)` / `현재 브랜치에서 진행 (계획서의 작업 브랜치는 현재 브랜치로 쓴다)` / `중단`. 로드맵 브랜치가 어디에도 없으면 `현재 브랜치에서 진행`을 첫 번째에 두고 추천한다. 전환이 실패하면 중단한다. 답은 `plan · 브랜치`로 기록한다.
-  - summary는 5단계처럼 정하되 파일 이름에만 쓴다.
-- **로드맵 갱신** (7단계에서 계획서를 쓴 뒤): README의 `로드맵 관리 규칙`대로 이 업무 행의 `계획서` 칸에 계획서 경로를 쓰고 `상태`를 `진행`으로 바꾼다. 상단 표의 작업상태·전체진행률·최종 갱신을 고치고, `5. 작업 이력`에 구분 `업무 진행`으로 `<번호> 진행 — <계획서 경로>`를 남긴다. 시각은 계획서의 `작성일시`와 같은 값을 쓴다.
-- **커밋** (8단계): 계획서와 README를 함께 커밋한다. 메시지 본문 끝에 `Plan:` 줄과 함께 `Roadmap: <README 경로>` 줄을 붙인다.
-- **완료 보고**: 로드맵 README에 반영한 것(업무 번호, 상태), 로드맵을 고쳐야 하는 결정(있으면 위 안내), 선행 업무를 가정하고 진행했으면 그 사실을 더한다.
+- **Choosing the target task** (`대상 업무 정하기`)
+  - If it is a task file (`NN_*.md`), that is the task. Also read the README given in the header table's `로드맵`.
+  - If `README.md` was given, pick up to 3 tasks in `2. 업무 목록` that are `대기` and whose `선행` are all `완료`, in row order, and ask which task to make a plan for. (`(Recommended)` on the first, `중단` last. Record the answer as `plan · 로드맵`.) If there is no such task, report the prerequisite tasks blocking them and stop.
+  - If the file is not in the working tree (run from somewhere other than the roadmap branch), search each local branch with `git cat-file -e <브랜치>:<경로>` and ask `<브랜치>로 전환` / `중단`. Switch with `git switch <브랜치>`; if that fails, do not stash or force-switch; stop. If it is on no branch, report that and stop.
+- **Reading** (`읽기`): read the whole task file and, from the README, `2. 업무 목록` (the rows of this task and its prerequisite tasks) and `3. 공통 결정 · 업무 간 약속`. Of the prerequisite tasks' plans (the `계획서` cell), read only `4. 영향 범위` and the definitions (`### DB 변경`·`### API 변경`·`### 화면 변경`). Check what the prerequisite tasks built against the actual code in step 1.
+  - **Original items assigned to other tasks** (`다른 업무에 배정된 원문 항목`): if a requirement item or a `전제:`·`조건:`·`참고:` line of the task file points to an original item number (`R-16`, `문서 5장`, etc.) and that item is not in this task file, find and read only that item in the README's `### 요구사항 문서`. If that item constrains this task's design (a rule that what this task builds must follow), follow it and note the basis like `(문서 R-16, 로드맵 업무 03 배정)`. Do not read the README's whole `1. 요구사항`.
+  - If something another task is supposed to decide (that task's promise, `정하지 않은 것` in that task file) is needed first by this task (an earlier task must use something of a later task), do not guess. In step 2 ask `이 계획에서 정하고 로드맵에 반영 (Recommended)` / `그 부분은 이 업무에서 빼고 뒤 업무로 넘김`, and if the first is chosen, give the roadmap-edit command in the completion report.
+- **Pre-start check** (`시작 전 확인`) (AskUserQuestion, 단계 `plan · 로드맵`. Record the answers in `2. 결정 사항` when writing the plan.)
+  - This task's `상태` is `진행`·`완료` and the `계획서` cell has a path: `기존 계획서로 계속 — 종료 (Recommended)` / `새 계획서 작성` / `중단`. If the first is chosen, change nothing, point to `/workflow:workflow-do @<기존 계획서>`, and end. (Write it in the `Last line` format of `Completion report`.) (There is no plan to record in, so do not record it in the decisions.) If `새 계획서 작성`, leave the existing plan as is, and in step 7 change the README's `계획서` cell to the new path.
+  - Some `선행` task is not `완료`: write those tasks and their status in the question text. Options are `중단 (Recommended)` / `그대로 진행 (선행 업무의 결과는 약속대로 있다고 보고 계획)`. If proceeding, write that assumption in `7. 리스크 및 고려사항`.
+  - There is a `(미결)` that concerns this task: look in the whole task file, the README's `1. 요구사항` (items with this task's number in the summary and in `### 요구사항 문서`), and `3. 공통 결정 · 업무 간 약속` (lines that mention this task's number). Do not count text in quote lines (rule blocks starting with `>`) or inside the `4. 결정 사항`·`5. 작업 이력` tables. These matters span several tasks, so they must be decided in the roadmap to stay consistent with later tasks. Write those lines in the question text. Options are `로드맵에서 먼저 확정 — 종료 (Recommended)` / `이 계획에서 정함 (로드맵은 나중에 고침)`. If the first, change nothing, point to `/workflow:workflow-roadmap @<README> 미결 확정`, and end. (Write it in the `Last line` format of `Completion report`.) (There is no plan to record in, so do not record it in the decisions.) If the second, ask about that matter in step 2, and give the roadmap-edit command in the completion report, as when changing a promise under `What to ask` below.
+- **Requirements document** (`요구사항 문서`): copy only the task file's `## 요구 항목` into `### 요구사항 문서`. The document path is the task file path. (`workflow-do`·`workflow-roadmap`·`workflow-status` link the plan and the task by this path.) Do not copy the other sections (`이 업무가 기대는 것`, `다른 업무에 넘길 것`, `정하지 않은 것`); use them as the basis for steps 1–4.
+  - Do not copy the `전제:` lines of `이 업무가 기대는 것`. Append the source like `(전제: 문서 4장)` to the end of the work items (test content), completion criteria and `7. 리스크 및 고려사항` lines that rely on that premise, so the places that change if the premise is wrong can be found.
+  - `(로드맵 결정 #n)` in requirement items is a number in the roadmap README's `4. 결정 사항`. Copy it as is. In this plan, `(결정 #n)` points only to numbers in this plan's `2. 결정 사항`. If the task file has only `(결정 #n)` (a roadmap made with an older version), it is a roadmap number, so copy it changed to `(로드맵 결정 #n)`. Left as is, `workflow-plan-review`·`workflow-do` read it as another decision of this plan.
+  - When citing a roadmap README decision as a basis outside the requirements document, also write `(로드맵 결정 #n)`. (`변경 없음 (…)` in the current-behavior table, exclusion reasons in `3. 작업 범위`, `4. 영향 범위`, work items, risks, etc. E.g. `변경 없음 (이미 충족, 로드맵 결정 #2)`.) Only answers received in this plan are `(결정 #n)`.
+  - If an item has a partially-already-met line under it (`이미 있음: … / 이 업무가 맡는 것: …`), copy that line along with the item, and append the reflection marker to the end of the item line as `반영 — <이 업무가 맡는 것> (일부 이미 충족: <근거 path:line>)`. Check the existing part in the code in step 1 and do not plan it again.
+  - If an item has a split line under it (`이 업무가 맡는 것: … / 나머지: <업무 번호> …`), copy that line along with the item, and append the reflection marker to the end of the item line as `반영 — <이 업무가 맡는 것> (나머지는 로드맵 업무 <번호>)`. If the rest belongs to several tasks, write the numbers separated by commas. (`(나머지는 로드맵 업무 02, 03)`) Do not put the remaining part in work items·completion criteria.
+  - If there is a condition line (`조건: <원문>`) under an item or at the top of `## 요구 항목` (one that spans several items), copy it to the same place. If the condition sets an order (something to do first), reflect it in the Phase·work-item order; if it says another task changes depending on the result, reflect it in `7. 리스크 및 고려사항`.
+  - Also copy `참고:` lines (pointing to original items assigned to other tasks) and `이유:` lines under an item along with the item. Do not attach a reflection marker. (What `참고:` points to belongs to another task.) Read the original items of `참고:` lines per `Original items assigned to other tasks` under `Reading` above, and design what this task builds so it can hold that content (field list, format).
+- **What to ask** (`묻는 것`)
+  - Do not ask about what is set by the README's `공통 결정` and `업무 간 약속`. If a promise writes a name (a name already in the code, a name the user specified), that name is also set. If it must differ (the code differs from the promise, a design option must change the promise), ask in step 2 or step 3. If it is changed, record it in the plan's `2. 결정 사항`; this command does not edit the roadmap. In the completion report, tell the user to fix the roadmap with `/workflow:workflow-roadmap @<README> <변경 내용>`.
+  - `정하지 않은 것` in the task file are matters to decide in this plan. Ask in the step given by the step-2 classification. If by that classification it is an implementation detail that does not change behavior users experience or a public contract (the implementation-detail rule at the end of step 2; e.g. how to create test data, how to read the version value), decide it without asking and write the basis in the work item or `7. 리스크 및 고려사항`.
+  - For a promise between tasks that this task provides, if the promise has no name, decide the name·storage location·method in this plan. (The roadmap usually lists only what is provided. If a name is written, use that name per the rule above.) Keep the decided names in the definition tables (tables·endpoints·screens). Things with no place in a definition table (modules·functions, session values, config values, file rules) go at the end of that file's line in `4. 영향 범위` as `(로드맵 약속: <제공하는 것> — <정한 이름>)`.
+    - Attach the promise marker to the line of the file that defines the name (where it is exported·registered·issued·stored). If the names of one promise span several files, split them, attaching each name to its file's line. (E.g. session value `memberId` on the session module line, cookie `sid` on the line of the login route that issues the cookie.) `workflow-do` checks the name in the item that creates that file.
+    - If the promise is a row of a definition table (endpoint, response format, screen, etc.), point to the row at the end of the line of the file that creates it, as `(로드맵 약속: <제공하는 것> — <정의 표 이름> <행>)`. (E.g. `(로드맵 약속: 관리자 전용 기능 접근 막기 — API 변경 공통 거부)`) `workflow-plan-review`·`workflow-do` use this marker to find the definition rows that touch a promise.
+    - The `workflow-plan` of the task that uses it reads this plan's impact scope and definitions per `Reading` above.
+    - A promise with neither a name nor a file (one that hands over only a policy·scope·order; e.g. `— 순서만`, "결과가 다르면 그 항목을 맡은 업무가 반영") has no file line to attach the promise marker to. Write it in `3. 작업 범위` or `7. 리스크 및 고려사항` as `(로드맵 약속: <내용>)`, and if there is a work item that keeps that promise, attach the same marker to that item too. Do not set the completion criterion below for this kind of promise.
+    - A `(문서 …)` source at the end of a promise row copied from the requirements document means all names in that row were specified by the user. (`workflow-roadmap`'s source notation) Per the first bullet above (what is set by the README's `공통 결정` and `업무 간 약속`), do not ask.
+    - Put a criterion in `6. 완료 기준` that checks the implementation provides the promise. Use every name written in the promise in the criterion sentence, and write in the work item that the test of the item pointed to by `(확인: 테스트 x.y)` covers each of those names, all of them. If one promise row bundles several elements (e.g. template format, option-value definitions, script usage), you may split the completion criteria per element. Then each criterion uses only that element's names, and all the criteria together must include every name of the promise. (E.g. for `DoD-4 로드맵 약속의 회원 정보와 로그인한 회원 식별값을 다른 모듈이 약속에 적힌 이름(req.user, requireLogin)으로 쓸 수 있다 (확인: 테스트 1.3)`, put both `req.user` and `requireLogin` in 1.3's test list.) If a name in the criterion is not covered by the test of the item it points to, it stays unconfirmed when `workflow-do` checks the completion criteria.
+- **Branch · commit mode** (`브랜치 · 커밋 방식`): all tasks proceed on the roadmap branch. Do not do the base-branch check of step 1 or the branch question of step 5. Instead, check the following at the start of step 1, and write the README header table's `작업 브랜치`·`커밋 방식` into the plan as is. For `이슈`, use this task's issue marker if the input has one, otherwise the README header table's `이슈`. (`-` if the README has no such row.)
+  - If the README's `작업 브랜치` starts with `해당 없음`, skip this.
+  - If the current branch equals the README's `작업 브랜치`, proceed as is.
+  - If it differs, ask. In the question text write the current branch, the roadmap branch and the list of uncommitted changes. Options: `<작업 브랜치>로 전환 (Recommended)` / `현재 브랜치에서 진행 (계획서의 작업 브랜치는 현재 브랜치로 쓴다)` / `중단`. If the roadmap branch exists nowhere, put `현재 브랜치에서 진행` first and recommend it. If switching fails, stop. Record the answer as `plan · 브랜치`.
+  - Decide the summary as in step 5, but use it only in the file name.
+- **Roadmap update** (`로드맵 갱신`) (after writing the plan in step 7): per the README's `로드맵 관리 규칙`, write the plan path in this task row's `계획서` cell and change `상태` to `진행`. Update the header table's `작업상태`·`전체진행률`·`최종 갱신`, and add `<번호> 진행 — <계획서 경로>` to `5. 작업 이력` with category `업무 진행`. Use the same time value as the plan's `작성일시`.
+- **Commit** (step 8): commit the plan and the README together. At the end of the message body, add a `Roadmap: <README 경로>` line along with the `Plan:` line.
+- **Completion report**: add what was reflected in the roadmap README (task number, status), decisions that require fixing the roadmap (the notice above, if any), and, if you proceeded assuming prerequisite tasks, that fact.
 
-## engineering plugin 활용 (설치되어 있을 때만)
+## Using the engineering plugin (only when installed)
 
-engineering plugin이 설치되어 있으면, 아래 경우에 그 skill을 불러 설계 관점을 보강한다.
+If the engineering plugin is installed, call its skills in the cases below to strengthen the design viewpoints.
 
-| skill | 언제 부르나 | 단계 | 계획서에 반영할 곳 |
+| skill | When to call | Step | Where to reflect it in the plan |
 |-------|-------------|------|--------------------|
-| `engineering:system-design` | API 계약, 데이터 모델(DB 스키마), 서비스 경계, 캐시·큐 때문에 설계안이 갈릴 때 | 3단계. 3단계를 건너뛰었으면 서비스 경계·캐시·큐가 바뀔 때만 4단계 | 각 설계안의 요약·변경 파일·리스크, (4단계에서 불렀으면) `4. 영향 범위`, 작업항목 |
-| `engineering:architecture` | 라이브러리·프레임워크·저장소·인프라 같은 기술 선택이 설계안을 가를 때 | 3단계 | `설계안 비교` 표의 평가 기준(복잡도, 비용, 확장성, 팀 숙련도)과 트레이드오프 |
-| `engineering:testing-strategy` | API, 데이터 처리, 새 모듈처럼 테스트 설계가 필요한 코드 변경일 때 | 4단계 | `6. 완료 기준`, 작업항목의 테스트 |
-| `engineering:deploy-checklist` | DB 마이그레이션, feature flag, 하위 호환을 깨는 API 변경이 있을 때 | 4단계 | `7. 리스크 및 고려사항`의 운영 관점(롤백 기준, 스테이징·스모크 확인, 배포 후 볼 지표, 알릴 대상), 필요하면 완료 기준 |
+| `engineering:system-design` | When design options diverge because of API contracts, the data model (DB schema), service boundaries, or cache·queue | Step 3. If step 3 was skipped, step 4 only when service boundaries·cache·queue change | Each design option's summary·changed files·risks; (if called in step 4) `4. 영향 범위`, work items |
+| `engineering:architecture` | When a technology choice such as library·framework·storage·infrastructure separates the design options | Step 3 | Evaluation criteria (complexity, cost, scalability, team proficiency) and trade-offs in the `설계안 비교` table |
+| `engineering:testing-strategy` | For code changes that need test design, such as APIs, data processing, new modules | Step 4 | `6. 완료 기준`, tests of work items |
+| `engineering:deploy-checklist` | When there is a DB migration, a feature flag, or a backward-incompatible API change | Step 4 | Operational viewpoint in `7. 리스크 및 고려사항` (rollback criteria, staging·smoke checks, metrics to watch after deploy, who to notify); completion criteria if needed |
 
-- **DB·API 설계 skill과 나누기**: 마이그레이션 롤백 방법, 배포 순서, 하위 호환 대응처럼 DB·API 정의에 속하는 것은 `workflow:db-design`·`workflow:api-design`이 정한다. `system-design`은 설계안 비교에만, `deploy-checklist`는 배포·운영 관점에만 쓰고 같은 내용을 두 번 쓰지 않는다. 두 skill이 이미 낸 롤백 기준·스테이징 적용 확인·알릴 대상은 그 결과를 쓰고, `deploy-checklist`에서는 그 밖의 것(스모크 확인, 배포 후 볼 지표 등)만 더한다. engineering skill은 두 skill 안에서 부르지 않는다. (DB·API에 대해서는 두 skill이 더 구체적이다)
+- **Division with the DB·API design skills**: things that belong to DB·API definitions — migration rollback method, deployment order, backward-compatibility handling — are set by `workflow:db-design`·`workflow:api-design`. Use `system-design` only for comparing design options and `deploy-checklist` only for the deployment·operations viewpoint; do not write the same content twice. For rollback criteria·staging application checks·notification targets the two skills already produced, use their results, and from `deploy-checklist` add only other things (smoke checks, metrics to watch after deploy, etc.). Do not call engineering skills inside the two skills. (For DB·API, the two skills are more specific.)
 
-- **설치 확인**: Skill 도구로 쓸 수 있는 skill 목록에 `engineering:<이름>`이 있을 때만 부른다. 없으면 그 단계를 지금처럼 직접 진행한다. 설치를 권하거나 묻지 않는다.
-- **부르는 방법**: 해당 단계에서 Skill 도구로 부른다. 같은 skill은 한 번만 부르고, 얻은 관점을 이후 단계에서 다시 쓴다. Plan agent를 쓸 때는 메인이 skill을 부른 뒤 그 점검 관점을 각 agent 프롬프트에 넣는다.
-- **쓰는 범위**: skill에서는 점검 관점과 평가 기준만 가져오고, 결과는 이 계획서의 해당 섹션에 계획서 형식으로 쓴다.
-  - skill이 안내하는 별도 문서(설계 문서, ADR, 배포 체크리스트 파일)는 만들지 않는다.
-  - skill이 안내하는 외부 도구 연동(knowledge base 검색, project tracker 작업 생성, 알림)은 하지 않는다.
-  - 이 커맨드의 규칙(애매한 사항은 AskUserQuestion으로 확인, 브랜치 생성·계획서 작성·계획서 커밋까지만)이 skill 내용보다 우선한다.
-- **기록**: 부른 skill은 `8. 작업 이력` 첫 행 내용 끝에 ` · 참고 skill: system-design, testing-strategy`처럼 ` · `로 이어 남기고 완료 보고에 적는다. 부른 skill이 없으면 템플릿 첫 행의 ` · 참고 skill: xxx`를 지운다.
+- **Install check**: call only if `engineering:<이름>` is in the list of skills usable with the Skill tool. If not, do that step directly as usual. Do not recommend or ask about installing.
+- **How to call**: call with the Skill tool in the relevant step. Call each skill only once, and reuse the viewpoints gained in later steps. When using Plan agents, the main conversation calls the skill and then puts its review viewpoints into each agent prompt.
+- **Scope of use**: take only review viewpoints and evaluation criteria from the skill, and write the results into the relevant section of this plan in the plan's format.
+  - Do not create the separate documents the skill suggests (design document, ADR, deployment checklist file).
+  - Do not do the external tool integrations the skill suggests (knowledge base search, project tracker task creation, notifications).
+  - This command's rules (confirm ambiguous matters with AskUserQuestion; only branch creation·plan writing·plan commit) take precedence over the skill's content.
+- **Record**: append the skills called to the end of the content of the first row of `8. 작업 이력`, joined with ` · `, like ` · 참고 skill: system-design, testing-strategy`, and list them in the completion report. If no skill was called, delete ` · 참고 skill: xxx` from the template's first row.
 
-## DB·API·화면 설계 skill
+## DB·API·screen design skills
 
-DB 스키마, API, 화면이 바뀌는 계획이면 4단계에서 이 플러그인의 skill로 테이블·엔드포인트·화면 정의를 만든다. engineering plugin 유무와 상관없다. (`engineering:system-design`은 설계안을 비교할 때 쓰는 일반 관점이고, 구체적인 정의는 이 skill이 맡는다)
+If the plan changes the DB schema, APIs or screens, create table·endpoint·screen definitions with this plugin's skills in step 4. This applies regardless of whether the engineering plugin is installed. (`engineering:system-design` is a general viewpoint used when comparing design options; concrete definitions are handled by these skills.)
 
-| skill | 언제 부르나 | 결과를 쓸 곳 |
+| skill | When to call | Where to write the result |
 |-------|-------------|--------------|
-| `workflow:db-design` | 테이블·컬럼·제약·인덱스가 바뀌거나 기존 데이터 이관이 필요할 때 | `4. 영향 범위` 아래 `### DB 변경` |
-| `workflow:api-design` | 엔드포인트가 추가·삭제되거나 요청·응답·오류 코드·권한이 바뀔 때. 요청 필드의 검증 규칙(길이·형식·범위·허용 값)만 바뀌어도 부른다 (전에 통과하던 요청이 거부되므로 하위 호환을 판단해야 한다) | `4. 영향 범위` 아래 `### API 변경` |
-| `workflow:ui-design` | 화면이 추가·삭제되거나 화면 요소, 입력 검증, 사용자에게 보이는 메시지, 이동, 권한별 노출이 바뀔 때. 아래는 부르지 않고 `4. 영향 범위`에 바꿀 파일과 문구만 적는다: 스타일(색·크기·배치)만 바꾼다 / 문구를 하나 고치거나 안내 문구 한 줄을 더한다 (요소·검증·이동은 그대로) / 새 오류 코드의 문구를 기존 오류 문구 매핑(코드→문구 표)에 한 줄 더한다 / 서버 검증만 바뀌고 화면 코드는 그대로다. 부르지 않을 때 문구의 문장 표현은 같은 파일의 기존 문구 말투를 따른다. 화면에 규칙 안내나 클라이언트 검증을 더할지는 2단계에서 묻는다(2단계 표 아래 참고). 클라이언트 검증·입력 요소·메시지 여러 개를 더하기로 하면 부른다 | `4. 영향 범위` 아래 `### 화면 변경` |
+| `workflow:db-design` | When tables·columns·constraints·indexes change or existing data must be migrated | `### DB 변경` under `4. 영향 범위` |
+| `workflow:api-design` | When endpoints are added·removed or requests·responses·error codes·permissions change. Call it even if only the validation rules of request fields (length·format·range·allowed values) change (requests that used to pass are now rejected, so backward compatibility must be judged) | `### API 변경` under `4. 영향 범위` |
+| `workflow:ui-design` | When screens are added·removed or screen elements, input validation, user-visible messages, navigation, or per-permission visibility change. Do not call it for the following; write only the files and wording to change in `4. 영향 범위`: only style (color·size·layout) changes / one wording is fixed or one line of guidance text is added (elements·validation·navigation unchanged) / one line for a new error code's wording is added to the existing error-message mapping (code→wording table) / only server validation changes and the screen code is unchanged. When not calling it, phrase the wording following the tone of the existing wording in the same file. Whether to add rule guidance or client validation to the screen is asked in step 2 (see below the step-2 table). If it is decided to add client validation, input elements or several messages, call it | `### 화면 변경` under `4. 영향 범위` |
 
-- **부르는 방법**: 4단계에서 Skill 도구로 인자 `설계`를 주어 부른다. 여럿이 필요하면 `workflow:db-design` → `workflow:api-design` → `workflow:ui-design` 순서로, 앞 skill의 정의 초안을 가지고 다음 skill을 부른다. (응답 스키마가 테이블 정의에, 화면의 검증·오류 메시지가 API 정의에 의존한다) 각각 한 번만 부른다.
-  - 초안 넘기기: skill 인자는 `설계` 하나뿐이고, skill은 "계획서(또는 대화)"의 앞 정의를 먼저 읽는다. 그래서 앞 skill의 초안(`### DB 변경` 또는 `### API 변경` 전체, 결과 형식 그대로)을 대화에 출력한 뒤 다음 skill을 부른다. 요약 한 줄만 출력하지 않는다.
-  - 미정 사항을 묻는 시점: 앞 skill의 `미정 사항` 중 다음 skill의 정의가 기대는 것(오류 코드, 검증 규칙, 응답 필드, 컬럼, 조회 범위)은 다음 skill을 부르기 전에 묻고, 답을 반영한 초안을 출력한 뒤 다음 skill을 부른다. 아래 `(기본값)` 점검에서 물을 것으로 고른 것도, 답에 따라 다음 skill의 정의(새 오류 코드, 화면 문구·요소)가 달라지면 같은 시점에 묻는다. 나머지 미정 사항과 `(기본값)` 점검 결과는 4단계에서 부를 skill(engineering skill 포함)을 모두 부른 뒤 모아서 묻는다.
-    - 사용자가 그 사항을 지금 정하지 않으면(`(미결)`) 초안의 그 칸에 `(미결: 결정 #n)`을 남기고, 다음 skill에도 그 값에 기대는 칸(응답 필드의 NULL 여부, 화면 표시 등)을 `(미결: 결정 #n)`으로 두라고 초안과 함께 적어 넘긴다. 2단계나 3단계에서 미결로 남긴 사항도 skill을 부를 때 같은 방법으로 넘긴다. (skill은 대화의 답만 보므로, 넘기지 않으면 미결인 값을 기본값으로 채운다) 7단계에서 그 값에 기대는 곳에도 같은 표시를 붙인다. 붙이는 자리와 형식은 절대 규칙의 미결 항목을 따른다. (`workflow-do`가 시작 전에 한 번에 묻고 모든 자리를 고친다)
-    - 그 사항이 DB 스키마·마이그레이션처럼 뒤 작업이 모두 기대는 것에 걸리면(질문할 때는 아직 Phase를 나누기 전이므로 무엇에 걸리는지로 판단한다. 2단계의 업무 규칙 질문도 답에 따라 테이블·컬럼이 달라지면 해당한다), 질문 본문에 "정하지 않으면 `workflow-do`에서 보류할 때 그 항목과 뒤 Phase를 진행할 수 없다"고 적는다. `(미결)`로 남겼으면 완료 보고에도 적는다.
-- **skill을 쓸 수 없으면**(Skill 도구로 쓸 수 있는 목록에 없음): `${CLAUDE_PLUGIN_ROOT}/skills/<db-design|api-design|ui-design>/SKILL.md`를 Read 해서 같은 기준으로 직접 진행한다.
-- **skill은 기준과 형식만 준다.** 파일을 쓰거나 사용자에게 묻지 않는다. skill을 부른 뒤 이 커맨드의 4단계를 이어서 한다.
-  - skill이 돌려준 `미정 사항`은 이 커맨드가 AskUserQuestion으로 확인하고 `2. 결정 사항`에 기록한다. skill이 관례나 기본값으로 정한 것(`따른 관례`에 근거나 `(기본값)`으로 적힌 것)은 절대 규칙의 애매한 사항으로 보지 않고 묻지 않는다.
-  - 단, `(기본값)` 중 사용자가 겪는 동작을 정하거나 기능을 범위에서 빼는 것은 묻는다. 예: 입력 요소끼리 연동할지(날짜를 고르면 시작·종료 입력에 채울지), 자동 채움, 목록을 언제 갱신할지, "하지 않음"이 기본값이라 `3. 작업 범위`의 `제외`로 가게 되는 것, 요구에 없는 입력 상한(새 필드의 최대 길이·허용 범위 등. 그 값을 넘는 요청이 새로 거부된다. 요구사항이 정한 상한을 그대로 옮긴 것은 묻지 않는다). skill 결과를 받으면 `(기본값)` 항목을 훑어 이런 것을 골라 4단계 질문(`plan · 상세 설계`)에 넣는다. 형식(이름, 상태 코드, 배치, 표시 형식)을 정한 기본값은 묻지 않는다.
-  - 정의는 7단계에서 계획서 `4. 영향 범위` 아래에 skill의 결과 형식대로 쓴다. 섹션 제목은 `### DB 변경`, `### API 변경`, `### 화면 변경` 그대로, 이 순서로 쓴다. (다른 커맨드가 이 제목으로 찾는다) `따른 관례` 줄은 빼지 않는다. `workflow-plan-review`와 `workflow-do`가 점검할 때 관례를 다시 찾지 않고 이 줄을 재사용한다.
-  - skill이 돌려준 작업항목·완료 기준·리스크 후보를 계획서에 반영한다. 작업항목은 이 정의를 기준으로 나누고, 마이그레이션 항목에는 `(단독 커밋)`을 붙인다. 테스트를 별도 항목 후보로 냈으면 그 동작을 구현하는 항목에 합친다. (4단계의 `테스트 위치`)
-- 3단계(설계안 비교)에서는 부르지 않는다. 상세 정의는 선택한 안에 대해서만 한다.
-- **기록**: 부른 skill은 engineering skill과 같이 `8. 작업 이력` 첫 행의 `참고 skill:`에 남기고 완료 보고에 적는다. (예: `… 완료 기준 4개) · 참고 skill: db-design, api-design, testing-strategy`)
+- **How to call**: in step 4, call with the Skill tool with the argument `설계`. If several are needed, call them in the order `workflow:db-design` → `workflow:api-design` → `workflow:ui-design`, calling the next skill with the previous skill's definition draft. (The response schema depends on the table definitions, and screen validation·error messages depend on the API definitions.) Call each only once.
+  - Passing the draft: the skill's only argument is `설계`, and the skill first reads the earlier definitions in "계획서(또는 대화)" (the plan, or the conversation). So print the previous skill's draft (all of `### DB 변경` or `### API 변경`, in its result format as is) in the conversation, then call the next skill. Do not print only a one-line summary.
+  - When to ask about undecided matters (`미정 사항을 묻는 시점`): of the previous skill's `미정 사항` (undecided matters), ask the ones the next skill's definitions rely on (error codes, validation rules, response fields, columns, query scope) before calling the next skill, print the draft with the answers reflected, then call the next skill. Items picked to ask in the `(기본값)` check below are also asked at this point if the next skill's definitions (new error codes, screen wording·elements) change depending on the answer. Gather the remaining undecided matters and `(기본값)` check results and ask them after calling all the skills to be called in step 4 (including engineering skills).
+    - If the user does not decide that matter now (`(미결)`), leave `(미결: 결정 #n)` in that cell of the draft, and when passing the draft to the next skill, write with it that the cells relying on that value (NULL-ability of a response field, screen display, etc.) should be left as `(미결: 결정 #n)`. Matters left undecided in step 2 or step 3 are passed the same way when calling the skill. (The skill sees only the answers in the conversation, so if they are not passed, it fills undecided values with defaults.) In step 7, attach the same mark to the places that rely on that value. Where and in what format follows the undecided-matter item of the absolute rules. (`workflow-do` asks them all at once before starting and fixes every place.)
+    - If that matter affects something all later work relies on, such as the DB schema·migration (at question time the Phases are not split yet, so judge by what it affects; a business-rule question in step 2 also qualifies if tables·columns change depending on the answer), write in the question text "정하지 않으면 `workflow-do`에서 보류할 때 그 항목과 뒤 Phase를 진행할 수 없다". If it was left as `(미결)`, write it in the completion report too.
+- **If the skill cannot be used** (not in the list usable with the Skill tool): Read `${CLAUDE_PLUGIN_ROOT}/skills/<db-design|api-design|ui-design>/SKILL.md` and proceed directly with the same criteria.
+- **The skill gives only criteria and formats.** It does not write files or ask the user. After calling the skill, continue with step 4 of this command.
+  - The `미정 사항` the skill returns are confirmed by this command with AskUserQuestion and recorded in `2. 결정 사항`. What the skill set by convention or default (written with a basis in `따른 관례` or as `(기본값)`) is not treated as an ambiguous matter of the absolute rules and is not asked.
+  - However, ask about `(기본값)` items that set behavior users experience or drop a feature from scope. E.g. whether input elements are linked (whether picking a date fills the start·end inputs), auto-fill, when to refresh a list, things that would go to `제외` in `3. 작업 범위` because "하지 않음" (do not) is the default, an input limit not in the requirements (max length·allowed range of a new field, etc.; requests over that value are newly rejected. Do not ask about a limit copied as is from the requirements). When you receive the skill's result, scan the `(기본값)` items, pick such ones and put them in the step-4 question (`plan · 상세 설계`). Do not ask about defaults that set format (names, status codes, layout, display format).
+  - In step 7, write the definitions under `4. 영향 범위` of the plan in the skill's result format. Use the section titles `### DB 변경`, `### API 변경`, `### 화면 변경` exactly, in this order. (Other commands search by these titles.) Do not drop the `따른 관례` line. `workflow-plan-review` and `workflow-do` reuse this line when checking instead of looking up conventions again.
+  - Reflect the work-item·completion-criterion·risk candidates returned by the skill in the plan. Split work items based on these definitions, and attach `(단독 커밋)` to migration items. If tests were given as separate item candidates, merge them into the item that implements that behavior. (`테스트 위치` (test placement) in step 4)
+- Do not call them in step 3 (design option comparison). Detailed definitions are made only for the chosen option.
+- **Record**: like the engineering skills, list the skills called in `참고 skill:` of the first row of `8. 작업 이력`, and in the completion report. (E.g. `… 완료 기준 4개) · 참고 skill: db-design, api-design, testing-strategy`)
 
-## 기존 기능 변경 점검 항목
-새 기능 추가가 아니라 이미 있는 기능의 동작을 바꾸는 계획이면(일부라도), 4단계에서 아래 항목을 확인해 계획서에 반영한다.
-- **현재 동작**: 바뀌는 동작을 코드에서 직접 찾아 `1. 요구사항` 아래 `현재 동작 → 변경 후 동작` 표에 근거(`path:line`)와 함께 쓴다. 요구사항 문장만 보고 현재 동작을 추측하지 않는다. 기존 동작에 대한 요구 항목 중 이미 충족됐거나 범위에서 뺀 것도 코드에서 확인했으면 `변경 없음 (<이유 또는 결정 #n>)` 행으로 남긴다. (리뷰하는 쪽이 그 항목을 확인했는지 알 수 있다) 범위에서 뺀 새 기능은 이 표에 넣지 않고 `### 요구사항 문서`의 `제외`로만 남긴다. (`템플릿 작성 지침`의 `현재 동작 → 변경 후 동작`) 코드의 실제 동작이 요구사항의 전제와 다르면 AskUserQuestion으로 확인한다. 1단계 탐색 중에 발견한 전제 불일치(예: 요구사항은 관리자를 전제하는데 코드에 권한 개념이 없다)는 4단계까지 미루지 않고 2단계 질문에 넣는다. 범위와 설계안이 달라지기 때문이다.
-- **호출부·영향 추적**: 바뀌는 함수·메서드·API·화면·공통 컴포넌트·설정값을 쓰는 곳을 Grep으로 모두 찾는다.
-  - 함께 동작이 바뀌는 호출부는 `4. 영향 범위`에 넣는다. 코드를 고쳐야 하면 작업항목으로 다루고, 고칠 코드 없이 동작만 따라 바뀌면 `코드 변경 없음`으로 적고 바뀐 동작을 `6. 완료 기준`에서 확인한다.
-  - 영향을 받지만 그대로 두는 호출부는 `7. 리스크 및 고려사항`에 이유와 함께 적는다.
-  - 호출부를 바꿀지 그대로 둘지 판단이 갈리면 AskUserQuestion으로 확인한다.
-- **기존 테스트**: 바뀌기 전 동작을 검증하는 기존 테스트를 찾는다.
-  - 새 동작에 맞게 기대값을 고치거나 지워야 하는 테스트는 그 동작을 바꾸는 작업항목에 테스트 이름과 함께 넣는다. (`workflow-do`가 그 실패를 회귀로 오인하지 않게 한다. 다른 항목으로 나누면 앞 항목을 검증할 때 그 테스트가 실패한다)
-  - 바뀌지 않아야 하는 동작을 지키는 테스트는 그대로 두고, 이 테스트가 통과하는 것을 `6. 완료 기준`에 넣는다.
-  - 바뀌는 동작을 검증하는 테스트가 없으면 그 동작을 구현하는 작업항목에 테스트 추가를 함께 넣는다. (`workflow-do`가 항목마다 그 테스트로 검증한다) 여러 항목의 결과를 함께 거쳐야 하는 테스트(예: 서비스와 라우트를 모두 거치는 HTTP 테스트)만 마지막 관련 항목에 넣는다.
-- 1단계에서 Explore agent를 쓰면 호출부와 기존 테스트 찾기도 agent의 반환 항목에 넣는다. `4. 영향 범위`와 작업항목에 쓸 곳은 직접 열어 확인한다.
+## Checklist for changes to existing features
+If the plan changes the behavior of an existing feature rather than adding a new one (even partly), check the items below in step 4 and reflect them in the plan.
+- **Current behavior**: find the behavior being changed directly in the code, and write it with its basis (`path:line`) in the `현재 동작 → 변경 후 동작` table under `1. 요구사항`. Do not guess the current behavior from the requirement text alone. Requirement items about existing behavior that are already met or excluded from scope are also kept as `변경 없음 (<이유 또는 결정 #n>)` rows if you checked them in the code. (So the reviewer can tell that item was checked.) New features excluded from scope do not go in this table; they are kept only as `제외` in `### 요구사항 문서`. (`현재 동작 → 변경 후 동작` in `Template writing guidelines`) If the actual behavior of the code differs from the requirements' premise, confirm with AskUserQuestion. A premise mismatch found while exploring in step 1 (e.g. the requirements assume an administrator but the code has no concept of permissions) is not deferred to step 4; put it in the step-2 questions, because the scope and design options change.
+- **Call-site·impact tracing**: find with Grep every place that uses the changing function·method·API·screen·common component·config value.
+  - Call sites whose behavior changes along with it go in `4. 영향 범위`. If code must be fixed, handle it as a work item; if behavior changes along with no code to fix, write `코드 변경 없음` and check the changed behavior in `6. 완료 기준`.
+  - Call sites that are affected but left as is go in `7. 리스크 및 고려사항` with the reason.
+  - If it is unclear whether to change a call site or leave it, confirm with AskUserQuestion.
+- **Existing tests**: find existing tests that verify the behavior before the change.
+  - Tests whose expected values must be fixed, or that must be deleted, for the new behavior go into the work item that changes that behavior, with the test names. (So `workflow-do` does not mistake that failure for a regression. If split into another item, that test fails when the earlier item is verified.)
+  - Tests that guard behavior that must not change are left as is, and their passing goes into `6. 완료 기준`.
+  - If there is no test that verifies the changing behavior, add test creation to the work item that implements that behavior. (`workflow-do` verifies each item with that test.) Only tests that must go through the results of several items together (e.g. an HTTP test going through both service and route) go into the last related item.
+- If you use an Explore agent in step 1, include finding call sites and existing tests in what the agent returns. Open and check directly the places to write into `4. 영향 범위` and work items.
 
-## 병렬 그룹
-`workflow-do`가 동시에 구현할 수 있는 작업항목을 4단계에서 표시한다. `workflow-do`는 표시된 항목을 `item-implementer` agent에 하나씩 맡겨 동시에 구현하고, 검증과 계획서 갱신은 메인이 한다. 표시가 없으면 지금처럼 순서대로 구현한다. 묶을 것이 없으면 표시하지 않는다. (기본은 순서대로다)
+## Parallel groups
+In step 4, mark the work items that `workflow-do` can implement at the same time. `workflow-do` hands each marked item to an `item-implementer` agent to implement them concurrently, and the main conversation does verification and plan updates. Without marks, it implements in order as usual. If there is nothing to group, do not mark anything. (The default is in order.)
 
-**묶는 조건** — 모두 만족할 때만 묶는다.
-- 같은 Phase 안의 항목이다. (Phase가 커밋 단위이기 때문이다)
-- 서로의 결과를 쓰지 않는다. 한 항목이 다른 항목이 만드는 클래스·함수·타입·테이블·API를 쓰면 묶지 않는다.
-- 고칠 파일이 겹치지 않는다. 새로 만들 파일도 포함한다.
-- 아래 공유 파일을 함께 고치지 않는다. 라우터·메뉴 등록, 메시지·다국어 파일, 빌드·의존성 파일(`package.json`, `build.gradle` 등), DI·빈 설정, index·barrel export, 마이그레이션 번호, 공통 상수·enum. 이런 수정은 별도 항목으로 빼서 그룹 뒤에 두면 나머지를 묶을 수 있다.
-- 각 항목의 복잡도가 `중` 이상이다. (아래 `복잡도` 기준) `하`인 항목은 파일 수와 관계없이 묶지 않는다. agent는 계획서와 주변 코드를 처음부터 다시 읽느라 작은 항목에도 1~2분이 걸려서, 맥락을 이미 가진 메인이 순서대로 하는 편이 빠르다.
-- 아래 항목은 묶지 않는다.
-  - `(단독 커밋)` 항목
-  - `코드 정리 및 리뷰` Phase
-  - `(미결)`이 걸린 항목
-  - 구현 중 사용자 확인이 필요할 것 같은 항목 (agent는 사용자에게 묻지 못한다)
+**Grouping conditions** (`묶는 조건`) — group only when all are met.
+- The items are in the same Phase. (A Phase is the commit unit.)
+- They do not use each other's results. If one item uses a class·function·type·table·API another item creates, do not group them.
+- The files to edit do not overlap, including new files to create.
+- They do not edit the shared files below together: router·menu registration, message·i18n files, build·dependency files (`package.json`, `build.gradle`, etc.), DI·bean config, index·barrel exports, migration numbers, common constants·enums. Split such edits into a separate item placed after the group, and the rest can be grouped.
+- Each item's complexity is `중` or higher. (The `Complexity` criteria below) Items rated `하` are not grouped regardless of file count. An agent re-reads the plan and surrounding code from scratch, taking 1–2 minutes even for a small item, so the main conversation, which already has the context, is faster doing them in order.
+- Do not group the items below.
+  - `(단독 커밋)` items
+  - The `코드 정리 및 리뷰` Phase
+  - Items that have a `(미결)`
+  - Items likely to need user confirmation during implementation (an agent cannot ask the user)
 
-**복잡도** — 항목마다 판단한다. 먼저 줄 수를 본다. 테스트를 포함해 대략 50줄 이하면 새 로직이 있어도 다른 기준과 관계없이 `하`다. 그 밖에는 위 등급부터 보고, 하나라도 해당하면 그 등급이다.
+**Complexity** (`복잡도`) — judge each item. First look at the line count. If it is about 50 lines or fewer including tests, it is `하` regardless of other criteria, even with new logic. Otherwise check from the highest grade down; if any criterion applies, that is the grade.
 
-| 등급 | 기준 |
+| Grade | Criteria |
 |------|------|
-| 상 | 중에 더해, 구현에 필요한 관례가 다른 모듈이나 여러 파일에 흩어져 있어 구현하는 쪽이 탐색해야 한다 (메인이 계획 단계에서 그 파일을 열어 봤는지와 관계없다. agent는 처음부터 다시 읽는다) / 테스트를 포함해 대략 300줄 이상이다 |
-| 중 | 새 로직(분기·검증·계산·상태 변경)이 있는 함수를 여러 개 만든다 / 정의 표의 여러 행을 구현한다 / 테스트를 포함해 대략 100줄 이상이다 |
-| 하 | 값·문구·설정·상수만 바꾼다 / 기존 코드를 거의 그대로 따라 쓴다 / 새 분기·검증·계산이 없다 / 계산·분기가 있는 함수가 1개뿐이고 테스트를 포함해 대략 100줄 미만이다 / (위 문단) 대략 50줄 이하다. 파일 수와 관계없다 |
+| 상 | Beyond 중, the conventions needed for implementation are scattered across other modules or several files, so the implementer has to explore (regardless of whether the main conversation opened those files during planning; an agent re-reads from scratch) / about 300 lines or more including tests |
+| 중 | Creates several functions with new logic (branching·validation·calculation·state change) / implements several rows of a definition table / about 100 lines or more including tests |
+| 하 | Only changes values·wording·config·constants / follows existing code almost as is / no new branching·validation·calculation / only one function with calculation·branching, and under about 100 lines including tests / (paragraph above) about 50 lines or fewer, regardless of file count |
 
-- 줄 수는 어림값이다. 50줄 이하 판정 말고는 줄 수보다 새 로직과 탐색량을 먼저 본다. (같은 패턴을 10개 파일에 반복하면 줄 수가 많아도 `하`다)
-- 등급은 4단계에서 이미 정한 변경 내용(만들 함수, 구현할 정의 행)과 `파일:` 목록을 확인하며 연 파일로 판단한다. 줄 수를 세려고 코드 초안을 쓰거나 파일을 더 읽지 않는다.
-- 판단이 경계에 걸리면 낮은 등급으로 본다. (묶지 않는 쪽이 안전하다) 경계란 한 기준의 어림값이 기준선 근처라 맞는지 판단이 서지 않는 경우다(예: 100줄 기준에 90~110줄). 두 등급의 기준에 모두 맞는 것은 경계가 아니고, 위 순서(50줄 이하 → 상 → 중 → 하)로 정한다.
-- 같은 Phase에서 묶는 조건을 모두 만족하는 `중` 이상 항목이 하나뿐이면 묶지 않는다. (`상`이어도 짝이 없으면 순서대로 한다)
-- 구현 방향이 갈리거나 사용자 확인이 필요할 것 같은 항목은 등급과 관계없이 묶지 않는다.
-- 측정 근거: README `병렬 구현 측정`. 항목당 약 200줄(`중`)에서는 속도가 메인과 비슷했고, 메인 컨텍스트가 덜 차는 것이 주된 이점이었다. 속도 이득은 `상`에서 크다.
+- Line counts are estimates. Apart from the 50-lines-or-fewer test, look at new logic and the amount of exploration before line count. (Repeating the same pattern across 10 files is `하` even with many lines.)
+- Judge the grade from the changes already set in step 4 (functions to create, definition rows to implement) and the files opened while checking the `파일:` list. Do not draft code or read more files to count lines.
+- If the judgment is on a boundary, take the lower grade. (Not grouping is safer.) A boundary is when one criterion's estimate is near its threshold so you cannot tell whether it fits (e.g. 90–110 lines for the 100-line threshold). Something that fits the criteria of two grades is not a boundary; decide by the order above (50 lines or fewer → 상 → 중 → 하).
+- If only one item of grade `중` or higher in a Phase meets all grouping conditions, do not group. (Even `상` is done in order if it has no partner.)
+- Items whose implementation direction could diverge or that are likely to need user confirmation are not grouped, regardless of grade.
+- Measurement basis: README `병렬 구현 측정`. At about 200 lines per item (`중`), speed was similar to the main conversation, and the main benefit was that the main context fills less. The speed gain is large at `상`.
 
-**표기**
-- 그룹마다 Phase 안에서 겹치지 않는 대문자를 정해 항목 끝에 `(병렬 A)`처럼 붙이고, 같은 그룹 항목은 이어서 쓴다. 한 그룹은 2~3개다. 묶을 수 있는 항목이 4개 이상이면 그룹을 나눈다. (`(병렬 A)` 3개, `(병렬 B)` 나머지. `workflow-do`는 그룹 하나씩 실행한다)
-- 그룹 항목 바로 아래에 들여쓴 `  - 파일:` 줄로 고칠 파일을 모두 적는다. 그 항목에 넣은 테스트 파일도 적는다. (agent는 이 목록 밖 파일을 만들지 못한다) 체크박스는 붙이지 않는다. (진행률에 세지 않는다) `workflow-do`가 이 줄로 파일이 겹치지 않는지 확인하고, agent가 이 파일만 고친다.
-- `파일:` 줄 아래에 `  - 복잡도: 중 — <근거>` 줄을 둔다. 근거에는 새 로직과 어림 줄 수(또는 탐색 범위)를 짧게 쓴다. `workflow-plan-review`가 이 줄로 등급을 점검한다.
+**Notation** (`표기`)
+- For each group, choose an uppercase letter not used by another group in the Phase and append it to the end of the items like `(병렬 A)`; write the items of the same group consecutively. A group has 2–3 items. If 4 or more items can be grouped, split the groups. (`(병렬 A)` for 3, `(병렬 B)` for the rest. `workflow-do` runs one group at a time.)
+- Directly under each group item, list every file to edit on an indented `  - 파일:` line. Include the test files put in that item. (An agent cannot create files outside this list.) Do not add a checkbox. (It is not counted in progress.) `workflow-do` uses this line to check that files do not overlap, and the agent edits only these files.
+- Under the `파일:` line, put a `  - 복잡도: 중 — <근거>` line. In the basis, briefly write the new logic and the estimated line count (or exploration scope). `workflow-plan-review` checks the grade with this line.
 
 ```markdown
 - [ ] 2.1 회원 조회 API 구현, `MemberQueryServiceTest` 추가 (정의: API 1) (병렬 A)
@@ -179,252 +184,252 @@ DB 스키마, API, 화면이 바뀌는 계획이면 4단계에서 이 플러그�
 - [ ] 2.3 두 API를 라우트·권한 설정에 등록
 ```
 
-## 처리 절차
+## Procedure
 
-### 1. 컨텍스트 파악
-- **기준 브랜치 확인 (탐색하기 전에)** — 탐색과 설계안 검증은 작업 브랜치가 갈라져 나올 코드에서 해야 한다. 다른 브랜치의 코드를 보고 계획을 세운 뒤 분기 기준을 바꾸면 계획이 실제 코드와 어긋난다.
-  - 로드맵 업무 계획서면 이 확인 대신 `로드맵 업무`의 `브랜치 · 커밋 방식` 확인을 한다.
-  - git 저장소가 아니면 건너뛴다. (`git rev-parse --is-inside-work-tree`)
-  - 현재 브랜치(`git branch --show-current`)와 미커밋 변경사항(`git status --short`)을 확인한다.
-  - 기본 브랜치는 `git symbolic-ref --short refs/remotes/origin/HEAD`(앞의 `origin/`을 뗀다)로 찾는다. 없으면 로컬 브랜치 중 `main` → `master` → `develop` 순서로 처음 있는 것이다. 이 브랜치와 `develop`(있으면)을 기본 브랜치로 본다.
-  - 현재 브랜치가 기본 브랜치이거나 출력이 비어 있으면(detached HEAD) 그대로 진행한다.
-  - 기본 브랜치가 아니면 어느 브랜치의 코드를 기준으로 계획할지 AskUserQuestion으로 먼저 묻는다. 질문 본문에 현재 브랜치와 미커밋 변경사항 유무를 적는다. 선택지: `현재 브랜치 기준` / `기본 브랜치(<이름>) 기준` (아래 추천안을 첫 번째에 둔다). 다른 브랜치는 사용자가 "Other"로 입력한다.
-    - 현재 브랜치가 기본 브랜치와 같은 커밋을 가리키고(`git rev-parse HEAD <기본 브랜치>`의 두 값이 같다) 미커밋 변경이 없으면 묻지 않고 현재 브랜치 기준으로 진행한다. 어느 쪽을 골라도 코드와 새 브랜치의 분기 위치가 같다.
-    - 추천: 현재 브랜치가 아직 기본 브랜치에 합쳐지지 않은 커밋(`git log --oneline <기본 브랜치>..HEAD`)을 가지고 있고 요구사항이 그 작업을 이어 가는 것으로 보이면 `현재 브랜치 기준`, 그 밖에는 `기본 브랜치 기준`을 추천한다. 질문 본문에 합쳐지지 않은 커밋 수와 판단 이유를 한 줄로 적는다.
-    - **init 브랜치**: 합쳐지지 않은 커밋이 `workflow-init` 산출물만 바꿨으면(`git diff --numstat <기본 브랜치>...HEAD`의 경로가 `.claude/workflow-init.yaml`, `.claude/rules/workflow/` 아래 파일, init 대상 CLAUDE.md(루트 `CLAUDE.md` 또는 `.claude/CLAUDE.md`)뿐이고, CLAUDE.md는 바뀐 줄이 `## 명령`·`## git` 섹션 안뿐이다. 섹션은 `git diff <기본 브랜치>...HEAD -- <그 CLAUDE.md>`의 바뀐 줄로 확인한다. `--numstat`은 파일별 줄 수만 보여 준다) init 결과를 아직 기본 브랜치에 합치지 않은 것이다. 요구사항과 상관없이 `현재 브랜치 기준`을 추천한다. 질문 본문에 `기본 브랜치 기준`을 고르면 작업 브랜치에서 빠지는 파일·섹션과, `현재 브랜치 기준`을 고르면 init 커밋이 이 작업의 PR에 함께 들어간다는 것을 적는다. 빠지는 파일은 같은 `--numstat` 출력, 빠지는 섹션은 위 CLAUDE.md diff로 확인한다. 기본 브랜치에 CLAUDE.md가 이미 있고 init이 섹션만 더했으면 파일이 아니라 그 섹션(예: `CLAUDE.md의 ## 명령·## git 섹션`)이 빠진다고 적는다. 이 경우 5단계는 새 브랜치를 추천한다. (아래 5단계)
-    - `현재 브랜치 기준`을 고르면 합쳐지지 않은 커밋이 새 작업 브랜치에 함께 들어간다. (요구사항과 관계없는 커밋이면 PR에 섞인다) 합쳐지지 않은 커밋이 있으면 질문 본문에 이 사실과 커밋 수를 적는다.
-    - `@경로` 문서가 git이 추적하는 파일인데 기본 브랜치에 없거나(`git cat-file -e <기본 브랜치>:<경로>` 실패) 내용이 다르면(`git diff --quiet <기본 브랜치> -- <경로>` 실패), 추천은 위 기준 그대로 두고 질문 본문에 알린다: 문서가 기본 브랜치에 없다(또는 다르다), 계획서에는 문서 항목을 옮겨 두므로 계획은 그대로 할 수 있다, 문서 파일도 작업 브랜치에 두려면 중단하고 문서를 기본 브랜치에 먼저 커밋한 뒤 다시 실행한다. 이때는 미커밋 변경이 없어도 `중단 (문서를 기본 브랜치에 먼저 커밋한 뒤 다시 실행)` 선택지를 더한다. 추적하지 않는 문서는 전환해도 작업 트리에 남으므로 해당하지 않는다. (추적하지 않는 문서는 5단계에서 작업 브랜치에 커밋한다. 커밋 방식이 `끝에 한꺼번에`면 8단계)
-    - 미커밋 변경(추적하지 않는 파일 포함)이 있으면 질문 본문에 그 파일 목록(많으면 앞의 5개와 개수)과 함께, 다른 브랜치로 전환하면 충돌이 없는 한 이 변경이 기준 브랜치와 새 작업 브랜치로 그대로 따라온다고 적는다. 선택지에 `중단 (변경을 먼저 커밋·stash한 뒤 다시 실행)`을 더한다. 중단을 고르면 아무것도 바꾸지 않고 종료한다.
-  - 현재 브랜치가 아닌 브랜치를 고르면 `git switch <기준 브랜치>`로 전환한 뒤 탐색한다. 전환이 실패하면(미커밋 변경 충돌 등) stash나 강제 전환을 하지 않고, 실패 내용을 알리고 중단한다. 전환했으면 `@경로` 문서를 다시 읽고, `### 요구사항 문서`의 읽은 시점·커밋은 전환한 뒤의 값을 쓴다. 전환한 브랜치에 문서가 없으면 처음 읽은 내용을 쓰고, 머리 줄에 원래 브랜치에서 읽었다는 것을 적는다. (예: `docs/req.md (2026-11-22 10:00:00에 feature/x의 커밋 abc1234에서 읽음, 작업 브랜치에는 없음)`. `workflow-plan-review`가 이 브랜치·커밋으로 바뀐 곳을 찾는다)
-  - 미커밋 변경을 가지고 전환했으면 완료 보고에 그 파일들이 원래 브랜치(`<이름>`)가 아니라 작업 트리에 남아 있다는 것을 적는다. (`workflow-do`는 시작할 때 이 파일들을 `시작 전 미커밋 변경`으로 잡아 커밋에서 뺀다)
-  - 답은 결정 사항에 `plan · 기준 브랜치`로 기록한다.
-- 현재 프로젝트 구조, 관련 소스, CLAUDE.md 등을 필요한 만큼 탐색하여 요구사항과 관련된 파일/모듈을 파악한다.
-- `.claude/rules/`가 있으면 읽는다. (`workflow-init`이 깐 `.claude/rules/workflow/`와 사람이 만든 규칙 파일) `paths`가 있는 규칙은 맞는 파일을 Read·Write·Edit할 때 읽히고, 새 파일은 Write가 끝난 뒤 읽히므로, 계획 단계에서는 직접 읽어야 설계에 반영된다. 영향 범위 파일에 걸리는 규칙(`paths`가 맞는 것)과 `paths`가 없는 규칙을 규칙 ID와 함께 기억해 둔다. MyBatis 매핑 XML(`<mapper namespace=`가 있는 파일)은 이름·경로가 `mybatis.md`의 `paths`에 맞지 않아도 `mybatis.md` 규칙이 걸리는 것으로 본다. (COMMON-002와 같은 기준) `react.md`는 `paths`가 넓으므로(`**/*.{js,jsx,ts,tsx}`) `paths`가 맞아도 본문 첫머리의 적용 범위 문장(React를 의존성으로 선언한 앱 패키지의 소스에 적용, JSP 화면용 스크립트·빌드·도구 설정 파일에는 적용하지 않음)으로 영향 범위 파일에 걸리는지 판단한다. 사람이 만든 파일에 규칙 ID를 든 예외(예: `JAVA-005는 legacy/**에 적용하지 않는다`)가 있으면 그 예외가 우선한다.
-- 파악 결과 애매한 부분을 목록화한다.
-- API 계약, DB 스키마, 화면 추가·동작 변경, 기술 선택, 마이그레이션처럼 `engineering plugin 활용` 표와 `DB·API·화면 설계 skill` 표에 해당하는 변경이 있는지 함께 정리한다.
-- 이미 있는 기능의 동작을 바꾸는 요구사항인지 정리한다. 바꾸면 4단계에서 `기존 기능 변경 점검 항목`을 확인한다.
+### 1. Understand the context
+- **Base branch check** (`기준 브랜치 확인`) (before exploring) — exploration and validation of design options must be done on the code the work branch will branch from. If you plan by looking at another branch's code and then change the branch point, the plan diverges from the real code.
+  - If this is a roadmap task plan, do the **Branch · commit mode** (`브랜치 · 커밋 방식`) check of `Roadmap tasks` instead of this check.
+  - Skip if this is not a git repository. (`git rev-parse --is-inside-work-tree`)
+  - Check the current branch (`git branch --show-current`) and uncommitted changes (`git status --short`).
+  - Find the default branch with `git symbolic-ref --short refs/remotes/origin/HEAD` (strip the leading `origin/`). If there is none, it is the first that exists among local branches in the order `main` → `master` → `develop`. Treat this branch and `develop` (if it exists) as default branches.
+  - If the current branch is a default branch or the output is empty (detached HEAD), proceed as is.
+  - If it is not a default branch, first ask with AskUserQuestion which branch's code to base the plan on. In the question text, write the current branch and whether there are uncommitted changes. Options: `현재 브랜치 기준` / `기본 브랜치(<이름>) 기준` (put the recommended one below first). The user enters any other branch via "Other".
+    - If the current branch points to the same commit as the default branch (the two values of `git rev-parse HEAD <기본 브랜치>` are equal) and there are no uncommitted changes, do not ask; proceed based on the current branch. Either choice gives the same code and the same branch point for the new branch.
+    - Recommendation: if the current branch has commits not yet merged into the default branch (`git log --oneline <기본 브랜치>..HEAD`) and the requirement appears to continue that work, recommend `현재 브랜치 기준`; otherwise recommend `기본 브랜치 기준`. In the question text, write the number of unmerged commits and the reason for the judgment in one line.
+    - **init branch** (`init 브랜치`): if the unmerged commits changed only `workflow-init` outputs (the paths of `git diff --numstat <기본 브랜치>...HEAD` are only `.claude/workflow-init.yaml`, files under `.claude/rules/workflow/`, and the init-target CLAUDE.md (root `CLAUDE.md` or `.claude/CLAUDE.md`), and in CLAUDE.md the changed lines are only inside the `## 명령`·`## git` sections. Check the sections with the changed lines of `git diff <기본 브랜치>...HEAD -- <그 CLAUDE.md>`. `--numstat` shows only per-file line counts), the init result has not yet been merged into the default branch. Recommend `현재 브랜치 기준` regardless of the requirement. In the question text, write the files·sections that would be missing from the work branch if `기본 브랜치 기준` is chosen, and that if `현재 브랜치 기준` is chosen, the init commits go into this work's PR too. Check the missing files with the same `--numstat` output, and the missing sections with the CLAUDE.md diff above. If CLAUDE.md already exists on the default branch and init only added sections, write that those sections are missing, not the file (e.g. `CLAUDE.md의 ## 명령·## git 섹션`). In this case step 5 recommends a new branch. (Step 5 below)
+    - If `현재 브랜치 기준` is chosen, the unmerged commits go into the new work branch too. (If those commits are unrelated to the requirement, they get mixed into the PR.) If there are unmerged commits, write this fact and the commit count in the question text.
+    - If the `@경로` document is a git-tracked file and is missing from the default branch (`git cat-file -e <기본 브랜치>:<경로>` fails) or differs there (`git diff --quiet <기본 브랜치> -- <경로>` fails), keep the recommendation per the criteria above and notify in the question text: the document is not on the default branch (or differs); the plan carries over the document's items, so planning can proceed as is; to also have the document file on the work branch, stop, commit the document to the default branch first, then run again. In this case add the option `중단 (문서를 기본 브랜치에 먼저 커밋한 뒤 다시 실행)` even if there are no uncommitted changes. An untracked document stays in the working tree across a switch, so this does not apply to it. (An untracked document is committed to the work branch in step 5; if the commit mode is `끝에 한꺼번에`, in step 8.)
+    - If there are uncommitted changes (including untracked files), write in the question text the file list (if many, the first 5 and the count), and that if you switch to another branch, these changes follow as is to the base branch and the new work branch unless there is a conflict. Add the option `중단 (변경을 먼저 커밋·stash한 뒤 다시 실행)`. If stop is chosen, change nothing and exit.
+  - If a branch other than the current one is chosen, switch with `git switch <기준 브랜치>`, then explore. If switching fails (conflict with uncommitted changes, etc.), do not stash or force-switch; report the failure and stop. If you switched, re-read the `@경로` document, and use the post-switch values for the read time·commit of `### 요구사항 문서`. If the document is not on the switched-to branch, use the content first read, and write in the header line that it was read from the original branch. (E.g. `docs/req.md (2026-11-22 10:00:00에 feature/x의 커밋 abc1234에서 읽음, 작업 브랜치에는 없음)`. `workflow-plan-review` finds changes using this branch·commit.)
+  - If you switched carrying uncommitted changes, write in the completion report that those files remain in the working tree, not on the original branch (`<이름>`). (`workflow-do` catches these files as `시작 전 미커밋 변경` when it starts and leaves them out of commits.)
+  - Record the answer in the decisions as `plan · 기준 브랜치`.
+- Explore the current project structure, related sources, CLAUDE.md, etc. as much as needed to identify the files/modules related to the requirement.
+- If `.claude/rules/` exists, read it. (`.claude/rules/workflow/` installed by `workflow-init` and rule files made by people.) Rules with `paths` are loaded when a matching file is Read·Written·Edited, and for a new file only after the Write finishes, so in the planning stage you must read them directly for them to be reflected in the design. Remember, with their rule IDs, the rules that apply to impact-scope files (`paths` match) and the rules without `paths`. Treat MyBatis mapping XML (files with `<mapper namespace=`) as covered by the `mybatis.md` rules even if their name·path does not match `mybatis.md`'s `paths`. (Same criterion as COMMON-002.) `react.md` has broad `paths` (`**/*.{js,jsx,ts,tsx}`), so even when `paths` matches, judge whether it applies to an impact-scope file by the scope sentence at the top of its body (applies to the sources of app packages that declare React as a dependency; does not apply to JSP screen scripts or build·tool config files). If a human-made file has an exception naming a rule ID (e.g. `JAVA-005는 legacy/**에 적용하지 않는다`), that exception takes precedence.
+- List the parts that remain ambiguous after this investigation.
+- Also note whether there are changes that fall under the `Using the engineering plugin` (`engineering plugin 활용`) table and the `DB·API·screen design skills` (`DB·API·화면 설계 skill`) table, such as API contracts, DB schema, screen additions·behavior changes, technology choices, migrations.
+- Note whether the requirement changes the behavior of an existing feature. If it does, go through the `Checklist for changes to existing features` (`기존 기능 변경 점검 항목`) in step 4.
 
-#### 범위가 넓을 때: Explore agent 병렬 탐색
-먼저 저장소 크기를 센다. 추적 중인 파일 수(`git ls-files | wc -l`, git 저장소가 아니면 Glob `**/*`에서 의존성·빌드 산출물 폴더를 뺀 수)다.
-- **대략 50개 미만**: agent 없이 관련 파일을 직접 읽는다. 이 크기는 직접 읽는 편이 agent를 띄우고 결과를 다시 확인하는 것보다 빠르다.
-- **그 이상**: Glob/Grep 몇 번으로 관련 후보 파일을 가늠한다. 아래 중 하나라도 해당하면 Explore agent로 나누어 탐색하고, 아니면 직접 탐색한다. (agent는 띄우는 비용과 결과 전달 과정의 정보 손실이 있어 범위가 작으면 오히려 느리다)
-  - 관련 후보 파일이 많다 (대략 20개 이상)
-  - 구조를 모르는 큰 저장소다
-  - 요구사항이 2개 이상의 모듈/계층(화면, API, DB, 설정 등)에 걸치고, 관련 후보 파일이 대략 10개 이상이다
-- 어느 쪽으로 했는지와 센 파일 수를 기억해 두었다가 3단계에서 쓴다. (Plan agent를 쓸지가 이것에 달렸다)
+#### When the scope is wide: parallel exploration with Explore agents
+First count the repository size: the number of tracked files (`git ls-files | wc -l`; if not a git repository, the count from Glob `**/*` excluding dependency·build output folders).
+- **Under about 50**: read the related files directly without agents. At this size, reading directly is faster than launching agents and re-checking their results.
+- **More than that**: estimate the related candidate files with a few Glob/Grep calls. If any of the following applies, split the exploration across Explore agents; otherwise explore directly. (Agents have a launch cost and lose information when passing results back, so for a small scope they are actually slower.)
+  - There are many related candidate files (about 20 or more)
+  - It is a large repository whose structure you do not know
+  - The requirement spans 2 or more modules/layers (screen, API, DB, config, etc.) and there are about 10 or more related candidate files
+- Remember which way you went and the file count, for use in step 3. (Whether to use Plan agents depends on this.)
 
-실행 방법:
-- Agent 도구를 `subagent_type: "Explore"`로 **2~3개**, 서로 겹치지 않는 영역(예: 화면 / 서버·API / DB·설정·테스트)으로 나누어 **한 메시지에서 동시에** 실행한다. 프롬프트에 탐색 폭(`medium` 또는 `very thorough`)을 적는다.
-- 각 agent 프롬프트에는 다음을 넣는다.
-  - 원문 요구사항과 그 agent가 맡은 영역 (다른 영역은 보지 않도록 명시)
-  - 이미 확인한 내용
-  - 반환 형식: 관련 파일 `path:line`, 한 줄 역할, 변경 필요 가능성, 따라야 할 기존 관례, 애매한 점
-  - "결정하지 말고 후보와 근거만 보고한다"
-- agent는 AskUserQuestion을 쓸 수 없다. 애매한 점은 결과로 받아 2단계에서 직접 묻는다.
-- 결과를 받은 뒤:
-  - agent가 맡았던 영역을 다시 처음부터 탐색하지 않는다.
-  - `4. 영향 범위`에 적을 파일은 직접 열어 확인한다. (Explore는 일부만 읽고 보고하므로 확인이 필요하다)
-  - agent 결과끼리 어긋나면 해당 파일을 직접 읽어 판단한다.
-- Agent 도구를 쓸 수 없는 환경이면 직접 탐색한다.
+How to run:
+- Run **2~3** Agent tool calls with `subagent_type: "Explore"`, split into non-overlapping areas (e.g. screen / server·API / DB·config·tests), **at the same time in one message**. Write the exploration breadth (`medium` or `very thorough`) in the prompt.
+- Put the following in each agent prompt.
+  - The original requirement and the area that agent covers (state explicitly that it must not look at other areas)
+  - What has already been confirmed
+  - Return format: related files `path:line`, a one-line role, likelihood of needing changes, existing conventions to follow, ambiguous points
+  - "Do not decide; report only candidates and their grounds."
+- Agents cannot use AskUserQuestion. Receive ambiguous points as results and ask them yourself in step 2.
+- After receiving the results:
+  - Do not re-explore an agent's area from scratch.
+  - Open and check yourself the files to be written in `4. 영향 범위`. (Explore reads only parts before reporting, so checking is needed.)
+  - If agent results conflict, read the relevant file directly and judge.
+- In an environment where the Agent tool is unavailable, explore directly.
 
-### 2. 애매한 사항 확인 (AskUserQuestion)
-- 1단계에서 목록화한 애매한 사항을 AskUserQuestion으로 확인한다. 애매한 사항이 없으면 생략한다.
-- 애매한 사항을 어느 단계에서 물을지 먼저 나눈다. (Explore agent가 보고한 애매한 점도 같다)
+### 2. Confirm ambiguous matters (AskUserQuestion)
+- Confirm the ambiguous matters listed in step 1 with AskUserQuestion. If there are none, skip this.
+- First sort out at which step each ambiguous matter is asked. (The same applies to ambiguous points reported by Explore agents.)
 
-| 종류 | 예 | 묻는 곳 |
+| Kind | Examples | Where to ask |
 |------|----|---------|
-| 업무 규칙·범위·우선순위·완료 기준, 사용자가 겪는 동작 | 몇 회 실패 시 잠금, 잠금 중 정답 입력 처리, 누가 해제할 수 있나, 다섯 번째 실패에서 바로 잠김을 알릴지, 문구에 담을 정보(잠김 여부, 해제 시각, 남은 횟수 등) | 2단계 (지금) |
-| 구현 방법을 가르는 것 | 별도 테이블 ↔ 기존 테이블 컬럼, 서버 처리 ↔ 클라이언트 처리, 라이브러리 선택 | 3단계 설계안 비교 (전제와 선택지로 다룬다) |
-| DB·API·화면의 형식 | 상태 코드(401/423), URL 모양, 오류 코드·컬럼·상수 이름과 위치, 화면 배치, 문구의 문장 표현(담을 정보는 2단계 답을 따른다) | 4단계. `DB·API·화면 설계 skill` 기준을 따른다. skill이 관례나 기본값으로 정하면 묻지 않고, `미정 사항`으로 돌려준 것만 묻는다 |
-| 다른 업무·사용자가 기대는 그 밖의 계약 (skill 없음) | 파일 형식·문법, 설정 파일 구조, 스크립트·CLI의 명령 이름·인자·종료 코드, 로드맵 약속으로 넘길 이름 | 4단계. 관례(기존 스크립트·파일 형식)를 찾아 추천안으로 두고 묻는다. 관례로 답이 하나뿐이면 묻지 않고 근거를 적는다 |
+| Business rules·scope·priority·completion criteria, behavior the user experiences | how many failures cause a lock, how a correct entry during a lock is handled, who can unlock, whether to announce the lock right at the fifth failure, what information the message carries (lock state, unlock time, remaining attempts, etc.) | Step 2 (now) |
+| What decides the implementation method | separate table ↔ column in an existing table, server-side ↔ client-side processing, library choice | Step 3 design-option comparison (handled as premises and options) |
+| Format of DB·API·screens | status codes (401/423), URL shape, names and locations of error codes·columns·constants, screen layout, sentence wording of messages (the information to carry follows the step 2 answer) | Step 4. Follow the `DB·API·screen design skills` criteria. If the skill decides by convention or default, do not ask; ask only what it returns as `미정 사항` |
+| Other contracts that other tasks·users rely on (no skill) | file format·syntax, config file structure, command names·arguments·exit codes of scripts·CLIs, names to hand over as roadmap promises | Step 4. Find the convention (existing scripts·file formats), make it the recommended option, and ask. If the convention allows only one answer, do not ask; write the grounds |
 
-- 형식 문제라도 사용자가 겪는 동작이 달라지면(예: 상태 코드에 따라 화면이 다른 안내를 보인다) 그 동작을 2단계에서 묻고, 형식은 그 답에 맞춰 4단계에서 정한다.
-- 화면이 서버 오류 코드별로 다른 문구를 보이면(코드를 그대로 표시하든, 코드→문구 매핑을 거치든. 1단계에서 호출부를 볼 때 확인한다) 오류 코드를 나누거나 합치는 일이 곧 사용자에게 보일 문구를 정하는 일이다. 이때는 "어떤 경우를 구분해 알릴지"를 2단계에서 묻는다. 코드 이름은 그 답에 맞춰 4단계에서 정한다.
-- 서버 검증이나 업무 규칙에 따른 거부(길이·형식 검증, 중복·겹침·기한 초과 거부 등)가 새로 생기거나 바뀌면, 화면에 규칙 안내나 제출 전 검사(클라이언트 검증)를 더할지 2단계에서 묻는다. 답에 따라 4단계에서 `workflow:ui-design`을 부를지 정한다. (`DB·API·화면 설계 skill` 표의 ui-design 행)
-- 사용자가 겪는 동작과 공개 계약(API 요청·응답, DB 스키마, 화면)을 바꾸지 않는 구현 세부는 묻지 않는다. 내부 함수 시그니처, 테스트에서 시각·외부 호출을 다루는 방법, 내부 헬퍼의 위치 같은 것이다. 프로젝트 규칙·관례를 따라 직접 정하고, 작업항목이나 `7. 리스크 및 고려사항`에 이유를 적는다.
-- 절대 규칙의 "애매한 사항은 직접 결정하지 않는다"는 이 표의 단계에서 묻는다는 뜻이다. 3·4단계로 넘긴 사항을 빠뜨리지 않도록 목록에 남겨 두고, 그 단계에서 묻거나 skill 기본값으로 정해졌는지 확인한다.
+- Even for a format matter, if the behavior the user experiences changes (e.g. the screen shows different guidance depending on the status code), ask about that behavior in step 2, and decide the format in step 4 to match the answer.
+- If the screen shows different messages per server error code (whether it displays the code as is or goes through a code→message mapping; check this when looking at callers in step 1), splitting or merging error codes is the same as deciding the messages the user will see. In this case ask in step 2 "which cases should be told apart". Decide the code names in step 4 to match the answer.
+- If a rejection by server validation or business rules (length·format validation, rejection for duplicates·overlaps·past deadlines, etc.) is newly added or changed, ask in step 2 whether to add rule guidance or pre-submit checks (client-side validation) to the screen. Decide from the answer whether to call `workflow:ui-design` in step 4. (The ui-design row of the `DB·API·screen design skills` table)
+- Do not ask about implementation details that change neither the behavior the user experiences nor public contracts (API requests·responses, DB schema, screens): internal function signatures, how tests handle time·external calls, where internal helpers live, and the like. Decide these yourself following project rules·conventions, and write the reason in the work item or in `7. 리스크 및 고려사항`.
+- "Do not decide ambiguous matters yourself" in the absolute rules means asking at the step given in this table. Keep matters passed on to steps 3·4 on the list so none are missed, and check at that step that they were asked or settled by a skill default.
 
-### 3. 설계안 비교 (AskUserQuestion)
-한 가지 방향으로만 설계하지 않도록, 구현 방법이 실제로 갈리는 경우 서로 다른 안을 나란히 놓고 사용자가 고르게 한다.
+### 3. Compare design options (AskUserQuestion)
+So that the design does not go in only one direction, when the implementation method really splits, put different options side by side and let the user choose.
 
-- **언제 하는가**: 구현 방법이 실제로 둘 이상으로 갈릴 때만 한다. 구조 변경, 새 모듈·라이브러리 도입, 데이터 모델·API 계약 변경은 방법이 갈리기 쉬운 경우의 예일 뿐 그 자체로 조건이 아니다. (API 계약이 바뀌어도 검증 조건 변경처럼 구현할 방법이 하나뿐이면 건너뛴다) 버그 수정, 문구·설정 변경처럼 방법이 사실상 하나뿐이면 건너뛰고, `설계안 비교`에 `대안 없음: <이유>`를 한 줄 남긴다. 요구에 없는 기능(변경 이력 테이블, 캐시, 알림 등)을 더하는 것은 방법이 갈리는 것으로 보지 않는다. B(구조 개선)를 요구 범위 안의 다른 구조로 세울 수 없으면 방법이 하나뿐인 것이다.
-- **안 만들기**
-  - 1단계에서 Explore agent를 썼으면(범위가 넓으면) Agent 도구를 `subagent_type: "Plan"`으로 2~3개, **한 메시지에서 동시에** 실행한다. 각 agent에 서로 다른 전제를 준다. 한 모델이 혼자 여러 안을 쓰면 선호하는 안 하나에 나머지가 들러리가 되기 쉬우므로, 전제를 강제로 다르게 준다.
-    - A: 프로젝트 규칙·관례(CLAUDE.md, 기존 코드의 방식) 안에서 기존 구조를 최대한 유지하는 최소 변경. 규칙을 어겨서 줄이는 변경(예: 이미 적용된 마이그레이션 파일 수정)은 최소 변경으로 보지 않는다.
-    - B: 확장성·구조 개선을 우선하는 설계
-    - C: 요구사항에 맞는 다른 축 (예: 다른 라이브러리, 서버 처리 ↔ 클라이언트 처리, 동기 ↔ 비동기). 의미 있는 세 번째 축이 없으면 2개만 만든다.
-  - 각 agent 프롬프트에는 원문 요구사항, 확정된 결정 사항, 1단계 탐색 결과(관련 파일 `path:line`), 프로젝트 규칙 요약(CLAUDE.md 등의 구조·마이그레이션·계층·명명 규칙, 1단계에서 읽은 `.claude/rules/`의 해당 규칙을 규칙 ID와 함께, 1단계에서 찾은 따라야 할 기존 관례), 맡은 전제를 넣는다. (Plan agent는 CLAUDE.md와 `.claude/rules/`를 받지 않는다) 로드맵 업무 계획서면 README `3. 공통 결정 · 업무 간 약속` 중 이 업무 번호가 걸린 줄(묶음 줄이면 묶인 결정 전부), `읽기`에서 찾아 읽은 다른 업무의 원문 항목, 업무 파일의 `전제:` 줄도 넣는다. agent는 이 대화를 보지 못하므로 규칙을 넣지 않으면 규칙을 어기는 안을 낸다. 반환 형식: 설계 요약, 변경 파일, 장점, 단점, 리스크, 작업량(상/중/하), 이 안이 성립하는 전제, 이 안이 따른 프로젝트 규칙과 어긋나는 규칙(있으면).
-  - 1단계를 직접 탐색했거나 Agent 도구를 쓸 수 없으면 직접 안을 위 전제로 나누어 쓴다. A·B는 항상 쓰고, C는 agent로 만들 때와 같이 의미 있는 세 번째 축이 있을 때 쓴다. (최대 3개) 떠올린 C 축을 쓰지 않았으면 비교표 아래에 `C 없음: <축> — <뺀 이유>`를 한 줄 남긴다. 설계안이 여러 계층에 걸쳐도 관련 파일을 이미 대부분 읽었으면 agent를 띄우지 않는다. (agent는 같은 파일을 처음부터 다시 읽는다)
-- **검증**: 각 안이 실제 코드 구조에서 가능한지, 프로젝트 규칙·관례를 지키는지 관련 파일을 직접 열어 확인한다. 이번 실행에서 이미 읽은 파일은 다시 열지 않고 읽은 내용으로 판단한다. agent가 근거로 든 파일 중 아직 읽지 않은 것만 연다.
-  - 코드 구조상 성립하지 않는 안은 뺀다.
-  - 규칙·관례를 어기는 안은 그 전제(A·B·C) 안에서 규칙을 지키도록 고쳐 다시 확인한다. 고친 안이 다른 안과 같아지거나 고칠 수 없으면 뺀다. 고친 것은 비교표의 그 안 요약에 `(규칙 맞춰 수정: <규칙>)`로 적는다.
-  - 검증하다가 그 전제에 더 맞는 안(예: 규칙을 지키면서 더 작은 변경)이 보이면 그 전제의 안을 그것으로 바꾸고 같은 방식으로 적는다. 전제 밖의 새 안을 추가하지는 않는다.
-  - 남은 안이 하나뿐이면 그 사실을 기록한다.
-- **선택**: AskUserQuestion으로 안을 고르게 한다. 각 선택지의 `preview`에 구조 요약과 변경 파일, 장단점을 넣어 나란히 비교할 수 있게 한다. 추천안은 첫 번째에 두고 `(Recommended)`와 추천 이유를 쓴다. 두 안을 섞는 등 다른 방향은 사용자가 "Other"로 입력한다.
-- **기록**: 계획서 `2. 결정 사항` 아래 `### 설계안 비교`에 비교표와 선택 결과를 남긴다. **선택하지 않은 안과 그 이유도 남긴다.** 이후 리뷰나 구현 중 전제가 깨졌을 때 다시 꺼내 쓰는 근거가 된다.
-- `engineering:system-design`·`engineering:architecture`를 부를 경우는 `engineering plugin 활용`을 따른다.
-- 이 단계의 설계안은 비교할 수 있는 수준까지만 쓴다. API·DB·화면이 바뀌는 안은 바뀌는 테이블·엔드포인트·화면과 하위 호환 영향만 요약한다. 상세 정의는 4단계에서 선택한 안에 대해서만 한다.
+- **When**: only when the implementation method really splits into two or more. Structural changes, new modules·libraries, and data model·API contract changes are only examples of cases where methods tend to split; they are not conditions by themselves. (Even if an API contract changes, skip if there is only one way to implement it, as with a validation-condition change.) If there is effectively only one method, as with a bug fix or a wording·config change, skip, and leave one line `대안 없음: <이유>` in `설계안 비교`. Adding features that are not in the requirement (change-history table, cache, notifications, etc.) does not count as the method splitting. If B (structural improvement) cannot be built as a different structure within the required scope, there is only one method.
+- **Making the options**
+  - If Explore agents were used in step 1 (wide scope), run 2~3 Agent tool calls with `subagent_type: "Plan"` **at the same time in one message**. Give each agent a different premise. When one model writes several options alone, the others tend to become props for the one it prefers, so force the premises to differ.
+    - A: The minimal change that keeps the existing structure as much as possible within project rules·conventions (CLAUDE.md, the existing code's approach). A change made smaller by breaking rules (e.g. editing an already-applied migration file) is not considered minimal.
+    - B: A design that prioritizes extensibility·structural improvement
+    - C: Another axis that fits the requirement (e.g. a different library, server-side ↔ client-side processing, sync ↔ async). If there is no meaningful third axis, make only 2.
+  - Into each agent prompt put the original requirement, the confirmed decisions, the step 1 exploration results (related files `path:line`), a summary of project rules (structure·migration·layering·naming rules from CLAUDE.md etc., the relevant `.claude/rules/` rules read in step 1 with their rule IDs, and the existing conventions to follow found in step 1), and the premise it is assigned. (Plan agents do not receive CLAUDE.md or `.claude/rules/`.) If this is a roadmap task plan, also put the lines of README `3. 공통 결정 · 업무 간 약속` that involve this task number (for a bundled line, all the bundled decisions), the original items of other tasks found and read per `읽기` (Read), and the `전제:` lines of the task file. Agents cannot see this conversation, so if the rules are not included they propose options that break them. Return format: design summary, changed files, pros, cons, risks, workload (상/중/하), premises under which this option holds, project rules this option followed and rules it conflicts with (if any).
+  - If step 1 was explored directly or the Agent tool is unavailable, write the options yourself, split by the premises above. Always write A·B, and write C when there is a meaningful third axis, as when making them with agents. (Max 3.) If you thought of a C axis but did not write it, leave one line `C 없음: <축> — <뺀 이유>` below the comparison table. Even if the design options span several layers, do not launch agents if you have already read most of the related files. (Agents re-read the same files from scratch.)
+- **Validation**: open the related files directly and check whether each option is feasible in the real code structure and keeps project rules·conventions. Do not reopen files already read in this run; judge from what you read. Open only the files the agents cited as grounds that you have not read yet.
+  - Drop options that do not hold up in the code structure.
+  - Fix options that break rules·conventions so they keep the rules within their premise (A·B·C), and check again. If the fixed option becomes the same as another option or cannot be fixed, drop it. Mark a fix in that option's summary in the comparison table as `(규칙 맞춰 수정: <규칙>)`.
+  - If during validation you see an option that fits that premise better (e.g. a smaller change that keeps the rules), replace that premise's option with it and mark it the same way. Do not add new options outside the premises.
+  - If only one option remains, record that fact.
+- **Choice**: let the user choose an option with AskUserQuestion. Put the structure summary, changed files, and pros·cons in each option's `preview` so they can be compared side by side. Put the recommended option first with `(Recommended)` and the reason for recommending it. Other directions, such as mixing two options, are entered by the user via "Other".
+- **Record**: leave the comparison table and the choice under `### 설계안 비교` below `2. 결정 사항` in the plan. **Also leave the options not chosen and why.** They are the grounds for bringing those options back if a premise breaks later during review or implementation.
+- For when to call `engineering:system-design`·`engineering:architecture`, follow `Using the engineering plugin`.
+- In this step, write the design options only to a level where they can be compared. For options that change API·DB·screens, summarize only the changed tables·endpoints·screens and the backward-compatibility impact. Detailed definitions are done in step 4, only for the chosen option.
 
-### 4. 상세 설계와 남은 사항 확인 (AskUserQuestion)
-선택한 안(3단계를 건너뛰었으면 유일한 방법)을 계획서에 쓸 수 있는 수준으로 구체화하고, 그 과정에서 나온 미정 사항을 계획서를 쓰기 전에 모두 확인한다. 구체화할 것이 없는 단순한 작업이면 건너뛴다. 단, 기존 기능의 동작을 바꾸는 계획이면 변경이 한 줄이어도 `기존 기능 변경 점검 항목`(현재 동작, 호출부, 기존 테스트)은 건너뛰지 않는다. (작은 변경일수록 깨지는 기존 테스트를 놓치기 쉽다)
+### 4. Detailed design and confirming remaining matters (AskUserQuestion)
+Flesh out the chosen option (the only method, if step 3 was skipped) to a level that can be written into the plan, and confirm all undecided matters that come up in the process before writing the plan. Skip if this is a simple task with nothing to flesh out. However, if the plan changes the behavior of an existing feature, do not skip the `Checklist for changes to existing features` (current behavior, callers, existing tests), even if the change is one line. (The smaller the change, the easier it is to miss existing tests that break.)
 
-- 변경할 파일과 변경 내용, 작업 순서(Phase 구성)를 정리한다. 작업 항목과 영향 범위는 선택한 안을 기준으로 한다.
-  - Phase는 `workflow-do`의 커밋 단위다. 한 Phase가 끝났을 때 테스트·빌드가 통과하는 상태가 되도록 나눈다. (예: DB → API → 화면처럼 의존 순서대로)
-  - DB 마이그레이션, 파일 삭제, 기존 데이터 이관처럼 되돌리기 어려운 항목은 작업항목 끝에 `(단독 커밋)`을 붙인다. 실행되면 기존 DB에 테이블·컬럼·데이터를 남기는 코드 변경(마이그레이션 러너에 이력 테이블 도입, 기동 시 테이블을 만드는 부트스트랩 등)도 포함한다. 코드를 되돌려도 DB에 남은 것은 되돌아가지 않기 때문이다. `workflow-do`가 그 항목만 따로 커밋한다.
-  - 같은 Phase에서 동시에 구현할 수 있는 항목은 `병렬 그룹` 기준으로 묶고 `(병렬 A)` 표시와 `파일:` 줄을 붙인다. 묶는 조건에 맞는 항목만 묶는다. 고칠 파일을 확정하려면 관련 파일을 직접 확인한다.
-  - **테스트 위치**: 새 동작의 테스트 작성과 기존 테스트의 기대값 수정은 그 동작을 구현·변경하는 작업항목에 넣는다. 새 기능이든 기존 기능 변경이든 같다. `workflow-do`는 항목마다 그 항목의 테스트로 검증하므로, 테스트를 따로 떼면 앞 항목을 검증할 수 없다. 여러 항목의 결과를 함께 거쳐야 하는 테스트(서비스와 라우트를 모두 거치는 HTTP 테스트, E2E 등)만 마지막 관련 항목에 넣는다.
-  - **정의 표시**: `### DB 변경`·`### API 변경`·`### 화면 변경` 정의를 구현하는 작업항목에는 어느 정의인지 적는다. (아래 `템플릿 작성 지침`의 `(정의: …)`)
-- API·DB·화면이 바뀌면 `DB·API·화면 설계 skill`대로 `workflow:db-design`·`workflow:api-design`·`workflow:ui-design`을 불러 테이블·엔드포인트·화면 정의를 정한다. DB·API 정의 때문에 `engineering:system-design`을 따로 부르지 않는다. 3단계를 건너뛰었고 서비스 경계·캐시·큐가 바뀌면 그때만 여기서 부른다.
-- 기존 기능의 동작을 바꾸면 `기존 기능 변경 점검 항목`으로 현재 동작, 호출부, 기존 테스트를 확인한다.
-- 완료 기준(기준마다 확인 방법)과 각 작업항목의 테스트, 리스크(롤백 방안 등)를 정리한다. `engineering:testing-strategy`·`engineering:deploy-checklist`를 부를 경우는 `engineering plugin 활용`을 따른다.
-- 여기서 새로 나온 애매한 사항(설계를 고른 뒤에야 드러나는 세부 사항)을 AskUserQuestion으로 확인한다. 결정 사항의 `단계`는 `plan · 상세 설계`다. 사용자가 지금 정하지 않겠다고 하면 `(미결)`로 남긴다.
-- 이 단계를 마치면 계획서 내용에 대해 더 물을 것이 없어야 한다. 7단계는 정리된 내용을 쓰기만 한다.
-  - 구현 중에야 알 수 있는 결과(동작 확인, 외부 도구 조사)에 기대는 결정은 결과를 기다리지 않는다. 지금 아는 전제로 정하고, 그 전제를 결정 사항 `비고`에 적고, `7. 리스크 및 고려사항`에 "결과가 전제와 다르면 바뀌는 것과 그때 할 일"을 적는다. 결과를 확인하는 작업항목은 그 결정에 기대는 항목보다 앞에 둔다.
+- Sort out the files to change, the changes, and the work order (Phase structure). Work items and impact scope are based on the chosen option.
+  - A Phase is `workflow-do`'s commit unit. Split so that tests·build pass when a Phase finishes. (E.g. in dependency order, like DB → API → screen)
+  - Hard-to-undo items such as DB migrations, file deletions, and migration of existing data get `(단독 커밋)` at the end of the work item. This includes code changes that, when run, leave tables·columns·data in the existing DB (introducing a history table to a migration runner, a bootstrap that creates tables at startup, etc.), because reverting the code does not revert what remains in the DB. `workflow-do` commits that item on its own.
+  - Items in the same Phase that can be implemented at the same time are grouped per the `Parallel groups` criteria and get the `(병렬 A)` mark and a `파일:` line. Group only items that meet the grouping conditions. Check the related files directly to settle the files to edit.
+  - **Test placement**: writing tests for new behavior and fixing expected values in existing tests go into the work item that implements·changes that behavior. This is the same for new features and for changes to existing features. `workflow-do` verifies each item with that item's tests, so if tests are split off, the earlier items cannot be verified. Only tests that must go through the results of several items together (HTTP tests that go through both service and route, E2E, etc.) go into the last related item.
+  - **Definition marks**: work items that implement a `### DB 변경`·`### API 변경`·`### 화면 변경` definition state which definition. (`(정의: …)` in `Template writing guidelines` below)
+- If API·DB·screens change, call `workflow:db-design`·`workflow:api-design`·`workflow:ui-design` per `DB·API·screen design skills` to decide the table·endpoint·screen definitions. Do not call `engineering:system-design` separately for DB·API definitions. Call it here only if step 3 was skipped and service boundaries·caches·queues change.
+- If the behavior of an existing feature changes, check the current behavior, callers and existing tests with the `Checklist for changes to existing features`.
+- Sort out the completion criteria (with a check method for each criterion), each work item's tests, and the risks (rollback plan, etc.). For when to call `engineering:testing-strategy`·`engineering:deploy-checklist`, follow `Using the engineering plugin`.
+- Confirm with AskUserQuestion the ambiguous matters newly found here (details that show up only after a design is chosen). The decision's `단계` is `plan · 상세 설계`. If the user says they will not decide now, leave it as `(미결)`.
+- After this step there must be nothing more to ask about the plan's content. Step 7 only writes down what has been sorted out.
+  - Decisions that depend on results known only during implementation (behavior checks, research into external tools) do not wait for those results. Decide on the premise known now, write that premise in the decision's `비고`, and write in `7. 리스크 및 고려사항` "결과가 전제와 다르면 바뀌는 것과 그때 할 일" (what changes, and what to do then, if the result differs from the premise). Put the work item that checks the result before the items that depend on that decision.
 
-### 5. git branch 추천 및 생성 (AskUserQuestion)
-- 로드맵 업무 계획서면 summary만 정하고 브랜치는 묻지 않고 커밋 방식은 로드맵 README의 값을 쓴다. (`로드맵 업무`의 `브랜치 · 커밋 방식`)
-- 먼저 요구사항을 2~5 단어 영문 소문자로 요약한 **summary**를 정한다. (예: `add login page`) 브랜치명에는 kebab-case(`add-login-page`), 6단계 파일명에는 snake_case(`add_login_page`)로 같은 summary를 쓴다.
-- `git rev-parse --is-inside-work-tree`로 git 저장소인지 확인한다.
-  - git 저장소가 아니면 AskUserQuestion으로 `git init` 수행 여부를 묻는다. 거부하면 계획서의 작업 브랜치를 `해당 없음`으로 기록하고 6단계로 넘어간다.
-- 현재 브랜치(`git branch --show-current`), 미커밋 변경사항(`git status --short`), 기존 브랜치 목록(`git branch -a`)을 확인한다.
-- 작업 성격에 맞는 브랜치명 후보 2~3개를 만들어 AskUserQuestion으로 추천한다.
-  - CLAUDE.md `## git`에 브랜치 형식(`- 브랜치:` 줄. `workflow-init`이 쓴다)이 있으면 그것을 먼저 따른다. 없으면 기존 브랜치 네이밍 관례를 따르고, 그것도 없으면 `feature/<summary-kebab-case>`, `fix/<...>`, `refactor/<...>`, `chore/<...>`처럼 작업 유형 prefix를 쓴다.
-  - 이미 존재하는 브랜치명은 후보에서 뺀다.
-  - "브랜치 생성 안 함(현재 브랜치 유지)" 옵션을 포함한다.
-  - 첫 번째 후보에 `(Recommended)`를 붙인다. 현재 브랜치가 기본 브랜치(1단계의 기준)가 아니고 요구사항이 그 브랜치의 작업을 이어 가는 것이면(1단계에서 `현재 브랜치 기준`을 고른 경우 등) `생성 안 함`을 첫 번째에 두고 추천한다. 단, 1단계 `init 브랜치`(합쳐지지 않은 커밋이 init 산출물뿐)로 `현재 브랜치 기준`을 골랐으면 `생성 안 함`이 아니라 새 브랜치 후보를 첫 번째에 두고 추천한다. 새 작업이 init 브랜치(예: `chore/workflow-init`)에서 진행되지 않게, init 브랜치에서 갈라진 새 브랜치에서 한다. 질문 본문에 init 브랜치에서 분기한다는 것을 적는다.
-  - 현재 브랜치가 기본 브랜치이면, `생성 안 함`을 고를 때 계획서가 기본 브랜치에 커밋된다는 것을 질문 본문에 적는다. 커밋 방식(아래 `커밋 방식`. 인자나 대화로 다른 값을 지시하지 않았으면 `자동`)이 `자동`이면, 그때는 이 계획서의 모든 커맨드가 커밋 시점마다 묻는다는 것도 적는다. (`확인`·`끝에 한꺼번에`는 브랜치와 상관없이 원래 묻는다) 그래도 `생성 안 함`을 고르면 완료 보고의 작업 브랜치 줄에도 적는다.
-- 새 브랜치는 현재 위치(1단계에서 정한 기준 브랜치)에서 만든다. 분기 기준을 여기서 다시 묻지 않는다.
-- 미커밋 변경사항이 있으면 브랜치 질문의 본문에 그 사실을 적어, 사용자가 알고 고르게 한다. (변경사항은 새 브랜치로 그대로 따라온다)
-- 현재 브랜치 출력이 비어 있으면(detached HEAD) 질문 본문에 그 사실을 적는다. 그래도 "생성 안 함"을 고르면 계획서 작업 브랜치를 `해당 없음 (detached HEAD)`으로 기록한다. 이후 커맨드는 브랜치 확인을 건너뛴다.
-- 선택된 브랜치를 `git switch -c <branch>`로 생성한다. "생성 안 함"을 선택하면 계획서에는 현재 브랜치명을 기록한다.
-- **커밋 방식**은 묻지 않고 `자동`으로 쓴다. 이 계획서로 하는 모든 커맨드가 이 값을 따른다. (`자동`은 작업 브랜치에서 정해진 시점에 묻지 않고 커밋하고, 작업 브랜치가 기본 브랜치일 때만 묻는다. `진행 관리 규칙` 참고) git 저장소가 아니면 `해당 없음`으로 쓴다.
-  - 사용자가 인자나 대화로 `확인`(시점마다 묻기)이나 `끝에 한꺼번에`(각 커맨드가 끝날 때만 묻기)를 지시했으면 그 값을 쓰고 결정 사항에 `plan · 대화 지시`로 남긴다.
-- **추적하지 않는 요구사항 문서**: `@경로` 문서가 git이 추적하지 않는 파일이면(`git ls-files --error-unmatch -- <경로>` 실패) 작업 브랜치에 커밋한다. 8단계는 계획서만 커밋하고 `workflow-do`도 이 파일을 `시작 전 미커밋 변경`으로 보고 커밋에서 빼므로, 그대로 두면 계획의 근거 문서가 작업 브랜치에 들어가지 않는다. git 저장소가 아니거나 로드맵 업무 계획서면 해당하지 않는다. (로드맵의 요구사항 문서는 `workflow-roadmap`이 생성할 때 커밋하고, 업무 계획서의 요구사항 문서는 커밋된 업무 파일이다)
-  - **커밋 대상이 아닌 문서**: 문서가 저장소 밖에 있거나(`git rev-parse --show-toplevel` 아래가 아님), git이 무시하는 파일이면(`git check-ignore -q -- <경로>` 성공) 묻지도 커밋하지도 않는다. 머리 줄에 `git 추적 안 함 (저장소 밖)` 또는 `git 추적 안 함 (.gitignore로 무시됨)`을 적고 완료 보고에 알린다. 아래 규칙은 이 경우를 뺀 미추적 파일에만 쓴다.
-  - **민감정보가 보이는 문서**: 문서에 민감정보(템플릿 `결정 · 이력 기록 규칙`의 `민감정보`)가 보이면 아래 `자동`·`끝에 한꺼번에` 규칙보다 먼저, 브랜치를 정한 뒤 AskUserQuestion으로 따로 묻는다. 계획서에서는 가려도 문서를 커밋하면 원본 값이 git 이력에 남고, 이력에서는 지우기 어렵다. 질문 본문에 문서 경로와 찾은 위치(줄 번호와 종류. 값은 쓰지 않는다)를 적는다. 선택지: `커밋하지 않음 (Recommended)` / `그대로 커밋`. 답은 `plan · 요구사항 문서`로 기록한다. 커밋하지 않으면 머리 줄에 `git 추적 안 함 (민감정보)`를 적고, 완료 보고에 값을 지운 사본을 커밋하거나 문서를 `.gitignore`에 넣으라고 안내한다.
-  - 커밋이 저장소 규칙으로 막혔으면(훅이 그 경로·파일 종류를 이 저장소에 두지 말라고 하는 등) 아래 실패 처리의 완료 보고에 직접 커밋 명령을 적지 않고 `저장소 규칙으로 커밋하지 않음 — <훅 메시지 요약>`만 적는다. (같은 명령은 다시 막힌다. `workflow-roadmap`의 `문서 커밋 실패`와 같다)
-  - 커밋 방식이 `자동`이고 작업 브랜치가 기본 브랜치가 아니면 묻지 않고 커밋한다.
-  - 커밋 방식이 `확인`이거나, `자동`인데 작업 브랜치가 기본 브랜치이면 브랜치를 정한 뒤 AskUserQuestion으로 묻는다. `자동`이라 묻는 것이면 8단계처럼 본문 첫 줄에 기본 브랜치라 확인한다는 것을 적는다. 질문 본문에 문서 경로, 작업 브랜치와, 커밋하지 않으면 문서가 작업 트리에만 남고 작업 브랜치(PR)에는 들어가지 않는다는 것을 적는다. 선택지: `문서를 작업 브랜치에 커밋 (Recommended)` / `커밋하지 않음 (추적하지 않는 채로 둔다)`. 답은 `plan · 요구사항 문서`로 기록한다.
-  - 커밋 방식이 `끝에 한꺼번에`이면(작업 브랜치가 기본 브랜치여도) 여기서 묻지 않고 8단계의 커밋 질문 하나로 함께 묻는다. 계획서의 머리 줄에는 일단 `git 추적 안 함`을 적어 둔다.
-  - 커밋하면 브랜치를 만든 직후, 계획서를 쓰기 전에 그 문서만 `git add -- <문서>` 후 `git commit -- <문서>`로 커밋하고 8단계의 `알리는 줄`로 알린다. 제목은 8단계와 같은 규칙으로 정한다. 프로젝트 형식이 없으면 `docs: <문서 파일명> 요구사항 문서 추가`, 있으면 분류 자리에 문서 변경에 쓰는 값을 쓰고 설명은 `<문서 파일명> 요구사항 문서 추가`로 쓴다. `Plan:` 줄은 붙이지 않는다. 이 커밋을 `### 요구사항 문서` 머리 줄의 커밋으로 쓴다. (계획서보다 먼저 커밋해야 머리 줄에 커밋을 적을 수 있고, `workflow-plan-review`가 그 커밋으로 바뀐 곳을 찾는다) 커밋이 실패하면 우회하지 않고 원인을 알리고 `git restore --staged -- <문서>`로 스테이징을 되돌린 뒤(8단계의 `실패 처리`), 완료 보고에 원인과 원인을 고친 뒤 직접 커밋하는 명령(`git add -- <문서> && git commit -m "<위 제목>" -- <문서>`)을 적기로 하고 `커밋하지 않음`으로 진행한다.
-  - 커밋하지 않으면 머리 줄에 커밋 대신 `git 추적 안 함`을 적고(`템플릿 작성 지침`의 `요구사항 문서`), 완료 보고에 알린다.
+### 5. Recommend and create the git branch (AskUserQuestion)
+- If this is a roadmap task plan, decide only the summary; do not ask about the branch, and use the roadmap README's value for the commit mode. (`브랜치 · 커밋 방식` of `Roadmap tasks`)
+- First decide the **summary**: the requirement summarized in 2~5 lowercase English words. (E.g. `add login page`) Use the same summary in kebab-case (`add-login-page`) for the branch name and in snake_case (`add_login_page`) for the step 6 file name.
+- Check whether this is a git repository with `git rev-parse --is-inside-work-tree`.
+  - If it is not a git repository, ask with AskUserQuestion whether to run `git init`. If declined, record the plan's work branch as `해당 없음` and go to step 6.
+- Check the current branch (`git branch --show-current`), uncommitted changes (`git status --short`), and the existing branch list (`git branch -a`).
+- Make 2~3 branch-name candidates suited to the nature of the work and recommend them with AskUserQuestion.
+  - If CLAUDE.md `## git` has a branch format (a `- 브랜치:` line, written by `workflow-init`), follow it first. If not, follow the existing branch naming convention; if there is none either, use a work-type prefix such as `feature/<summary-kebab-case>`, `fix/<...>`, `refactor/<...>`, `chore/<...>`.
+  - Drop branch names that already exist from the candidates.
+  - Include the option "브랜치 생성 안 함(현재 브랜치 유지)" (do not create a branch; keep the current branch).
+  - Add `(Recommended)` to the first candidate. If the current branch is not a default branch (the criteria of step 1) and the requirement continues that branch's work (e.g. `현재 브랜치 기준` was chosen in step 1), put `생성 안 함` first and recommend it. However, if `현재 브랜치 기준` was chosen in step 1 because of the **init branch** case (the unmerged commits are only init outputs), put a new-branch candidate first and recommend it, not `생성 안 함`. So that the new work does not proceed on the init branch (e.g. `chore/workflow-init`), do it on a new branch branched from the init branch. Write in the question text that it branches from the init branch.
+  - If the current branch is a default branch, write in the question text that choosing `생성 안 함` commits the plan to the default branch. If the commit mode (`커밋 방식` below; `자동` unless another value was instructed by argument or in conversation) is `자동`, also write that in that case every command of this plan asks at each commit point. (`확인`·`끝에 한꺼번에` ask anyway, regardless of branch.) If `생성 안 함` is still chosen, also write it in the work-branch line of the completion report.
+- Create the new branch from the current position (the base branch decided in step 1). Do not ask about the branch point again here.
+- If there are uncommitted changes, write that fact in the branch question's text so the user chooses knowingly. (The changes follow as is to the new branch.)
+- If the current branch output is empty (detached HEAD), write that fact in the question text. If "생성 안 함" is still chosen, record the plan's work branch as `해당 없음 (detached HEAD)`. Later commands skip the branch check.
+- Create the selected branch with `git switch -c <branch>`. If "생성 안 함" is chosen, record the current branch name in the plan.
+- **Commit mode** (`커밋 방식`): do not ask; write `자동`. Every command run with this plan follows this value. (`자동` commits without asking at the set points on the work branch, and asks only when the work branch is a default branch. See `진행 관리 규칙`.) If this is not a git repository, write `해당 없음`.
+  - If the user instructed `확인` (ask at each point) or `끝에 한꺼번에` (ask only when each command ends) by argument or in conversation, use that value and record it in the decisions as `plan · 대화 지시`.
+- **Untracked requirements document** (`추적하지 않는 요구사항 문서`): if the `@경로` document is a file git does not track (`git ls-files --error-unmatch -- <경로>` fails), commit it to the work branch. Step 8 commits only the plan, and `workflow-do` also treats this file as `시작 전 미커밋 변경` and leaves it out of commits, so if left as is, the document the plan is based on never gets into the work branch. This does not apply if this is not a git repository or if this is a roadmap task plan. (The roadmap's requirements document is committed by `workflow-roadmap` when it creates the roadmap, and a task plan's requirements document is the committed task file.)
+  - **Document not to commit**: if the document is outside the repository (not under `git rev-parse --show-toplevel`) or is a file git ignores (`git check-ignore -q -- <경로>` succeeds), neither ask nor commit. Write `git 추적 안 함 (저장소 밖)` or `git 추적 안 함 (.gitignore로 무시됨)` in the header line and mention it in the completion report. The rules below apply only to untracked files other than this case.
+  - **Document with visible sensitive information**: if sensitive information (`민감정보` of the template's `결정 · 이력 기록 규칙`) is visible in the document, ask separately with AskUserQuestion after deciding the branch, before applying the `자동`·`끝에 한꺼번에` rules below. Even if it is masked in the plan, committing the document leaves the original values in git history, and they are hard to erase from history. In the question text, write the document path and the locations found (line numbers and kinds; do not write the values). Options: `커밋하지 않음 (Recommended)` / `그대로 커밋`. Record the answer as `plan · 요구사항 문서`. If not committing, write `git 추적 안 함 (민감정보)` in the header line, and in the completion report advise committing a copy with the values removed or adding the document to `.gitignore`.
+  - If the commit was blocked by a repository rule (a hook says not to keep that path·file type in this repository, etc.), do not write a direct commit command in the completion report of the failure handling below; write only `저장소 규칙으로 커밋하지 않음 — <훅 메시지 요약>`. (The same command would be blocked again. Same as `workflow-roadmap`'s `문서 커밋 실패` (document commit failure).)
+  - If the commit mode is `자동` and the work branch is not a default branch, commit without asking.
+  - If the commit mode is `확인`, or it is `자동` but the work branch is a default branch, ask with AskUserQuestion after deciding the branch. If asking because of `자동`, write on the first line of the text that you are confirming because it is the default branch, as in step 8. In the question text, write the document path, the work branch, and that if it is not committed, the document stays only in the working tree and does not get into the work branch (PR). Options: `문서를 작업 브랜치에 커밋 (Recommended)` / `커밋하지 않음 (추적하지 않는 채로 둔다)`. Record the answer as `plan · 요구사항 문서`.
+  - If the commit mode is `끝에 한꺼번에` (even if the work branch is a default branch), do not ask here; ask it together in the single commit question of step 8. For now, write `git 추적 안 함` in the plan's header line.
+  - If committing, right after creating the branch and before writing the plan, commit only that document with `git add -- <문서>` then `git commit -- <문서>`, and announce it with the **Announce line** of step 8. Decide the subject with the same rules as step 8. If there is no project format, use `docs: <문서 파일명> 요구사항 문서 추가`; if there is one, put the value used for document changes in the category slot and write the description as `<문서 파일명> 요구사항 문서 추가`. Do not add a `Plan:` line. Use this commit as the commit in the `### 요구사항 문서` header line. (It must be committed before the plan so the commit can be written in the header line, and `workflow-plan-review` finds changes using that commit.) If the commit fails, do not bypass it: report the cause, unstage with `git restore --staged -- <문서>` (**Failure handling** of step 8), plan to write in the completion report the cause and the command to commit directly after fixing the cause (`git add -- <문서> && git commit -m "<위 제목>" -- <문서>`), and proceed as `커밋하지 않음`.
+  - If not committing, write `git 추적 안 함` in the header line instead of a commit (the `요구사항 문서` (requirements document) item of `Template writing guidelines`), and mention it in the completion report.
 
-### 6. 파일 경로 결정
-- 현재 시각을 조회해서 파일 경로, 계획서의 `작성일시`·`최종 갱신`, `8. 작업 이력`의 첫 행에 **같은 값**을 쓴다. (결정 사항의 일시는 답을 받은 시점의 값이다. 아래 `결정 사항 기록` 참고)
+### 6. Decide the file path
+- Look up the current time and write **the same value** to the file path, the plan's `작성일시`·`최종 갱신`, and the first row of `8. 작업 이력`. (The time of a decision is the time its answer was received. See `결정 사항 기록` (recording decisions) below.)
   - Bash: `date '+%y%m%d %H%M%S %Y-%m-%d %H:%M:%S'`
   - PowerShell: `Get-Date -Format 'yyMMdd HHmmss yyyy-MM-dd HH:mm:ss'`
-  - 출력 순서: `YYMMDD` `HHMISS` `YYYY-MM-DD HH:MI:SS`
-- 5단계에서 정한 summary를 snake_case로 쓴다. (예: `add_login_page`)
-- 경로: `ai-work/plans/YYMMDD/HHMISS_[summary_snake_case].md` (프로젝트 루트 기준)
-- 디렉토리가 없으면 생성한다.
+  - Output order: `YYMMDD` `HHMISS` `YYYY-MM-DD HH:MI:SS`
+- Use the summary decided in step 5 in snake_case. (E.g. `add_login_page`)
+- Path: `ai-work/plans/YYMMDD/HHMISS_[summary_snake_case].md` (relative to the project root)
+- Create the directory if it does not exist.
 
-### 7. 작업계획서 작성
-4단계까지 정리한 내용을 아래 규칙과 템플릿을 따라 작성한다. 템플릿은 `${CLAUDE_PLUGIN_ROOT}/templates/plan-template.md`를 Read 해서 쓴다. (아래 `작업계획서 템플릿` 참고) 작업 항목은 **검증 가능한 단위**로 쪼개고, 단계(Phase)별로 묶는다. 생성 시점에는 모든 항목이 `[ ]`이다.
-- 작성한 뒤 `진행 표시 확인`을 한 번 실행해 체크 항목 수(`N`)와 진행 표시가 맞는지 확인한다.
-- 로드맵 업무 계획서면 이어서 `로드맵 업무`의 `로드맵 갱신`을 한다.
+### 7. Write the work plan
+Write what was sorted out through step 4, following the rules and template below. Read the template `${CLAUDE_PLUGIN_ROOT}/templates/plan-template.md` and use it. (See `Plan template` (`작업계획서 템플릿`) below.) Split work items into **verifiable units** and group them by Phase. At creation, all items are `[ ]`.
+- After writing, run `Progress display check` once to confirm that the checkbox item count (`N`) and the progress display match.
+- If this is a roadmap task plan, then do `로드맵 갱신` (roadmap update) of `Roadmap tasks`.
 
-### 8. 계획서 커밋
-- git 저장소가 아니면 건너뛴다.
-- 5단계에서 정한 `커밋 방식`을 따른다.
-  - `자동`: 묻지 않고 커밋한 뒤 한 줄로 알린다. (아래 `알리는 줄`) 작업 브랜치가 기본 브랜치(1단계의 기준. 1단계를 건너뛴 로드맵 업무 계획서도 같은 기준으로 찾는다)일 때만 아래 `확인`과 같은 질문·선택지로 묻고 답을 `plan · 커밋`으로 기록한다. 질문 본문 첫 줄에 `작업 브랜치가 기본 브랜치(<이름>)라 커밋마다 확인합니다`를 적는다.
-  - `확인`·`끝에 한꺼번에`: AskUserQuestion으로 묻는다. 질문 본문에 커밋 메시지 초안과 작업 브랜치를 적는다. 선택지: `커밋 (Recommended)` / `커밋하지 않음`. 답은 `2. 결정 사항`에 `plan · 커밋`으로 기록한 뒤 커밋한다. (그 행도 같은 커밋에 들어간다)
-  - `끝에 한꺼번에`이고 5단계에서 추적하지 않는 요구사항 문서의 커밋을 미뤘으면, 선택지를 `문서와 계획서 커밋 (Recommended)` / `계획서만 커밋` / `커밋하지 않음`으로 하고 질문 본문에 문서 경로, 5단계의 안내, 두 커밋(문서, 계획서)의 메시지 초안을 적는다. 답은 `plan · 커밋`으로 기록한다. 문서도 커밋하면 문서만 5단계의 제목 규칙으로 먼저 따로 커밋하고, 계획서 머리 줄의 `git 추적 안 함`을 그 커밋으로 바꾼 뒤 계획서를 커밋한다. 이 경우는 위의 `기록한 뒤 커밋` 대신 문서 커밋을 먼저 해 본 뒤 그 결과를 넣어 `plan · 커밋` 행을 쓴다. (쓴 행을 나중에 고치지 않게 하기 위해서다)
-    - 문서 커밋이 실패하면 우회하지 않고 원인을 알리고, 아래 `실패 처리`대로 문서의 스테이징을 되돌린다. 머리 줄은 `git 추적 안 함` 그대로 두고 계획서만 커밋한다. `plan · 커밋` 행은 고른 답 그대로 쓰고 `비고`에 `문서 커밋 실패 — 계획서만 커밋`을 적는다. 완료 보고에 문서가 커밋되지 않았다는 것과 원인, 원인을 고친 뒤 직접 커밋하는 명령(`git add -- <문서> && git commit -m "<5단계 규칙의 제목>" -- <문서>`)을 적는다.
-- 계획서 파일 하나만 `git add -- <계획서>` 후 `git commit -- <계획서>`로 커밋한다. (로드맵 업무 계획서면 로드맵 README도 함께 넣는다) 1단계에서 확인한 다른 미커밋 변경은 넣지 않는다. (`git add -A` 쓰지 않음)
-- 메시지: 제목은 프로젝트 규칙(CLAUDE.md 등)의 커밋 형식이 있으면 그것을 따르고, 없으면 `docs(plan): <작업 제목> 작업계획서 작성`으로 쓴다. 프로젝트 형식에 type·모듈 같은 분류 자리가 있으면 그 프로젝트가 문서 변경에 쓰는 값(`docs`, `[docs]` 등)을 쓰고(정해진 값이 없으면 `docs`), 설명은 `<작업 제목> 작업계획서 작성`으로 쓴다. 본문 끝 줄 `Plan: <계획서 경로>`는 프로젝트 형식이 있어도 붙인다. (프로젝트 규칙이 본문 형식을 따로 정해 막는 경우만 뺀다. `git log --grep`으로 계획서의 커밋을 찾는 근거다)
-  - 상단 표 `이슈`에 키가 있으면 본문 끝 `Plan:` 줄 바로 앞에 `Refs: <키>` 줄을 넣는다. (키가 여럿이면 `Refs: #12, #13`. 프로젝트 커밋 형식을 따를 때도 넣는다)
-- **알리는 줄**: 커밋하면 `커밋 <해시> <제목>`, 커밋하지 못하면 `커밋 안 함 — <사유>` 한 줄로 알린다. (모든 workflow 커맨드가 같은 형식을 쓴다. 뺀 파일이 있으면 `(제외: <파일>)`, 실행 전 사용자 변경을 함께 넣었으면 `(실행 전 변경 포함: <파일>)`, 앞선 workflow 커맨드 실행이 커밋하지 못하고 남긴 변경을 넣었으면 `(이전 실행분 포함: <파일>)`을 붙인다)
-- **실패 처리**: 커밋이 실패하면(훅 실패 등) `--no-verify`로 우회하지 않고 원인을 알린다. 이번에 스테이징한 파일은 `git restore --staged -- <경로...>`로 스테이징을 되돌린다. (작업 트리는 그대로다. 남겨 두면 머리 줄의 `git 추적 안 함`이 실제와 달라지고, 사용자가 경로 없이 `git commit`할 때 섞인다) `자동`이고 작업 브랜치가 기본 브랜치가 아니면, 계획서에서 고칠 수 있는 문제(훅이 지적한 포맷 등)는 고쳐 한 번 다시 커밋한다. (그 밖의 경우는 고칠 수 있으면 고친 뒤 다시 커밋할지 묻는다)
-  - 끝내 계획서를 커밋하지 못하면 커밋 방식과 관계없이 `8. 작업 이력`에 구분 `계획 변경`으로 `계획서 커밋 실패 — <원인>` 행을 더한다. (먼저 쓴 `plan · 커밋` 행은 고치지 않는다. 그 행만 보면 커밋된 것으로 읽히므로 사실을 덧붙인다) 완료 보고에 원인과, 원인을 고친 뒤 직접 커밋하는 명령(`git add -- <계획서> && git commit -m "<제목>" -m "Plan: <계획서 경로>" -- <계획서>`. 로드맵 README를 함께 넣었으면 그것도)을 적는다.
-- push는 하지 않는다.
+### 8. Commit the plan
+- Skip if this is not a git repository.
+- Follow the `커밋 방식` decided in step 5.
+  - `자동`: commit without asking, then announce it in one line. (**Announce line** below) Only when the work branch is a default branch (the criteria of step 1; a roadmap task plan that skipped step 1 is checked by the same criteria), ask with the same question·options as `확인` below and record the answer as `plan · 커밋`. Write `작업 브랜치가 기본 브랜치(<이름>)라 커밋마다 확인합니다` on the first line of the question text.
+  - `확인`·`끝에 한꺼번에`: ask with AskUserQuestion. In the question text, write the draft commit message and the work branch. Options: `커밋 (Recommended)` / `커밋하지 않음`. Record the answer in `2. 결정 사항` as `plan · 커밋`, then commit. (That row goes into the same commit.)
+  - If `끝에 한꺼번에` and the commit of an untracked requirements document was deferred in step 5, make the options `문서와 계획서 커밋 (Recommended)` / `계획서만 커밋` / `커밋하지 않음`, and in the question text write the document path, the notice from step 5, and the draft messages of the two commits (document, plan). Record the answer as `plan · 커밋`. If the document is committed too, first commit only the document separately with step 5's subject rule, replace `git 추적 안 함` in the plan's header line with that commit, then commit the plan. In this case, instead of "record, then commit" above, try the document commit first, then write the `plan · 커밋` row including its result. (So that the written row never has to be fixed later.)
+    - If the document commit fails, do not bypass it: report the cause and unstage the document per **Failure handling** below. Leave the header line as `git 추적 안 함` and commit only the plan. Write the `plan · 커밋` row with the chosen answer as is, and write `문서 커밋 실패 — 계획서만 커밋` in `비고`. In the completion report, write that the document was not committed, the cause, and the command to commit directly after fixing the cause (`git add -- <문서> && git commit -m "<5단계 규칙의 제목>" -- <문서>`).
+- Commit only the plan file, with `git add -- <계획서>` then `git commit -- <계획서>`. (If this is a roadmap task plan, include the roadmap README too.) Do not include the other uncommitted changes checked in step 1. (Do not use `git add -A`.)
+- Message: for the subject, follow the commit format of the project rules (CLAUDE.md, etc.) if there is one; otherwise use `docs(plan): <작업 제목> 작업계획서 작성`. If the project format has a category slot such as type·module, use the value the project uses for document changes (`docs`, `[docs]`, etc.; `docs` if there is no set value), and write the description as `<작업 제목> 작업계획서 작성`. Add the final body line `Plan: <계획서 경로>` even with a project format. (Except only when the project rules separately define the body format and that format rules it out. It is what `git log --grep` uses to find the plan's commits.)
+  - If the header table's `이슈` has a key, put a `Refs: <키>` line right before the final `Plan:` line of the body. (For several keys, `Refs: #12, #13`. Include it even when following the project commit format.)
+- **Announce line** (`알리는 줄`): if committed, announce in one line `커밋 <해시> <제목>`; if not, `커밋 안 함 — <사유>`. (Every workflow command uses the same format. If files were left out, append `(제외: <파일>)`; if user changes from before the run were included, `(실행 전 변경 포함: <파일>)`; if changes left uncommitted by an earlier workflow command run were included, `(이전 실행분 포함: <파일>)`.)
+- **Failure handling** (`실패 처리`): if a commit fails (hook failure, etc.), do not bypass it with `--no-verify`; report the cause. Unstage the files staged this time with `git restore --staged -- <경로...>`. (The working tree stays as is. If left staged, `git 추적 안 함` in the header line no longer matches reality, and the files get mixed in when the user runs `git commit` without paths.) If `자동` and the work branch is not a default branch, fix problems that can be fixed in the plan (formatting pointed out by a hook, etc.) and commit once more. (In other cases, if it can be fixed, ask whether to fix it and commit again.)
+  - If the plan still cannot be committed, regardless of the commit mode, add a row `계획서 커밋 실패 — <원인>` with category `계획 변경` to `8. 작업 이력`. (Do not fix the `plan · 커밋` row written earlier. Read alone, that row looks committed, so add the fact.) In the completion report, write the cause and the command to commit directly after fixing the cause (`git add -- <계획서> && git commit -m "<제목>" -m "Plan: <계획서 경로>" -- <계획서>`; plus the roadmap README if it was included).
+- Do not push.
 
-## 상태 표기 · 진행률 규칙
+## Status marks · progress rules
 
-| 표기 | 의미 |
+| Mark | Meaning |
 |------|------|
-| `[ ]` | 작업항목 (대기) |
-| `[~]` | 진행중 |
-| `[V]` | 작업완료 |
+| `[ ]` | Work item (`대기`, waiting) |
+| `[~]` | In progress |
+| `[V]` | Work done |
 
-- **체크 항목** = `5. 작업 항목`의 항목 + `6. 완료 기준`의 항목. 전체진행률의 분모는 이 둘을 합한 수다.
-- **전체진행률** = `[V]` 수 ÷ 체크 항목 수 × 100 (소수점 버림). `0% (0/N)`처럼 개수를 함께 쓴다.
-- **진행률 바** = 10칸. 10%당 `■` 1칸(버림), 나머지는 `□`
-- **작업상태**는 백분율이 아니라 개수로 판단한다.
-  - 대기: `[V]`와 `[~]`가 모두 0개
-  - 완료: 모든 체크 항목이 `[V]`
-  - 진행: 그 외
-- Phase 제목에도 같은 규칙으로 그 Phase의 상태와 진행률을 표시한다. (분모는 그 Phase의 작업항목 수)
+- **Check items** (`체크 항목`) = the items of `5. 작업 항목` + the items of `6. 완료 기준`. The denominator of 전체진행률 is the sum of the two.
+- **전체진행률** = number of `[V]` ÷ number of check items × 100 (rounded down). Write the counts with it, like `0% (0/N)`.
+- **Progress bar** (`진행률 바`) = 10 cells. 1 `■` per 10% (rounded down); the rest are `□`
+- **작업상태** is judged by counts, not by the percentage.
+  - `대기`: both `[V]` and `[~]` are 0
+  - `완료`: all check items are `[V]`
+  - `진행`: otherwise
+- Phase titles also show that Phase's status and progress by the same rules. (The denominator is that Phase's number of work items)
 
-### 진행 표시 확인
-진행률·진행률 바·작업상태·Phase 제목의 상태는 손으로 다시 세지 않고 스크립트로 확인한다.
-- Bash 도구로 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" "<계획서 경로>"`를 실행한다. Bash 도구가 없으면 PowerShell로 `[Console]::OutputEncoding = [Text.Encoding]::UTF8; powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" "<계획서 경로>"`를 실행한다. (PowerShell에서 `bash`를 바로 부르지 않는다. WSL bash가 잡힐 수 있다. 앞의 `[Console]::OutputEncoding` 설정은 래퍼의 UTF-8 출력(한글)을 바깥 PowerShell이 cp949로 읽어 깨뜨리지 않게 한다. 경로가 치환되지 않은 변수 그대로면 `$env:CLAUDE_PLUGIN_ROOT`, 그것도 비어 있으면 이 문서가 있는 플러그인 경로를 쓴다) 래퍼가 127(`bash 없음`)로 끝나거나 래퍼를 실행하지 못하면(실행 정책 차단 등. 완료 보고에 `run-bash.ps1 실행 불가 — <오류 요지>`로 적는다) 스크립트를 실행할 수 없는 것으로 본다.
-- 스크립트는 체크 표기를 세어 맞는 값을 계산하고, 적힌 값과 다른 곳만 `적힌 값 → 맞는 값`으로 출력한다. 체크 표기는 그대로 두고 출력된 값으로 고친다. `진행 표시 일치`가 나오면 고칠 곳이 없다.
-- `최종 갱신` 시각은 확인하지 않는다. 스크립트를 실행할 수 없으면(`실행 오류` 출력, `bash 없음`, `run-bash.ps1 실행 불가`) 위 규칙대로 직접 센다.
+### Progress display check
+Do not recount progress, the progress bar, 작업상태 or the status in Phase titles by hand; check them with the script.
+- Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" "<계획서 경로>"` with the Bash tool. Without the Bash tool, run `[Console]::OutputEncoding = [Text.Encoding]::UTF8; powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" "<계획서 경로>"` in PowerShell. (Do not call `bash` directly from PowerShell; WSL bash may be picked up. The `[Console]::OutputEncoding` prefix keeps the outer PowerShell from reading the wrapper's UTF-8 output (Korean) as cp949 and garbling it. If the path is left as an unexpanded variable, use `$env:CLAUDE_PLUGIN_ROOT`; if that is empty too, use the plugin path containing this document) If the wrapper exits with 127 (`bash 없음`) or cannot be run (execution policy blocked, etc.; write `run-bash.ps1 실행 불가 — <오류 요지>` in the completion report), treat the script as unavailable.
+- The script counts the check marks, computes the correct values, and prints only the places that differ from the written values, as `적힌 값 → 맞는 값`. Leave the check marks as they are and fix the values to what was printed. If it prints `진행 표시 일치`, there is nothing to fix.
+- The `최종 갱신` time is not checked. If the script cannot be run (`실행 오류` output, `bash 없음`, `run-bash.ps1 실행 불가`), count by hand by the rules above.
 
-## 작업계획서 템플릿
+## Plan template
 
-템플릿은 `${CLAUDE_PLUGIN_ROOT}/templates/plan-template.md`에 있다. 7단계에서 이 파일을 Read 해서 그 구조와 문구대로 쓴다. `workflow-do`·`workflow-plan-review`도 예전 형식 계획서를 올릴 때 이 파일을 읽는다.
+The template is at `${CLAUDE_PLUGIN_ROOT}/templates/plan-template.md`. In step 7, Read this file and write following its structure and wording. `workflow-do`·`workflow-plan-review` also read this file when upgrading an old-format plan.
 
-- 구성: 상단 표(작성일시, 작업 브랜치, 커밋 방식, 이슈, 작업상태, 전체진행률, 최종 갱신) → `진행률`(진행률 바, `진행 관리 규칙`·`결정 · 이력 기록 규칙` 블록) → `1. 요구사항` → `2. 결정 사항`(아래 `설계안 비교`) → `3. 작업 범위` → `4. 영향 범위` → `5. 작업 항목` → `6. 완료 기준` → `7. 리스크 및 고려사항` → `8. 작업 이력`
-### 템플릿 작성 지침
-- **작업 브랜치**: 5단계 결과를 쓴다. 새로 만든 브랜치명 / 생성하지 않았으면 현재 브랜치명 / git 저장소가 아니면 `해당 없음`. 로드맵 업무 계획서면 로드맵 README의 값(`현재 브랜치에서 진행`을 골랐으면 현재 브랜치명)
-- **커밋 방식**: 5단계 결과를 쓴다. 기본은 `자동`, 사용자가 지시했으면 `확인` / `끝에 한꺼번에`, git 저장소가 아니면 `해당 없음`. 로드맵 업무 계획서면 로드맵 README의 값
-- **N**: 체크 항목 수(작업항목 + 완료 기준)
-- **항목 ID**: 작업항목은 `Phase번호.순번`(`1.1`), 완료 기준은 `DoD-순번`(`DoD-1`). 리뷰와 usecase 매핑이 이 ID로 항목을 가리킨다.
-- **진행 관리 규칙 블록**은 빼거나 줄이지 않고 그대로 넣는다. `workflow-do`가 이 블록을 기준으로 진행 상황을 갱신하고, 커맨드 없이 직접 구현할 때도 규칙이 전달된다.
-- **`(단독 커밋)`**: 되돌리기 어려운 작업항목 끝에만 붙인다. (예: `- [ ] 1.2 회원 테이블에 잠금 컬럼 추가 마이그레이션 (단독 커밋)`) 커밋 단위 표시일 뿐 진행 상태 표기가 아니다.
-- **`(병렬 A)`**: `병렬 그룹` 기준에 맞는(복잡도 `중` 이상) 항목에만 붙이고, 항목 바로 아래에 `  - 파일:` 줄과 `  - 복잡도:` 줄을 둔다. 템플릿의 병렬 그룹 주석은 지운다. 진행 상태 표기가 아니다.
-- **`(정의: …)`**: `### DB 변경`·`### API 변경`·`### 화면 변경` 정의를 구현하는 작업항목은 내용 끝에 구현하는 정의를 적는다. DB는 테이블 이름, API·화면은 정의 표의 번호다. (예: `- [ ] 2.1 잠금 해제 API 추가, 라우트 테스트 추가 (정의: API 3)`, `- [ ] 1.1 login_locks 테이블 마이그레이션 (정의: DB login_locks) (단독 커밋)`) 정의의 일부만 만드는 항목도 적는다. `workflow-do`가 이 표시로 그 항목에서 대조할 정의를 정한다.
-- **표시 순서**: 작업항목 줄에 표시가 여럿이면 내용 뒤에 `(미결: 결정 #n)` → `(정의: …)` → `(단독 커밋)` 또는 `(병렬 A)` 순서로 붙인다. (`(단독 커밋)` 항목은 병렬로 묶지 않으므로 둘이 함께 붙지 않는다) 예: `- [ ] 1.1 reservations에 attendee_count 추가 (미결: 결정 #11) (정의: DB reservations) (단독 커밋)`. 완료 기준 줄은 `(미결: 결정 #n)` → `(확인: …)` 순서로 확인 방법을 줄 끝에 둔다.
-- **완료 기준의 확인 방법**: 완료 기준 줄 끝에 확인 방법을 붙인다. `workflow-do` 3단계가 이 표시로 기준을 나누고(명령으로 확인 / 화면 확인 / 사람 판단), `workflow-usecase-plan`이 `usecase` 기준을 UC에 매핑한다.
+- Structure: header table (작성일시, 작업 브랜치, 커밋 방식, 이슈, 작업상태, 전체진행률, 최종 갱신) → `진행률` (progress bar, `진행 관리 규칙`·`결정 · 이력 기록 규칙` blocks) → `1. 요구사항` → `2. 결정 사항` (with `설계안 비교` below it) → `3. 작업 범위` → `4. 영향 범위` → `5. 작업 항목` → `6. 완료 기준` → `7. 리스크 및 고려사항` → `8. 작업 이력`
+### Template writing guidelines
+- **작업 브랜치**: write the result of step 5. The newly created branch name / the current branch name if none was created / `해당 없음` if not a git repository. For a roadmap task plan, the value in the roadmap README (the current branch name if `현재 브랜치에서 진행` was chosen)
+- **커밋 방식**: write the result of step 5. Default `자동`; `확인` / `끝에 한꺼번에` if the user instructed so; `해당 없음` if not a git repository. For a roadmap task plan, the value in the roadmap README
+- **N**: the number of check items (work items + completion criteria)
+- **Item ID** (`항목 ID`): work items are `Phase번호.순번` (`1.1`), completion criteria are `DoD-순번` (`DoD-1`). Reviews and the usecase mapping point to items by this ID.
+- **`진행 관리 규칙` block**: insert it as is, without dropping or shortening it. `workflow-do` updates progress based on this block, and the rules also carry over when implementing directly without a command.
+- **`(단독 커밋)`**: attach only at the end of work items that are hard to revert. (E.g. `- [ ] 1.2 회원 테이블에 잠금 컬럼 추가 마이그레이션 (단독 커밋)`) It only marks the commit unit; it is not a progress status mark.
+- **`(병렬 A)`**: attach only to items that meet the `Parallel groups` criteria (complexity `중` or higher), and put a `  - 파일:` line and a `  - 복잡도:` line right under the item. Delete the template's parallel-group comment. It is not a progress status mark.
+- **`(정의: …)`**: a work item that implements a `### DB 변경`·`### API 변경`·`### 화면 변경` definition writes the definition it implements at the end of its content. For DB it is the table name; for API·screen, the number in the definition table. (E.g. `- [ ] 2.1 잠금 해제 API 추가, 라우트 테스트 추가 (정의: API 3)`, `- [ ] 1.1 login_locks 테이블 마이그레이션 (정의: DB login_locks) (단독 커밋)`) Write it also for items that build only part of a definition. `workflow-do` uses this mark to decide which definition to check against for that item.
+- **Marker order**: if a work item line has several markers, attach them after the content in the order `(미결: 결정 #n)` → `(정의: …)` → `(단독 커밋)` or `(병렬 A)`. (`(단독 커밋)` items are not grouped in parallel, so the two never appear together) E.g. `- [ ] 1.1 reservations에 attendee_count 추가 (미결: 결정 #11) (정의: DB reservations) (단독 커밋)`. Completion criterion lines put the verification method at the end of the line in the order `(미결: 결정 #n)` → `(확인: …)`.
+- **Verification method of completion criteria**: attach the verification method at the end of each completion criterion line. Step 3 of `workflow-do` uses this mark to sort the criteria (verify by command / verify on screen / human judgment), and `workflow-usecase-plan` maps the `usecase` criteria to UCs.
   - `(확인: 테스트 <테스트 이름 또는 그 테스트를 넣은 항목 ID>)` / `(확인: 명령 <명령>)` / `(확인: usecase)` / `(확인: 사용자)`
-  - 기준 하나의 조건을 여러 항목의 테스트가 나눠 다루면 항목 ID를 쉼표로 모두 쓴다. (`(확인: 테스트 4.1, 4.2)`) 가리킨 항목들의 테스트를 합쳐 기준 문장의 조건을 모두 다뤄야 한다. (`workflow-do`가 빠진 조건을 찾아 항목 ID를 더할 때도 같은 표기다)
-  - `(확인: 명령 …)`에는 `workflow-do`가 그대로 실행할 명령을 쓴다. 절차 설명(예: `001~003만 적용한 DB에 004 적용`)을 쓰지 않는다. 명령 하나로 확인할 수 없는 절차(이전 마이그레이션까지만 적용한 DB 만들기, 기존 데이터 넣기 등)는 그 준비까지 하는 테스트를 해당 작업항목에 넣고 `(확인: 테스트 <항목 ID>)`로 쓴다.
-  - DB가 필요한 기준(마이그레이션 적용 등)은 어느 DB로 확인하는지 명령에 담는다. (예: `(확인: 명령 DB_PATH=tmp/check.db node scripts/migrate.js 를 두 번 — 두 번째도 오류 없음)`. 서버 기동처럼 끝나지 않는 명령은 쓰지 않는다) 적지 않으면 `workflow-do`가 개발 DB에 적용할지 묻게 된다.
-- **코드 정리 및 리뷰 Phase**: 소스 코드를 바꾸는 계획이면 항상 마지막 Phase로 넣는다. Phase 번호는 앞 Phase 다음 번호이고, 항목은 템플릿의 두 개(`/simplify` → `/code-review medium`) 그대로 쓴다. 문서·설정만 바꾸는 계획이면 넣지 않는다. 실행은 `workflow-do`가 Skill 도구로 한다.
-- **설계안 비교**: 3단계를 건너뛰었으면 표 대신 `대안 없음: <이유>` 한 줄만 쓴다.
-- **리뷰 권장 기록**: `8. 작업 이력` 첫 행 내용 끝(`참고 skill:` 뒤, 없으면 수 뒤)에 ` · 리뷰 권장: <해당 조건>`을 붙인다. 조건은 `완료 보고`의 리뷰 권장 조건이고, 여럿이면 `, `로 잇는다. (예: `… 완료 기준 5개) · 참고 skill: db-design · 리뷰 권장: Phase 3개 이상, 전제 불일치로 요구사항 줄임`) 하나도 해당하지 않으면 ` · 리뷰 권장: 없음`을 붙인다. `workflow-status`·`workflow-roadmap`은 이 표시로 plan-review를 권할지 정한다. (전제 불일치는 계획서만 보고 다시 판정할 수 없다)
-- **결정 사항 기록**
-  - `단계`에는 질문한 커맨드와 맥락을 쓴다: `plan`(2단계), `plan · 기준 브랜치`, `plan · 설계안`, `plan · 상세 설계`(4단계), `plan · 브랜치`, `plan · 요구사항 문서`(추적하지 않는 문서를 커밋할지. 묻는 경우만), `plan · 커밋`, `review`, `review · 대상`, `review · 형식`, `review · 커밋`, `do · 대상`, `do · 범위`, `do · 형식`, `do · 추가 지시`, `do · 미결 확정`, `do · 준비`, `do · 1.2`·`do · 3.1, 3.2`·`do · DoD-2`(항목 ID), `do · 커밋`, `plan · 로드맵`(로드맵 업무의 시작 전 확인), `usecase-plan`, `usecase-plan · 커밋`, `usecase-do · 준비`, `usecase-do · 02-03`(단계 ID), `usecase-do · 반영`, `usecase-do · 서버`, `usecase-do · 커밋`, `<커맨드> · 브랜치`(작업 브랜치 확인), `<커맨드> · 대화 지시`
-  - 시각 조회는 따로 부르지 않고 답을 받은 직후의 다음 명령(git·탐색 명령 등)에 붙여 실행해도 된다. 한 번의 AskUserQuestion으로 받은 답은 한 번 조회한 값을 함께 쓴다. 같은 단계에서 사이에 다른 일(탐색, skill 호출, 파일 작성) 없이 AskUserQuestion을 여러 번 이어서 불렀으면 마지막 답 뒤에 한 번 조회한 값을 모두에 쓴다. 사이에 다른 일을 했으면 호출마다 조회한다.
-  - 6단계(시각 조회) 전에 받은 답의 일시는 답을 받은 시점에 Bash `date '+%Y-%m-%d %H:%M:%S'` / PowerShell `Get-Date -Format 'yyyy-MM-dd HH:mm:ss'`로 조회해 둔다.
-  - 한 번의 AskUserQuestion에 질문이 여러 개면 질문마다 한 행씩 쓴다.
-  - 대화 지시는 `plan · 대화 지시`로 쓴다. 커맨드 인자로 준 지시는 `@경로` 문서를 읽을 때(문서가 없으면 커맨드를 시작할 때) 조회한 시각을 쓰고, 다른 결정 사항 행보다 앞에 둔다. `비고` 끝에 적용 범위(`(이번 plan만)` / `(이후 계속)`)를 쓴다. (템플릿 `결정 · 이력 기록 규칙`) 예: `| 4 | ... | plan · 대화 지시 | - | - | 기존 DateUtil 대신 새 유틸을 만들 것 | 작업항목 1.2 반영 (이후 계속) |`, `| 5 | ... | plan · 대화 지시 | - | - | 이번에는 설계안 비교를 생략 | 4단계 생략 (이번 plan만) |`
-  - 계획서 파일이 생기기 전에 받은 답은 기억해 두었다가 작성할 때 모두 기록한다.
-- 템플릿의 `(예시)` 행은 지우고 실제로 받은 답으로 채운다.
-- 템플릿의 `<!-- -->` 안내 주석(요구사항 문서, 현재 동작 표, DB·API·화면 변경, 작업항목, 병렬 그룹)은 해당 내용을 채웠든 해당이 없든 작성을 마치면 모두 지운다. 계획서에 주석을 남기지 않는다.
-- 결정 사항이 없으면 표는 머리글만 두고, 표 아래에 `계획 단계에서 확인한 사항 없음` 한 줄을 쓴다. (행으로 넣지 않는다. 이후 커맨드가 같은 표에 행을 추가하기 때문이다)
-- **요구사항 원문**: `1. 요구사항`의 인용 블록에는 사용자가 입력한 문장을 `@경로`까지 고치지 않고 그대로 넣는다.
-- **민감정보 가림**: 요구사항 원문, `### 요구사항 문서`의 항목 원문, 업무 파일에서 옮긴 줄, 결정 사항의 답 원문에 민감정보(템플릿 `결정 · 이력 기록 규칙`의 `민감정보`)가 있으면 그 값만 `<민감정보: 종류>`로 바꿔 쓴다. "원문 그대로"의 유일한 예외다. 가렸으면 완료 보고에 `민감정보 가림: <섹션> <종류> N건`을 적는다. (값은 쓰지 않는다)
-- **요구사항 문서**: `@경로`로 읽은 문서가 있으면 템플릿의 `### 요구사항 문서` 주석을 풀어 채운다. 없으면 주석째 지운다.
-  - 제목 줄 아래에 경로와 읽은 시점을 적는다. git이 추적하는 파일이면 `git log -1 --format=%h -- <경로>`의 커밋도 적는다. (미커밋 변경이 있으면 `(미커밋 변경 포함)`) 추적하지 않는 파일이었으면 5단계의 결과에 따라, 커밋했으면 그 커밋을 적고 커밋하지 않았거나 8단계로 미뤘으면(`끝에 한꺼번에`) 커밋 대신 `git 추적 안 함`을 적는다. (8단계에서 문서를 커밋하면 그때 그 커밋으로 바꾼다) (예: `docs/req.md (2026-11-22 10:00:00에 읽음, git 추적 안 함)`. 커밋을 빼기만 하면 `workflow-plan-review`가 예전 형식의 계획서로 읽는다)
-  - 로드맵 업무 파일이면 `## 요구 항목` 섹션의 항목만 옮긴다. (`로드맵 업무`의 `요구사항 문서`)
-  - 문서의 요구 항목을 문서의 번호·순서대로 옮긴다. 숫자·기한·조건(1시간, 30분, 전원 등)과 주체(누가)는 바꾸지 않는다. 배경·설명 문단은 옮기지 않는다.
-  - 항목마다 반영 여부를 붙인다: `반영` / `일부 반영 — <무엇을 뺐는지> (결정 #n)` / `제외 — <이유> (결정 #n)` / `이미 충족 (<근거 path:line>)`. 일부가 이미 있어 나머지만 반영하면 `반영 — <이번에 맡는 부분> (일부 이미 충족: <근거 path:line>)`으로 쓴다. 반영하지만 일부가 정해지지 않았으면 `반영 — <정하지 않은 부분> (미결: 결정 #n)`으로 쓴다. (`workflow-do`가 확정한 뒤 이 표시를 고친다) 한 항목에 표시가 둘 이상 걸리면 ` / `로 잇는다. (예: `일부 반영 — 로그인 인증은 뺌 (결정 #1) / 반영 — 취소한 예약의 처리 (미결: 결정 #2)`)
-  - 요구사항이 여러 문서면 문서마다 이 블록을 둔다.
-- **현재 동작 → 변경 후 동작**: 기존 기능의 동작을 바꾸는 계획이면 주석을 풀고 `기존 기능 변경 점검 항목`에서 확인한 내용으로 채운다. 새 기능만 추가하는 계획이면 주석째 지운다. 새 기능과 기존 동작 변경이 섞이면 바뀌는 기존 동작만 행으로 쓴다. (새 기능은 `1. 요구사항` 요약과 정의 표에 둔다. 표는 리뷰가 현재 코드와 대조하는 곳이라 코드에 없는 동작을 넣지 않는다) `근거`에는 현재 동작을 확인한 코드 위치를 쓴다.
+  - If the tests of several items share the conditions of one criterion, write all the item IDs separated by commas. (`(확인: 테스트 4.1, 4.2)`) The tests of the items pointed to must together cover all conditions of the criterion sentence. (The same notation is used when `workflow-do` finds a missing condition and adds an item ID)
+  - In `(확인: 명령 …)`, write a command that `workflow-do` will run as is. Do not write a procedure description (e.g. `001~003만 적용한 DB에 004 적용`). For a procedure that cannot be verified with one command (building a DB with only earlier migrations applied, inserting existing data, etc.), put a test that does that preparation too into the relevant work item, and write `(확인: 테스트 <항목 ID>)`.
+  - For criteria that need a DB (applying migrations, etc.), include in the command which DB to verify against. (E.g. `(확인: 명령 DB_PATH=tmp/check.db node scripts/migrate.js 를 두 번 — 두 번째도 오류 없음)`. Do not write commands that do not end, such as starting a server) If it is not written, `workflow-do` will ask whether to apply it to the development DB.
+- **`코드 정리 및 리뷰` Phase**: if the plan changes source code, always add it as the last Phase. Its Phase number is the one after the previous Phase, and its items are the template's two (`/simplify` → `/code-review medium`) as is. Do not add it if the plan changes only documents·settings. `workflow-do` runs them with the Skill tool.
+- **`설계안 비교`**: if step 3 was skipped, write only one line `대안 없음: <이유>` instead of the table.
+- **Review-recommendation record** (`리뷰 권장 기록`): append ` · 리뷰 권장: <해당 조건>` to the end of the content of the first row of `8. 작업 이력` (after `참고 skill:`, or after the counts if there is none). The conditions are the review-recommendation conditions of `Completion report`; if several, join them with `, `. (E.g. `… 완료 기준 5개) · 참고 skill: db-design · 리뷰 권장: Phase 3개 이상, 전제 불일치로 요구사항 줄임`) If none applies, append ` · 리뷰 권장: 없음`. `workflow-status`·`workflow-roadmap` use this mark to decide whether to recommend plan-review. (A premise mismatch cannot be re-judged from the plan alone)
+- **Decision recording**
+  - In `단계`, write the command that asked and the context: `plan` (step 2), `plan · 기준 브랜치`, `plan · 설계안`, `plan · 상세 설계` (step 4), `plan · 브랜치`, `plan · 요구사항 문서` (whether to commit an untracked document; only when asked), `plan · 커밋`, `review`, `review · 대상`, `review · 형식`, `review · 커밋`, `do · 대상`, `do · 범위`, `do · 형식`, `do · 추가 지시`, `do · 미결 확정`, `do · 준비`, `do · 1.2`·`do · 3.1, 3.2`·`do · DoD-2` (item IDs), `do · 커밋`, `plan · 로드맵` (pre-start check of a roadmap task), `usecase-plan`, `usecase-plan · 커밋`, `usecase-do · 준비`, `usecase-do · 02-03` (step ID), `usecase-do · 반영`, `usecase-do · 서버`, `usecase-do · 커밋`, `<커맨드> · 브랜치` (work branch check), `<커맨드> · 대화 지시`
+  - The time lookup need not be a separate call; it may be attached to the next command run right after receiving the answer (git·search commands, etc.). Answers received in one AskUserQuestion share one looked-up value. If AskUserQuestion was called several times in a row in the same step with nothing else in between (search, skill call, file writing), use one value looked up after the last answer for all of them. If something else was done in between, look it up for each call.
+  - For answers received before step 6 (time lookup), look up the date-time when the answer is received with Bash `date '+%Y-%m-%d %H:%M:%S'` / PowerShell `Get-Date -Format 'yyyy-MM-dd HH:mm:ss'` and keep it.
+  - If one AskUserQuestion has several questions, write one row per question.
+  - Conversation instructions are written as `plan · 대화 지시`. For an instruction given as a command argument, use the time looked up when reading the `@경로` document (or when the command starts, if there is no document), and put it before the other decision rows. At the end of `비고`, write the scope of application (`(이번 plan만)` / `(이후 계속)`). (Template `결정 · 이력 기록 규칙`) E.g. `| 4 | ... | plan · 대화 지시 | - | - | 기존 DateUtil 대신 새 유틸을 만들 것 | 작업항목 1.2 반영 (이후 계속) |`, `| 5 | ... | plan · 대화 지시 | - | - | 이번에는 설계안 비교를 생략 | 4단계 생략 (이번 plan만) |`
+  - Remember answers received before the plan file exists, and record them all when writing it.
+- Delete the template's `(예시)` rows and fill in the answers actually received.
+- Delete all of the template's `<!-- -->` guidance comments (requirements document, current-behavior table, DB·API·screen changes, work items, parallel groups) when writing is done, whether the content was filled in or not applicable. Leave no comments in the plan.
+- If there are no decisions, keep only the header of the table and write one line `계획 단계에서 확인한 사항 없음` under the table. (Do not put it in as a row, because later commands add rows to the same table)
+- **Original requirement text**: in the quote block of `1. 요구사항`, put the sentence the user entered as is, without changing anything, including `@경로`.
+- **Sensitive-info masking** (`민감정보 가림`): if the original requirement text, the original item text of `### 요구사항 문서`, lines copied from a task file, or the original answer text of decisions contain sensitive information (`민감정보` in the template's `결정 · 이력 기록 규칙`), replace only that value with `<민감정보: 종류>`. This is the only exception to "as is". If anything was masked, write `민감정보 가림: <섹션> <종류> N건` in the completion report. (Do not write the value)
+- **Requirements document** (`요구사항 문서`): if a document was read via `@경로`, uncomment the template's `### 요구사항 문서` comment and fill it in. If not, delete it together with the comment.
+  - Under the heading line, write the path and when it was read. If git tracks the file, also write the commit from `git log -1 --format=%h -- <경로>`. (If there are uncommitted changes, `(미커밋 변경 포함)`) If the file was untracked, follow the result of step 5: if it was committed, write that commit; if it was not committed or was deferred to step 8 (`끝에 한꺼번에`), write `git 추적 안 함` instead of a commit. (If the document is committed in step 8, replace it with that commit then) (E.g. `docs/req.md (2026-11-22 10:00:00에 읽음, git 추적 안 함)`. If the commit is simply left out, `workflow-plan-review` reads it as an old-format plan)
+  - If it is a roadmap task file, copy only the items of the `## 요구 항목` section. (`요구사항 문서` (requirements document) in `Roadmap tasks`)
+  - Copy the document's requirement items in the document's numbering·order. Do not change numbers·deadlines·conditions (1시간, 30분, 전원, etc.) or the subject (who). Do not copy background·explanation paragraphs.
+  - Attach the reflection status to each item: `반영` / `일부 반영 — <무엇을 뺐는지> (결정 #n)` / `제외 — <이유> (결정 #n)` / `이미 충족 (<근거 path:line>)`. If part already exists and only the rest is reflected, write `반영 — <이번에 맡는 부분> (일부 이미 충족: <근거 path:line>)`. If it is reflected but part is undecided, write `반영 — <정하지 않은 부분> (미결: 결정 #n)`. (`workflow-do` fixes this mark after settling it) If two or more marks apply to one item, join them with ` / `. (E.g. `일부 반영 — 로그인 인증은 뺌 (결정 #1) / 반영 — 취소한 예약의 처리 (미결: 결정 #2)`)
+  - If the requirements span several documents, add this block for each document.
+- **`현재 동작 → 변경 후 동작`**: if the plan changes the behavior of an existing feature, uncomment it and fill it with what was checked in `기존 기능 변경 점검 항목` (existing-feature change checklist). If the plan only adds new features, delete it together with the comment. If new features and changes to existing behavior are mixed, write rows only for the existing behavior that changes. (New features go in the `1. 요구사항` summary and the definition tables. The table is where reviews compare against the current code, so do not put behavior that is not in the code) In `근거`, write the code location where the current behavior was confirmed.
 
-## 완료 보고
-작성이 끝나면 사용자에게 다음을 보고한다.
-- 생성된 계획서 경로
-- 작업 브랜치와 커밋 방식
-- 1단계에서 미커밋 변경을 가지고 기준 브랜치로 전환했으면 그 파일 목록과 원래 브랜치 이름
-- 계획서 커밋 여부 (커밋했으면 `git log -1 --format='%h %s'`)
-- 추적하지 않던 요구사항 문서가 있었으면 그 처리: 커밋했으면 그 커밋, 커밋하지 않았으면 문서가 작업 트리에만 있고 작업 브랜치에는 없다는 것과 `workflow-do`의 커밋에도 들어가지 않는다는 것
-- Phase 수 / 작업항목 수 / 완료 기준 수, `(단독 커밋)` 항목 (`코드 정리 및 리뷰` Phase와 그 항목도 센다. `8. 작업 이력` 첫 행의 수와 같다)
-- 병렬 그룹과 각 항목의 복잡도 (예: `Phase 2 A: 2.1(중), 2.2(상)`. 없으면 `없음`)
-- 선택한 설계안과 선택하지 않은 안 (설계안 비교를 건너뛰었으면 그 이유)
-- **요구사항에서 줄이거나 뺀 것**: 요구사항(입력 문장, `@경로` 문서) 중 이번 계획에서 일부만 반영하거나 뺀 항목과 이유·결정 번호. 전제 불일치(코드에 없는 기능을 전제함)로 줄인 것, 사용자 답이나 skill 기본값으로 범위에서 빠진 것을 모두 적는다. 있으면 다른 항목보다 앞에 두고, 요구사항 문서를 쓴 사람(요청 부서 등)에게 알려야 한다고 적는다. 없으면 `없음`.
-- 사용자 확인으로 확정한 결정 사항 요약
-- 참고한 skill (`workflow:db-design`·`workflow:api-design`·`workflow:ui-design`, engineering skill. 부르지 않았으면 생략)
-- 로드맵 업무 계획서면 `로드맵 업무`의 `완료 보고`에 적은 것
-- **리뷰 권장 조건**: 아래 중 하나라도 해당하면 `/workflow:workflow-plan-review @<계획서 경로>` 실행을 권장하고 해당한 조건을 적는다. (`템플릿 작성 지침`의 `리뷰 권장 기록`과 같은 판정이다)
-  - `코드 정리 및 리뷰` Phase와 그 Phase의 작업항목을 모두 빼고 셌을 때 Phase가 3개 이상이다 (`Phase 3개 이상`)
-  - 같은 방식으로 셌을 때 작업항목이 10개 이상이다 (`작업항목 10개 이상`)
-  - `### DB 변경`·`### API 변경`·`### 화면 변경`이 모두 있다 (`DB·API·화면 변경 모두 있음`)
-  - 요구사항의 일부를 전제 불일치로 줄이거나 뺐다 (`전제 불일치로 요구사항 줄임`. 사용자 답·지시로 범위에서 뺀 것은 해당하지 않는다)
-- 리뷰를 권장했으면 `리뷰를 생략하면 /workflow:workflow-do @<계획서 경로>로 구현을 시작한다`를 적는다. 권장하지 않았으면 구현 안내는 마지막 줄로 대신한다.
-- 화면으로 검증할 항목이 있으면 구현이 끝난 뒤 `/workflow:workflow-usecase-plan @<계획서 경로>`를 실행한다고 안내한다. (다음 커맨드가 아니므로 아래 마지막 줄에 쓰지 않는다)
-- **마지막 줄**: 완료 보고는 `` 다음: `<커맨드>` `` 한 줄로 끝낸다. 리뷰를 권장했으면 `/workflow:workflow-plan-review @<계획서 경로>`, 아니면 `/workflow:workflow-do @<계획서 경로>`다.
-  - 커맨드는 하나만 쓰고, 실제 경로를 넣어 그대로 실행할 수 있게 쓴다. 뒤에 설명을 붙이지 않고, 이 줄 뒤에는 아무것도 쓰지 않는다. (Claude Code의 prompt suggestion이 이 줄을 다음 프롬프트로 제안하게 한다. 사용자는 Tab으로 받아 실행한다. 제안은 Claude Code가 대화를 보고 정하므로 보장되지는 않는다)
-  - 계획서를 만들지 않고 끝나면 그 경우의 커맨드를 쓴다. `기존 계획서로 계속 — 종료`는 `/workflow:workflow-do @<기존 계획서>`, `로드맵에서 먼저 확정 — 종료`는 `/workflow:workflow-roadmap @<README> 미결 확정`이다. (`로드맵 업무`의 `시작 전 확인`) 사용자가 `중단`을 골랐거나 선행 업무에 막혀 중단했으면 이 줄을 쓰지 않는다.
+## Completion report
+When writing is done, report the following to the user.
+- Path of the created plan
+- Work branch and commit mode
+- If step 1 switched to the base branch carrying uncommitted changes, the list of those files and the original branch name
+- Whether the plan was committed (if committed, `git log -1 --format='%h %s'`)
+- If there was an untracked requirements document, how it was handled: if committed, that commit; if not committed, that the document is only in the working tree and not on the work branch, and that it is not included in `workflow-do`'s commits either
+- Number of Phases / work items / completion criteria, and the `(단독 커밋)` items (the `코드 정리 및 리뷰` Phase and its items are counted too; equal to the counts in the first row of `8. 작업 이력`)
+- Parallel groups and each item's complexity (e.g. `Phase 2 A: 2.1(중), 2.2(상)`; if none, `없음`)
+- The chosen design option and the options not chosen (if the design comparison was skipped, the reason)
+- **What was reduced or dropped from the requirements**: the items of the requirements (the input sentence, `@경로` documents) that this plan reflects only partly or drops, with the reason·decision number. Write all of them: those reduced due to a premise mismatch (assuming a feature that is not in the code), and those left out of scope by the user's answer or a skill default. If any, put this before the other items and write that the author of the requirements document (the requesting department, etc.) should be told. If none, `없음`.
+- Summary of decisions settled by user confirmation
+- Skills consulted (`workflow:db-design`·`workflow:api-design`·`workflow:ui-design`, engineering skills; omit if none were called)
+- For a roadmap task plan, what is written in `Completion report` of `Roadmap tasks`
+- **Review-recommendation conditions** (`리뷰 권장 조건`): if any of the following applies, recommend running `/workflow:workflow-plan-review @<계획서 경로>` and write the conditions that applied. (Same judgment as the `Review-recommendation record` of `Template writing guidelines`)
+  - Counting without the `코드 정리 및 리뷰` Phase and its work items, there are 3 or more Phases (`Phase 3개 이상`)
+  - Counting the same way, there are 10 or more work items (`작업항목 10개 이상`)
+  - `### DB 변경`·`### API 변경`·`### 화면 변경` all exist (`DB·API·화면 변경 모두 있음`)
+  - Part of the requirements was reduced or dropped due to a premise mismatch (`전제 불일치로 요구사항 줄임`. What was left out of scope by the user's answer·instruction does not count)
+- If review was recommended, write `리뷰를 생략하면 /workflow:workflow-do @<계획서 경로>로 구현을 시작한다`. If not recommended, the last line serves as the implementation guidance.
+- If there are items to verify on screen, tell the user to run `/workflow:workflow-usecase-plan @<계획서 경로>` after implementation is done. (It is not the next command, so do not write it in the last line below)
+- **Last line**: end the completion report with one line `` 다음: `<커맨드>` ``. If review was recommended, `/workflow:workflow-plan-review @<계획서 경로>`; otherwise `/workflow:workflow-do @<계획서 경로>`.
+  - Write only one command, with the real path filled in so it can be run as is. Add no explanation after it, and write nothing after this line. (This lets Claude Code's prompt suggestion offer this line as the next prompt; the user accepts it with Tab and runs it. The suggestion is decided by Claude Code from the conversation, so it is not guaranteed)
+  - If the command ends without creating a plan, write the command for that case. `기존 계획서로 계속 — 종료` → `/workflow:workflow-do @<기존 계획서>`, `로드맵에서 먼저 확정 — 종료` → `/workflow:workflow-roadmap @<README> 미결 확정`. (`시작 전 확인` (pre-start check) of `Roadmap tasks`) If the user chose `중단`, or it stopped because it was blocked by a prerequisite task, do not write this line.

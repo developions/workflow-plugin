@@ -6,97 +6,102 @@ argument-hint: "[설계 | 점검 계획 | 점검 구현] [@작업계획서 경�
 
 # db-design
 
-DB 스키마 변경을 **설계**하거나 **점검**할 때 쓰는 기준과 결과 형식이다.
+Criteria and result format for **designing** or **checking** DB schema changes.
 
-## 입력
+## Language
+
+- These instructions are in English, but everything this skill produces — definition tables, findings, questions for the user, text written into the plan — is Korean, using the formats below exactly.
+- Strings in backticks below that contain Korean (mode arguments, section titles, field names, check names, markers, result formats) are literal. Search for them and write them exactly as given; never translate them.
+
+## Input
 
 ```
 $ARGUMENTS
 ```
 
-- 모드: `설계`(기본), `점검 계획`, `점검 구현`. 인자가 없으면 `설계`, `점검`만 있으면 `점검 계획`으로 본다.
-  - `점검 계획`: 계획서의 정의를 요구사항·현재 스키마와 대조한다. (`workflow-plan-review`가 쓴다)
-  - `점검 구현`: 구현 결과를 계획서의 정의와 대조한다. (`workflow-do`는 이 skill을 부르지 않고 `## 3. 점검 모드` 섹션만 읽어 쓰고, 정의를 고칠 때 `## 4. 결과 형식` 섹션을 읽는다. 두 섹션 제목을 바꾸면 `workflow-do`도 고친다)
-- `@경로`나 경로가 있으면 그 작업계획서를 대상으로 한다. 이미 대화에서 읽은 계획서면 다시 읽지 않는다.
-- 커맨드가 이 파일을 Skill 도구 대신 직접 읽은 경우(위 입력 칸이 치환되지 않은 글자 그대로 보인다) 모드는 그 커맨드가 Skill 도구에 넘기려던 인자다.
+- Mode: `설계` (design, default), `점검 계획` (check plan), `점검 구현` (check implementation). With no argument, use `설계`; with only `점검`, use `점검 계획`.
+  - `점검 계획`: compare the plan's definition with the requirements and the current schema. (Used by `workflow-plan-review`)
+  - `점검 구현`: compare the implementation with the plan's definition. (`workflow-do` does not call this skill; it reads and uses only the `## 3. 점검 모드` section, and reads the `## 4. 결과 형식` section when fixing a definition. If you change either section heading, fix `workflow-do` too)
+- If `@path` or a path is given, that work plan (작업계획서) is the target. If the plan was already read in the conversation, do not read it again.
+- If a command read this file directly instead of through the Skill tool (the input box above shows its literal, unsubstituted text), the mode is the argument that command would have passed to the Skill tool.
 
-## 이 skill의 범위
+## Scope of this skill
 
-이 skill은 절차가 아니라 **기준**이다. 불러온 쪽(커맨드나 사용자 요청)의 흐름 안에서 쓴다.
+This skill is **criteria**, not a procedure. Use it inside the flow of whoever called it (a command or a user request).
 
-- 파일을 만들거나 고치지 않는다. 브랜치·커밋을 다루지 않는다. 완료 보고를 하지 않는다.
-- 실제 DB에 접속하거나 마이그레이션을 실행하지 않는다.
-- **커맨드가 불렀을 때**: 사용자에게 직접 묻지 않는다. 정해지지 않은 것은 `미정 사항`으로 모아 돌려준다. 질문, 결정 사항 기록, 계획서 작성은 부른 커맨드가 한다.
-- **커맨드 없이 불렸을 때**(대화에 진행 중인 workflow 커맨드가 없음): 결과를 대화에 보여 주기만 한다. 미정 사항은 결과 끝에 목록으로 보여 준다.
+- Do not create or edit files. Do not handle branches·commits. Do not give a completion report.
+- Do not connect to a real DB or run migrations.
+- **When called by a command**: do not ask the user directly. Collect anything undecided into `미정 사항` and return it. Questions, recording decisions and writing the plan are done by the calling command.
+- **When called without a command** (no workflow command in progress in the conversation): only show the result in the conversation. Show the undecided items as a list at the end of the result.
 
-## 1. 기존 관례 찾기 (설계 모드)
+## 1. Finding existing conventions (`기존 관례 찾기`) (design mode)
 
-새로 정하기 전에 현재 프로젝트가 어떻게 하고 있는지 먼저 찾는다. 찾은 관례는 근거(`path:line`)와 함께 결과의 `따른 관례`에 적는다. 점검 모드는 이 단계를 하지 않고 계획서의 `따른 관례`를 재사용한다. (3번 참고) 설계 모드라도 계획서에 이 정의의 `따른 관례`가 이미 있으면(정의를 다시 쓸 때) 처음부터 찾지 않고, 점검 모드처럼 근거 위치만 열어 확인하고 재사용한다. 새 설계에 필요한데 그 줄에 없는 관례(예: 처음 만드는 테이블의 PK 전략)만 아래대로 찾는다.
+Before deciding anything new, first find how the current project does it. Write the conventions found, with evidence (`path:line`), into the result's `따른 관례`. Check mode skips this step and reuses the plan's `따른 관례`. (See section 3) Even in design mode, if the plan already has `따른 관례` for this definition (when rewriting a definition), do not search from scratch; as in check mode, only open the evidence locations to confirm, and reuse it. Search as below only for conventions the new design needs that are not on that line (e.g. the PK strategy for the first new table).
 
-**어디서 찾나**
-- 마이그레이션: Flyway(`db/migration/V*__*.sql`), Liquibase(changelog), Prisma(`schema.prisma`, `migrations/`), Alembic(`versions/`), Django(`migrations/`), Rails(`db/migrate`), TypeORM·Knex(`migrations/`)
-- DDL 파일(`schema.sql` 등), ORM 엔티티·모델(JPA `@Entity`, MyBatis mapper XML 등)
-- DB 접속 설정(DBMS 종류와 버전)
+**Where to look**
+- Migrations: Flyway (`db/migration/V*__*.sql`), Liquibase (changelog), Prisma (`schema.prisma`, `migrations/`), Alembic (`versions/`), Django (`migrations/`), Rails (`db/migrate`), TypeORM·Knex (`migrations/`)
+- DDL files (`schema.sql`, etc.), ORM entities·models (JPA `@Entity`, MyBatis mapper XML, etc.)
+- DB connection settings (DBMS type and version)
 
-**무엇을 찾나**
-- DBMS 종류·버전, 마이그레이션 도구와 파일 이름·번호 규칙, 롤백 스크립트를 두는지
-- 네이밍: 테이블(단수/복수, 접두어), 컬럼(snake_case 등), 인덱스·제약 이름
-- PK 전략: 자동 증가 / 시퀀스 / UUID, 컬럼 이름과 타입
-- 공통 컬럼: 생성·수정 일시, 생성·수정자, 삭제 표시(soft delete), 버전(낙관적 잠금)
-- 타입 관례: 날짜·시각 타입과 타임존, 참/거짓 표현(`Y/N`, `TINYINT(1)`, `BOOLEAN`), 금액, 문자열 길이, 코드값(enum / 코드 테이블 / 문자열)
-- FK 제약을 실제로 거는지(논리적 참조만 하는 프로젝트도 있다), 삭제 시 동작
-- 문자셋·정렬 규칙
+**What to look for**
+- DBMS type·version, migration tool and file naming·numbering rules, whether rollback scripts are kept
+- Naming: tables (singular/plural, prefix), columns (snake_case, etc.), index·constraint names
+- PK strategy: auto-increment / sequence / UUID, column name and type
+- Common columns: created·updated timestamps, created·updated by, delete flag (soft delete), version (optimistic locking)
+- Type conventions: date·time types and time zone, boolean representation (`Y/N`, `TINYINT(1)`, `BOOLEAN`), money, string lengths, code values (enum / code table / string)
+- Whether FK constraints are actually declared (some projects use only logical references), on-delete behavior
+- Character set·collation
 
-관례가 서로 다르면 가장 최근 마이그레이션과 다수를 따른다. 관례를 찾지 못하면 그 DBMS·ORM에서 흔히 쓰는 기본값을 제안하고 그대로 쓴다. 두 경우 모두 `따른 관례`에 근거(관례를 찾지 못했으면 `(기본값)`)와 함께 적는다. 이것만으로는 묻지 않는다. 묻는 기준은 `4. 결과 형식`의 `미정 사항`을 따른다.
+If conventions differ, follow the most recent migration and the majority. If no convention is found, propose the default commonly used in that DBMS·ORM and use it. In both cases write it in `따른 관례` with evidence (`(기본값)` if no convention was found). This alone is no reason to ask. When to ask follows `미정 사항` in `4. 결과 형식`.
 
-## 2. 설계 모드
+## 2. Design mode (`설계 모드`)
 
-요구사항(과 선택한 설계안)에서 아래 순서로 정한다. 변경과 관계있는 단계만 한다. (예: 기존 테이블에 컬럼 하나 추가면 1·3·6·7만)
+Decide from the requirements (and the chosen design option) in the order below. Do only the steps relevant to the change. (E.g. adding one column to an existing table: only 1·3·6·7)
 
-1. **데이터와 조회 패턴**: 무엇을 저장하는가. 어떤 조건으로 조회·정렬·집계하는가. 예상 건수와 증가 속도는. (인덱스와 타입 결정의 근거다)
-2. **테이블**: 기존 테이블을 바꿀지 새 테이블을 만들지 정한다. 기존 테이블에 컬럼을 계속 붙이는 것보다 생명주기가 다른 데이터는 새 테이블이 낫다.
-3. **컬럼**: 이름, 타입, NULL 허용, 기본값, 설명. `1. 기존 관례 찾기`에서 찾은 관례(공통 컬럼 포함)를 따른다.
-4. **제약**: PK, FK(참조 대상과 삭제 시 동작), UNIQUE(업무상 중복 불가 조건), CHECK
-5. **인덱스**: 1번의 조회 패턴마다 필요한 인덱스를 도출한다.
-   - WHERE·JOIN·ORDER BY에 쓰는 컬럼, 복합 인덱스의 컬럼 순서(선택도가 높고 등치 조건인 컬럼 먼저)
-   - 기존 인덱스로 이미 되는지, 중복 인덱스가 아닌지
-   - 쓰기가 많은 테이블에 인덱스를 늘리는 비용
-6. **마이그레이션**
-   - 파일 이름·번호(관례), 실행 순서
-   - 롤백 방법: 롤백 SQL 또는 되돌릴 수 없는 이유(컬럼 삭제, 데이터 변환 등)
-   - 기존 데이터: 기존 행에 넣을 값, 이관(백필) 방법과 건수가 많을 때 나누어 처리할지
-   - NOT NULL 컬럼 추가: 기본값을 주거나, `NULL 허용으로 추가 → 값 채우기 → NOT NULL 변경` 순서로 나눈다
-   - 운영 중 잠금: 큰 테이블의 `ALTER`, 인덱스 생성이 쓰기를 막는지와 온라인 옵션
-   - 배포 순서: 스키마와 코드가 동시에 바뀌지 않아도 동작하는가. 컬럼 삭제·이름 변경·타입 변경은 `새 구조 추가 → 코드 전환 → 옛 구조 제거`로 나눈다
-   - 적용 확인: 운영과 데이터 규모가 비슷한 환경(스테이징 등)에 먼저 적용해 소요 시간과 잠금을 확인할지
-   - 롤백 기준: 적용 후 어떤 상황이면 롤백할지 (마이그레이션 실패, 이관 건수 불일치, 관련 기능의 오류 증가 등)
-7. **영향받는 코드**: 엔티티·모델, 매퍼·쿼리, 리포지토리, 테스트 데이터(fixture·seed), 이 테이블을 읽는 배치·리포트
+1. **Data and query patterns**: what is stored? By what conditions is it queried·sorted·aggregated? Expected row count and growth rate? (This is the basis for index and type decisions)
+2. **Tables**: decide whether to change an existing table or create a new one. For data with a different lifecycle, a new table is better than continually adding columns to an existing table.
+3. **Columns**: name, type, nullability, default, description. Follow the conventions found in `1. 기존 관례 찾기` (including common columns).
+4. **Constraints**: PK, FK (referenced target and on-delete behavior), UNIQUE (business no-duplicate conditions), CHECK
+5. **Indexes**: derive the indexes needed for each query pattern from step 1.
+   - Columns used in WHERE·JOIN·ORDER BY, column order of composite indexes (high-selectivity, equality-condition columns first)
+   - Whether an existing index already covers it, and that it is not a duplicate index
+   - The cost of adding indexes to write-heavy tables
+6. **Migration**
+   - File name·number (convention), execution order
+   - Rollback method: rollback SQL, or why it cannot be reversed (column drop, data conversion, etc.)
+   - Existing data: values for existing rows, the migration (backfill) method, and whether to process in batches when the row count is large
+   - Adding a NOT NULL column: give a default, or split into the order `NULL 허용으로 추가 → 값 채우기 → NOT NULL 변경`
+   - Locking in production: whether `ALTER` on a large table or index creation blocks writes, and online options
+   - Deployment order: does it work even if schema and code do not change at the same moment? Split column drop·rename·type change into `새 구조 추가 → 코드 전환 → 옛 구조 제거`
+   - Verification: whether to apply first to an environment with data volume similar to production (staging, etc.) to check duration and locking
+   - Rollback criteria: in what situation after applying to roll back (migration failure, mismatched migrated row counts, increased errors in related features, etc.)
+7. **Affected code**: entities·models, mappers·queries, repositories, test data (fixture·seed), batches·reports that read this table
 
-**돌려줄 것**
-- `### DB 변경` 초안 (아래 결과 형식)
-- 미정 사항 목록
-- 작업항목 후보: 마이그레이션은 다른 항목과 나누고 `(단독 커밋)`을 붙이도록 표시한다. 이관·롤백 검증도 항목으로 낸다.
-- 완료 기준 후보(마이그레이션 적용·롤백 확인, 기존 데이터 건수 대조 등)와 리스크(잠금, 되돌릴 수 없는 변경, 배포 순서, 스테이징 먼저 적용, 롤백 기준)
+**What to return**
+- A `### DB 변경` draft (result format below)
+- The list of undecided items
+- Work item candidates: mark migrations to be split from other items with `(단독 커밋)` attached. Also give migration·rollback verification as items.
+- Completion criteria candidates (migration apply·rollback check, existing row count comparison, etc.) and risks (locking, irreversible changes, deployment order, applying to staging first, rollback criteria)
 
-## 3. 점검 모드
+## 3. 점검 모드 (Check mode)
 
-**관례는 처음부터 다시 찾지 않는다.** 계획서 `### DB 변경`의 `따른 관례`를 기준으로 쓰고, 적힌 근거 위치를 열어 아직 그대로인지만 확인한다. `따른 관례`가 없거나(예전 계획서) 근거가 바뀌었거나 사라진 항목만 1번대로 찾는다. 이번 작업으로 줄만 밀리고 내용은 그대로인 근거(예: `login.html:3` → `:4`)는 바뀐 것으로 보지 않고, 지적하지도 않는다. 줄 번호는 다시 쓰지 않는다. (정의 표는 작성 시점 기준이다) 계획 점검에서 `따른 관례`가 실제 코드와 다르면 그것도 지적한다.
+**Do not search for conventions from scratch.** Use the `따른 관례` of the plan's `### DB 변경` as the baseline, and only open the evidence locations written there to confirm they are still the same. Search per section 1 only for items with no `따른 관례` (older plans) or whose evidence changed or disappeared. Evidence whose line only shifted because of this work while the content stayed the same (e.g. `login.html:3` → `:4`) is not treated as changed and is not flagged. Do not rewrite line numbers. (Definition tables reflect the time they were written) In a plan check, if `따른 관례` differs from the actual code, flag that too.
 
-대상은 인자로 정한다.
-- **계획 점검**(`점검 계획`): 계획서의 `### DB 변경`을 요구사항·현재 스키마와 대조한다. 아래 표에서 `구현 일치`를 뺀 모든 행을 본다.
-- **구현 점검**(`점검 구현`): 구현된 마이그레이션·엔티티를 계획서의 `### DB 변경`과 대조한다. `관례`와 `구현 일치` 행만 본다. 부른 쪽이 작업항목을 알려 주면 그 항목이 다루는 정의만 보고, 아직 구현하지 않은 정의는 지적하지 않는다.
+The target is set by the argument.
+- **Plan check** (`점검 계획`): compare the plan's `### DB 변경` with the requirements and the current schema. Look at every row of the table below except `구현 일치`.
+- **Implementation check** (`점검 구현`): compare the implemented migrations·entities with the plan's `### DB 변경`. Look only at the `관례` and `구현 일치` rows. If the caller tells you the work item, look only at the definitions that item covers, and do not flag definitions not yet implemented.
 
-| 점검 | 볼 것 |
+| 점검 | What to look at |
 |------|-------|
-| 정의 누락 | DB가 바뀌는 계획인데 `### DB 변경`이 없다. 요구사항에 필요한 테이블·컬럼이 표에 없다 |
-| 관례 | 네이밍, PK, 공통 컬럼, 타입 표현이 `따른 관례`와 다르다 |
-| 제약 | PK·FK·UNIQUE가 빠졌다. NULL 허용과 기본값이 업무 규칙과 맞지 않는다 |
-| 인덱스 | 조회 패턴에 맞는 인덱스가 없다. 기존 인덱스와 중복된다. 근거 없는 인덱스가 있다 |
-| 마이그레이션 | 롤백 방법이 없다. 기존 데이터 처리가 없다. NOT NULL 추가·큰 테이블 변경의 잠금 대책이 없다. 배포 순서가 코드와 맞지 않는다 |
-| 작업항목 연결 | 표의 변경 중 작업항목이 다루지 않는 것이 있다. 마이그레이션 항목에 `(단독 커밋)`이 없다 |
-| 구현 일치 (구현 점검) | 마이그레이션·엔티티의 테이블·컬럼·타입·NULL·기본값·제약·인덱스가 표와 다르다. 표에 없는 스키마 변경이 있다 |
+| 정의 누락 | The plan changes the DB but has no `### DB 변경`. A table·column the requirements need is not in the table |
+| 관례 | Naming, PK, common columns, type representation differ from `따른 관례` |
+| 제약 | PK·FK·UNIQUE is missing. Nullability and defaults do not match business rules |
+| 인덱스 | No index fits a query pattern. An index duplicates an existing one. An index has no basis |
+| 마이그레이션 | No rollback method. No handling of existing data. No locking countermeasure for adding NOT NULL·changing a large table. Deployment order does not match the code |
+| 작업항목 연결 | Some changes in the table are not covered by any work item. A migration item lacks `(단독 커밋)` |
+| 구현 일치 (구현 점검) | Tables·columns·types·NULL·defaults·constraints·indexes of the migrations·entities differ from the table. There are schema changes not in the table |
 
-**돌려줄 것**: 지적 목록과 미정 사항. 지적이 없으면 `지적 없음`.
+**What to return**: the list of findings and the undecided items. If there are no findings, `지적 없음`.
 
 ```markdown
 | # | 점검 | 심각도 | 지적 | 근거 | 제안 |
@@ -104,19 +109,19 @@ $ARGUMENTS
 | 1 | 인덱스 | 중간 | `login_attempt`를 `member_id`로 조회하는데 인덱스가 없다 | `LoginService.java:42` | `idx_login_attempt_member_id` 추가 |
 ```
 
-심각도: 높음(데이터 손실·운영 장애 위험, 되돌릴 수 없음) / 중간(성능·정합성 문제) / 낮음(관례·표기)
+Severity (`심각도`): `높음` (risk of data loss·production outage, irreversible) / `중간` (performance·consistency problem) / `낮음` (convention·notation)
 
-## 4. 결과 형식
+## 4. 결과 형식 (Result format)
 
-### `### DB 변경` (계획서 `4. 영향 범위` 아래 하위 섹션)
+### `### DB 변경` (subsection under the plan's `4. 영향 범위`)
 
-섹션 제목은 `### DB 변경` 그대로 쓴다. 다른 커맨드가 이 제목으로 찾는다.
+Write the section title exactly as `### DB 변경`. Other commands find it by this title.
 
-**변경 규모에 맞게 쓴다.** 아래 예시는 가장 큰 경우의 형식이다.
-- 해당 없는 표·줄은 빼고, 빈 표를 남기지 않는다.
-- 기존 테이블에 컬럼 몇 개를 추가·변경하는 정도면 `따른 관례` 줄, 그 테이블의 변경 표, 마이그레이션 표만 쓴다. DBMS 줄과 인덱스 표는 바뀌는 것이 있을 때만 쓴다.
-- `erDiagram`은 새 테이블이 둘 이상이고 서로 관계가 있을 때만 넣는다.
-- `따른 관례`는 줄이지 않는다. 이 설계에 쓴 관례를 근거(`path:line`, 기본값이면 `(기본값)`)와 함께 모두 적는다. 찾아봤지만 없는 것은 `<항목> 없음 (찾은 범위)`로 적는다. (예: `롤백 스크립트 없음 (migrations 폴더에 down 파일 없음)`) 점검 모드가 이 줄을 재사용한다.
+**Fit it to the size of the change.** The example below is the format for the largest case.
+- Leave out tables·lines that do not apply; do not leave empty tables.
+- If only a few columns are added·changed in an existing table, write only the `따른 관례` line, that table's change table, and the migration table. Write the DBMS line and the index table only when something in them changes.
+- Include an `erDiagram` only when there are two or more new tables related to each other.
+- Do not shorten `따른 관례`. Write every convention used in this design with its evidence (`path:line`, or `(기본값)` if it is a default). Write things you looked for but did not find as `<항목> 없음 (찾은 범위)`. (E.g. `롤백 스크립트 없음 (migrations 폴더에 down 파일 없음)`) Check mode reuses this line.
 
 ```markdown
 ### DB 변경
@@ -146,26 +151,26 @@ $ARGUMENTS
 | 1 | `V13__add_member_locked_at.sql` | member.locked_at 추가 | `ALTER TABLE member DROP COLUMN locked_at` | 기존 행은 NULL | NULL 허용 추가라 잠금 짧음. 코드보다 먼저 배포 |
 ```
 
-- 새 테이블이 둘 이상이고 서로 관계가 있으면 Mermaid `erDiagram`을 함께 넣는다.
-- 변경 종류는 `추가` / `변경` / `삭제`로 쓴다. `변경`은 설명에 `이전 → 이후`를 적는다.
+- If there are two or more new tables related to each other, also include a Mermaid `erDiagram`.
+- Write the change kind as `추가` / `변경` / `삭제`. For `변경`, write `이전 → 이후` in the description.
 
 ### 미정 사항
 
-코드·요구사항·관례(또는 기본값)로 정할 수 없고, 아래 중 하나에 해당하는 것만 넣는다. 네이밍·타입 길이처럼 관례나 기본값으로 정할 수 있는 것은 넣지 않는다.
-- 되돌리기 어렵다: 기존 테이블·컬럼의 삭제·이름 변경·타입 변경, 기존 데이터 변경·이관
-- 업무 규칙이다: 중복 허용 여부(UNIQUE), 함께 삭제할지(FK 삭제 시 동작), 보관 기간, 필수 여부
-  - FK 삭제 시 동작: 부모 없이는 의미 없는 종속 행(1:1 상태·설정, 캐시, 부모 전용 임시 데이터)은 프로젝트 관례를 따르고, 관례가 없으면 함께 삭제(CASCADE)가 기본값이라 넣지 않는다. 주문·결제·게시글·이력처럼 부모가 지워져도 남겨야 할 수 있는 데이터만 넣는다.
-- 다른 팀·시스템에 영향을 준다: 이 테이블을 읽는 배치·리포트·다른 서비스
-- 관례가 없어서 이 계획이 프로젝트 전체의 형식(PK 전략, 공통 컬럼)을 처음 정하게 된다: 한 질문으로 묶는다
+Include only things that cannot be decided from code·requirements·conventions (or defaults) and that fall under one of the following. Do not include things that conventions or defaults can decide, like naming·type lengths.
+- Hard to reverse: dropping·renaming·retyping existing tables·columns, changing·migrating existing data
+- A business rule: whether duplicates are allowed (UNIQUE), whether to delete together (FK on-delete behavior), retention period, required or not
+  - FK on-delete behavior: for dependent rows that are meaningless without the parent (1:1 state·settings, caches, temporary data used only by the parent), follow the project convention; if there is none, delete-together (CASCADE) is the default, so do not include it. Include only data that may need to remain even if the parent is deleted, like orders·payments·posts·history.
+- Affects other teams·systems: batches·reports·other services that read this table
+- No convention exists, so this plan would set a project-wide format for the first time (PK strategy, common columns): bundle into one question
 
-부른 커맨드가 그대로 질문으로 바꿀 수 있게 쓴다. 추천안을 첫 번째에 둔다.
-이 목록은 계획서에 옮겨 쓰지 않는다. 답을 받은 것은 정의에 반영하고, 사용자가 보류한 것만 부른 커맨드가 정의의 해당 자리에 `(미결)`로 남긴다. (`workflow-do`가 계획서의 `미정`·`(미결)` 표시를 찾아 다시 묻기 때문이다)
+Write them so the calling command can turn them into questions as-is. Put the recommended option first.
+Do not copy this list into the plan. Reflect answered items in the definition; only for items the user deferred does the calling command leave `(미결)` at the relevant place in the definition. (Because `workflow-do` looks for `미정`·`(미결)` marks in the plan and asks again)
 
 ```markdown
 - [member.locked_at] 잠금 해제 방식이 정해지지 않았다 — 후보: 시간 경과 후 자동 해제(추천, 운영 부담 없음) / 관리자 수동 해제
 ```
 
-## 5. 이어서 할 일
+## 5. Next steps (`이어서 할 일`)
 
-- 커맨드가 불렀으면, 위 결과를 가지고 **그 커맨드의 다음 절차로 돌아가 계속한다.** 이 skill로 작업이 끝나는 것이 아니다.
-- 커맨드 없이 불렸으면 결과와 미정 사항을 대화에 보여 준다. 계획서에 반영하려면 `/workflow:workflow-plan`이나 `/workflow:workflow-plan-review`를 쓰라고 안내한다.
+- If a command called this skill, take the result above and **return to that command's next step and continue.** The work does not end with this skill.
+- If called without a command, show the result and undecided items in the conversation. To reflect them in a plan, tell the user to use `/workflow:workflow-plan` or `/workflow:workflow-plan-review`.

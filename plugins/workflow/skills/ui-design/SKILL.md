@@ -6,102 +6,107 @@ argument-hint: "[설계 | 점검 계획 | 점검 구현] [@작업계획서 경�
 
 # ui-design
 
-화면 변경을 **설계**하거나 **점검**할 때 쓰는 기준과 결과 형식이다. 시각 디자인(색, 크기, 배치)은 다루지 않는다. 사용자가 무엇을 보고, 무엇을 입력·클릭하고, 그 결과 무엇이 나타나는지를 usecase로 검증할 수 있는 수준으로 정한다.
+Criteria and result format for **designing** or **checking** screen changes. Visual design (color, size, layout) is out of scope. It defines what the user sees, what they type·click, and what appears as a result, at a level that a usecase can verify.
 
-## 입력
+## Language
+
+- These instructions are in English, but everything this skill produces — definition tables, findings, `미정 사항` (undecided items), questions for the user, text written into the plan — is Korean, using the formats below exactly.
+- Strings in backticks below that contain Korean (section titles, field names, mode names, markers, column values, result formats) are literal. Search for them and write them exactly as given; never translate them.
+
+## Input
 
 ```
 $ARGUMENTS
 ```
 
-- 모드: `설계`(기본), `점검 계획`, `점검 구현`. 인자가 없으면 `설계`, `점검`만 있으면 `점검 계획`으로 본다.
-  - `점검 계획`: 계획서의 정의를 요구사항·현재 화면 코드와 대조한다. (`workflow-plan-review`가 쓴다)
-  - `점검 구현`: 구현 결과를 계획서의 정의와 대조한다. (`workflow-do`는 이 skill을 부르지 않고 `## 3. 점검 모드` 섹션만 읽어 쓰고, 정의를 고칠 때 `## 4. 결과 형식` 섹션을 읽는다. 두 섹션 제목을 바꾸면 `workflow-do`도 고친다)
-- `@경로`나 경로가 있으면 그 작업계획서를 대상으로 한다. 이미 대화에서 읽은 계획서면 다시 읽지 않는다.
-- 커맨드가 이 파일을 Skill 도구 대신 직접 읽은 경우(위 입력 칸이 치환되지 않은 글자 그대로 보인다) 모드는 그 커맨드가 Skill 도구에 넘기려던 인자다.
+- Mode: `설계` (design, default), `점검 계획` (check plan), `점검 구현` (check implementation). With no argument, use `설계`; with only `점검`, use `점검 계획`.
+  - `점검 계획`: compare the plan's definition with the requirements and the current screen code. (Used by `workflow-plan-review`)
+  - `점검 구현`: compare the implementation with the plan's definition. (`workflow-do` does not call this skill; it reads only the `## 3. 점검 모드` section, and reads the `## 4. 결과 형식` section when it fixes a definition. If you change either section title, fix `workflow-do` too)
+- If `@path` or a path is given, that work plan is the target. If the plan was already read in this conversation, do not read it again.
+- If a command read this file directly instead of through the Skill tool (the input block above shows the unsubstituted text as is), the mode is the argument that command meant to pass to the Skill tool.
 
-## 이 skill의 범위
+## Scope of this skill
 
-이 skill은 절차가 아니라 **기준**이다. 불러온 쪽(커맨드나 사용자 요청)의 흐름 안에서 쓴다.
+This skill is **criteria**, not a procedure. Use it inside the flow of whoever called it (a command or a user request).
 
-- 파일을 만들거나 고치지 않는다. 브랜치·커밋을 다루지 않는다. 완료 보고를 하지 않는다.
-- 브라우저를 열거나 서버에 요청을 보내지 않는다. (화면 실행 검증은 `workflow-usecase-do`가 한다)
-- **커맨드가 불렀을 때**: 사용자에게 직접 묻지 않는다. 정해지지 않은 것은 `미정 사항`으로 모아 돌려준다. 질문, 결정 사항 기록, 계획서 작성은 부른 커맨드가 한다.
-- **커맨드 없이 불렸을 때**(대화에 진행 중인 workflow 커맨드가 없음): 결과를 대화에 보여 주기만 한다. 미정 사항은 결과 끝에 목록으로 보여 준다.
-- 요구사항에 화면 설계서·시안(이미지, 링크)이 있으면 그것을 기준으로 삼고 근거로 적는다. 시안이 정하지 않은 동작(검증, 메시지, 상태)만 이 기준으로 채운다.
+- Do not create or edit files. Do not handle branches·commits. Do not give a completion report.
+- Do not open a browser or send requests to a server. (Running and verifying screens is done by `workflow-usecase-do`)
+- **When a command called it**: do not ask the user directly. Collect what is not decided as `미정 사항` and return it. Questions, recording decisions and writing the plan are done by the calling command.
+- **When called without a command** (no workflow command is in progress in the conversation): only show the result in the conversation. Show `미정 사항` as a list at the end of the result.
+- If the requirements include a screen spec·mockup (image, link), use it as the basis and cite it as evidence. Fill in only the behavior the mockup does not define (validation, messages, states) with these criteria.
 
-## 1. 기존 관례 찾기 (설계 모드)
+## 1. Find existing conventions (`기존 관례 찾기`, design mode)
 
-새로 정하기 전에 현재 프로젝트가 어떻게 하고 있는지 먼저 찾는다. 찾은 관례는 근거(`path:line`)와 함께 결과의 `따른 관례`에 적는다. 점검 모드는 이 단계를 하지 않고 계획서의 `따른 관례`를 재사용한다. (3번 참고) 설계 모드라도 계획서에 이 정의의 `따른 관례`가 이미 있으면(정의를 다시 쓸 때) 처음부터 찾지 않고, 점검 모드처럼 근거 위치만 열어 확인하고 재사용한다. 새 설계에 필요한데 그 줄에 없는 관례(예: 처음 만드는 목록 화면의 빈 목록 표시)만 아래대로 찾는다.
+Before deciding anything new, first find how the current project does it. Write the conventions you find, with evidence (`path:line`), in the result's `따른 관례` (conventions followed). Check modes skip this step and reuse the plan's `따른 관례`. (See section 3) Even in design mode, if the plan already has `따른 관례` for this definition (when rewriting the definition), do not search from scratch; as in check mode, only open the evidence locations to confirm and reuse them. Search as below only for conventions the new design needs that are not on that line (e.g. the empty-list display of a list screen built for the first time).
 
-**어디서 찾나**
-- 라우팅: 라우터 설정(`routes.tsx`, `router/index.js` 등), 파일 기반 라우트(`pages/`, `app/`), 서버 템플릿 컨트롤러 매핑
-- 비슷한 기존 화면: 같은 종류(목록, 상세, 등록 폼, 모달)의 가장 최근 화면
-- 공통 컴포넌트·디자인 시스템(버튼, 입력, 모달, 토스트, 테이블), 레이아웃·메뉴 설정
-- 폼과 검증 라이브러리, 메시지·다국어 리소스(`locales/`, `messages*.properties` 등)
-- 권한별 노출 처리(권한 컴포넌트, 디렉티브, 서버 템플릿 조건), API 호출 모듈
+**Where to look**
+- Routing: router config (`routes.tsx`, `router/index.js`, etc.), file-based routes (`pages/`, `app/`), server-template controller mappings
+- Similar existing screens: the most recent screen of the same kind (list, detail, registration form, modal)
+- Shared components·design system (button, input, modal, toast, table), layout·menu config
+- Form and validation libraries, message·i18n resources (`locales/`, `messages*.properties`, etc.)
+- Per-permission display handling (permission components, directives, server-template conditions), API call modules
 
-**무엇을 찾나**
-- 화면 기술(React, Vue, Thymeleaf, JSP 등)과 라우트 경로 규칙(kebab-case, 복수형, 상세 경로 `/{id}`)
-- 화면 종류별 구성: 목록(검색 조건, 페이지네이션, 정렬), 등록·수정(페이지 / 모달), 삭제 확인 방식
-- 입력 검증: 어디서 검증하는지(입력 중 / 제출 시 / 서버 응답), 오류 표시 위치(필드 아래, 상단 요약, 토스트)
-- 메시지: 문구를 리소스 키로 두는지 하드코딩하는지, 문구 어조(`~하세요` / `~해 주세요`)
-- 결과 알림: 성공·실패를 토스트 / alert / 화면 이동 중 무엇으로 알리는지, 확인 창(dialog) 방식과 어떤 동작에 확인 창을 띄우는지(삭제만 / 모든 변경 등)
-- 상태 표시: 로딩(스피너, 스켈레톤, 버튼 비활성), 빈 목록, 오류(재시도)
-- 권한: 권한 없는 요소를 숨기는지 비활성화하는지, 권한 없는 경로 접근 시 처리
-- 요소 이름: 버튼·입력에 보이는 라벨이 있는지, 아이콘만 있는 버튼의 `aria-label` (usecase가 role과 이름으로 요소를 찾는다)
+**What to find**
+- Screen technology (React, Vue, Thymeleaf, JSP, etc.) and route path rules (kebab-case, plural, detail path `/{id}`)
+- Composition per screen kind: list (search criteria, pagination, sorting), create·edit (page / modal), how deletion is confirmed
+- Input validation: where it validates (while typing / on submit / server response), where errors are shown (below the field, summary at top, toast)
+- Messages: whether text is kept as resource keys or hard-coded, the tone of the text (`~하세요` / `~해 주세요`)
+- Result notification: whether success·failure is notified by toast / alert / navigation, the confirmation dialog style, and which actions show a confirmation dialog (delete only / every change, etc.)
+- State display: loading (spinner, skeleton, disabled button), empty list, error (retry)
+- Permissions: whether elements without permission are hidden or disabled, and what happens on access to a path without permission
+- Element names: whether buttons·inputs have a visible label, and the `aria-label` of icon-only buttons (a usecase finds elements by role and name)
 
-관례가 서로 다르면 가장 최근 화면과 다수를 따른다. 관례를 찾지 못하면 그 화면 기술에서 흔히 쓰는 기본값을 제안하고 그대로 쓴다. 두 경우 모두 `따른 관례`에 근거(관례를 찾지 못했으면 `(기본값)`)와 함께 적는다. 이것만으로는 묻지 않는다. 묻는 기준은 `4. 결과 형식`의 `미정 사항`을 따른다.
+If conventions differ, follow the most recent screen and the majority. If no convention is found, propose the common default of that screen technology and use it. In both cases write it in `따른 관례` with evidence (`(기본값)` if no convention was found). This alone is no reason to ask. When to ask follows `미정 사항` in `4. 결과 형식`.
 
-## 2. 설계 모드
+## 2. Design mode (`설계 모드`)
 
-계획서(또는 대화)에 `### API 변경` 정의가 있으면 **먼저 읽는다.** 화면이 부르는 API, 입력 검증 규칙, 오류 코드별 메시지를 그 정의와 맞춘다. API도 바뀌는데 정의가 아직 없으면 `workflow:api-design`을 먼저 하도록 부른 쪽에 알린다. (DB·API·화면이 함께 바뀌면 db → api → ui 순서다)
+If the plan (or conversation) has an `### API 변경` definition, **read it first.** Match the APIs the screen calls, the input validation rules, and the messages per error code to that definition. If the API also changes but has no definition yet, tell the caller to run `workflow:api-design` first. (When DB·API·screen change together, the order is db → api → ui)
 
-요구사항(과 선택한 설계안)에서 아래 순서로 정한다. 변경과 관계있는 단계만 한다. (예: 기존 화면에 버튼 하나와 확인 메시지 추가면 2·5·9만)
+From the requirements (and the chosen design option), decide in the order below. Do only the steps related to the change. (E.g. adding one button and a confirmation message to an existing screen needs only 2·5·9)
 
-1. **화면 목록**: 경로, 화면 이름, 신규/변경/삭제, 진입 경로(메뉴, 버튼, 링크), 접근 권한
-2. **요소**: 사용자가 보고 조작하는 요소를 `role "이름"`으로 적는다. (예: `button "저장"`, `textbox "이메일"`, `combobox "구분"`, `link "상세"`, `columnheader "가입일"`) 이름은 화면에 보이는 라벨·텍스트 그대로 쓴다. 보이는 라벨이 없는 요소(아이콘 버튼 등)는 접근 가능한 이름(`aria-label`)을 정한다.
-   - role과 이름은 usecase가 쓰는 Playwright 접근성 스냅샷 기준이다. `password`·`email`·`text` 입력과 `date`·`time`·`datetime-local` 입력은 `textbox`, `number` 입력은 `spinbutton`이다. `<label>`이 없으면 `placeholder`가 이름이 된다. (예: `<input type="password" placeholder="비밀번호">` → `textbox "비밀번호"`)
-   - 기존 입력에 접근 가능한 이름이 없으면(`<label>`·`placeholder`·`aria-label`이 모두 없음) 이름을 지어 쓰지 않고 `textbox css=input[name="email"]`처럼 role 뒤에 CSS 선택자로 적는다. (usecase의 대상 표기와 같다) 새로 만드는 입력은 라벨이나 `placeholder`를 정한다.
-   - role이 없는 요소(클릭 처리만 붙은 `div`·`span` 등)는 스냅샷에서 `generic`이라 role로 찾을 수 없다. 기존 요소는 `text "보이는 텍스트"`로 적는다. 새로 만드는 요소는 `button`·`link`처럼 role이 있는 요소로 정한다.
-3. **입력 검증**: 필드마다 필수 여부, 형식·길이·범위, 검증 시점, 오류 문구와 표시 위치. API의 요청 검증 규칙과 맞춘다. (화면만 느슨하거나 화면만 엄격하지 않게)
-4. **동작·이동**: 요소를 조작하면 무엇이 일어나는가. 부르는 API(`### API 변경`의 번호), 성공 시 결과(이동할 경로, 갱신되는 목록, 성공 문구), 실패 시 결과(오류 코드별 문구). 되돌리기 어려운 동작(삭제, 발송, 결제)은 확인 창 문구와 버튼 이름을 정한다.
-5. **메시지**: 사용자에게 보이는 문구를 상황별로 모은다. (성공, 실패, 확인, 안내) 문구는 화면에 나올 그대로 쓴다. 다국어 리소스를 쓰는 프로젝트면 리소스 키도 적는다.
-6. **상태**: 로딩 중, 빈 목록, 조회 실패, 처리 중(중복 클릭 방지)에 무엇이 보이는가
-7. **권한별 노출**: 역할마다 보이는 요소·숨는 요소·비활성 요소. 권한 없이 경로에 직접 들어오면 어떻게 되는가. API의 권한과 맞춘다. (화면에서 숨겨도 API 권한 검사는 따로 있어야 한다)
-8. **기존 화면 변경 시 영향**: 같은 공통 컴포넌트·메뉴·리소스를 쓰는 다른 화면, 경로가 바뀌면 그 경로로 들어오는 링크·북마크·외부 링크
-9. **영향받는 코드**: 라우트, 화면·컴포넌트, 메뉴 설정, 메시지 리소스, API 호출 모듈, 화면 테스트
+1. **Screen list**: path, screen name, new/changed/deleted, entry route (menu, button, link), access permission
+2. **Elements**: write the elements the user sees and operates as `role "이름"`. (E.g. `button "저장"`, `textbox "이메일"`, `combobox "구분"`, `link "상세"`, `columnheader "가입일"`) Use the label·text visible on screen as the name, unchanged. For elements with no visible label (icon buttons, etc.), define an accessible name (`aria-label`).
+   - Role and name follow the Playwright accessibility snapshot that usecases use. `password`·`email`·`text` inputs and `date`·`time`·`datetime-local` inputs are `textbox`; `number` inputs are `spinbutton`. Without a `<label>`, the `placeholder` becomes the name. (E.g. `<input type="password" placeholder="비밀번호">` → `textbox "비밀번호"`)
+   - If an existing input has no accessible name (no `<label>`, `placeholder` or `aria-label`), do not invent a name; write it as the role followed by a CSS selector, like `textbox css=input[name="email"]`. (Same as the usecase target notation) For new inputs, define a label or `placeholder`.
+   - Elements without a role (a `div`·`span` with only a click handler, etc.) are `generic` in the snapshot and cannot be found by role. Write existing ones as `text "보이는 텍스트"`. Define new elements as elements with a role, like `button`·`link`.
+3. **Input validation**: per field, required or not, format·length·range, when it is validated, error text and where it is shown. Match the API's request validation rules. (Not looser only on the screen, nor stricter only on the screen)
+4. **Behavior·navigation**: what happens when an element is operated. The API it calls (number in `### API 변경`), result on success (path to navigate to, list that refreshes, success text), result on failure (text per error code). For hard-to-undo actions (delete, send, payment), define the confirmation dialog text and button names.
+5. **Messages**: collect the text shown to the user by situation. (Success, failure, confirmation, guidance) Write text exactly as it will appear on screen. If the project uses i18n resources, write the resource keys too.
+6. **States**: what is shown while loading, for an empty list, on fetch failure, and while processing (preventing double clicks)
+7. **Per-permission display**: per role, the elements shown·hidden·disabled. What happens when someone enters the path directly without permission. Match the API's permissions. (Even if hidden on screen, the API must check permissions separately)
+8. **Impact when changing an existing screen**: other screens that use the same shared components·menus·resources; if a path changes, links·bookmarks·external links that enter via that path
+9. **Affected code**: routes, screens·components, menu config, message resources, API call modules, screen tests
 
-**돌려줄 것**
-- `### 화면 변경` 초안 (아래 결과 형식)
-- 미정 사항 목록
-- 작업항목 후보: 화면 단위로 나누고, 라우트·메뉴 등록, 메시지 리소스, 권한별 노출도 항목으로 낸다. 화면 테스트는 별도 항목으로 내지 않고 그 화면을 구현하는 항목에 넣는다. (`workflow-plan`의 `테스트 위치`)
-- 완료 기준 후보: 화면별 정상 흐름과 주요 오류 메시지 확인. 화면 확인 기준이므로 `workflow-usecase-plan` → `workflow-usecase-do`로 검증한다고 표시한다.
-- 리스크 후보: 공통 컴포넌트 변경의 다른 화면 영향, 경로 변경, 권한 노출과 API 권한 불일치
+**What to return**
+- Draft of `### 화면 변경` (result format below)
+- List of `미정 사항`
+- Work item candidates: split by screen, and also give route·menu registration, message resources and per-permission display as items. Do not give screen tests as a separate item; put them in the item that implements that screen. (`workflow-plan`'s `테스트 위치` (test location))
+- Completion criteria candidates: check the normal flow and main error messages per screen. These are screen-check criteria, so mark that they are verified with `workflow-usecase-plan` → `workflow-usecase-do`.
+- Risk candidates: impact of shared-component changes on other screens, path changes, mismatch between permission display and API permissions
 
-## 3. 점검 모드
+## 3. 점검 모드 (Check mode)
 
-**관례는 처음부터 다시 찾지 않는다.** 계획서 `### 화면 변경`의 `따른 관례`를 기준으로 쓰고, 적힌 근거 위치를 열어 아직 그대로인지만 확인한다. `따른 관례`가 없거나(예전 계획서) 근거가 바뀌었거나 사라진 항목만 1번대로 찾는다. 이번 작업으로 줄만 밀리고 내용은 그대로인 근거(예: `login.html:3` → `:4`)는 바뀐 것으로 보지 않고, 지적하지도 않는다. 줄 번호는 다시 쓰지 않는다. (정의 표는 작성 시점 기준이다) 계획 점검에서 `따른 관례`가 실제 코드와 다르면 그것도 지적한다.
+**Do not search for conventions from scratch.** Use the `따른 관례` of the plan's `### 화면 변경` as the basis, and only open the evidence locations written there to confirm they are still the same. Search per section 1 only for items where `따른 관례` is missing (older plans) or the evidence changed or disappeared. Evidence whose line only shifted because of this work while the content is the same (e.g. `login.html:3` → `:4`) is not treated as changed and is not flagged. Do not rewrite line numbers. (The definition table reflects the time it was written) In a plan check, if `따른 관례` differs from the actual code, flag that too.
 
-대상은 인자로 정한다.
-- **계획 점검**(`점검 계획`): 계획서의 `### 화면 변경`을 요구사항·현재 화면 코드·`### API 변경`과 대조한다. 아래 표에서 `구현 일치`를 뺀 모든 행을 본다.
-- **구현 점검**(`점검 구현`): 구현된 라우트·화면·메시지 리소스를 계획서의 `### 화면 변경`과 대조한다. `관례`와 `구현 일치` 행만 본다. 부른 쪽이 작업항목을 알려 주면 그 항목이 다루는 정의만 보고, 아직 구현하지 않은 정의는 지적하지 않는다. 화면을 실제로 띄워 보는 검증은 하지 않는다. (usecase가 한다)
+The target is set by the argument.
+- **Plan check** (`점검 계획`): compare the plan's `### 화면 변경` with the requirements, the current screen code and `### API 변경`. Look at every row of the table below except `구현 일치`.
+- **Implementation check** (`점검 구현`): compare the implemented routes·screens·message resources with the plan's `### 화면 변경`. Look only at the `관례` and `구현 일치` rows. If the caller gives the work items, look only at the definitions those items cover, and do not flag definitions not implemented yet. Do not verify by actually rendering the screen. (Usecases do that)
 
-| 점검 | 볼 것 |
+| 점검 | What to look for |
 |------|-------|
-| 정의 누락 | 화면이 바뀌는 계획인데 `### 화면 변경`이 없다. 요구사항에 필요한 화면·요소·메시지가 표에 없다 |
-| 관례 | 경로, 검증 표시, 결과 알림, 메시지 관리, 권한 노출 방식이 `따른 관례`와 다르다 |
-| 요소 식별 | 요소가 `role "이름"`이 아니다. (role이 없는 기존 요소의 `text "..."`는 괜찮다. 새로 만드는 요소가 role 없는 `div`면 지적한다) 같은 화면에 같은 role·이름이 둘 이상 있어 구분할 수 없다. 아이콘 버튼에 접근 가능한 이름이 없다 |
-| 입력 검증 | 필수·형식 규칙이나 오류 문구가 없다. API 요청 검증 규칙과 다르다 |
-| 동작·메시지 | 조작 결과(이동, 문구)가 없다. API 오류 코드에 대응하는 문구가 없다. 되돌리기 어려운 동작에 확인 창이 없다 |
-| 상태 | 로딩·빈 목록·조회 실패·중복 클릭 처리가 빠졌다 |
-| 권한 | 역할별 노출이 정해지지 않았다. API 권한과 다르다. 권한 없는 직접 접근 처리가 없다 |
-| API 연결 | 화면이 부르는 API가 `### API 변경`이나 기존 코드에 없다 |
-| 검증 가능성 | 요소 이름·문구·이동 경로가 구체적이지 않아 usecase의 대상·기대결과로 쓸 수 없다 |
-| 작업항목 연결 | 표의 화면·요소 중 작업항목이 다루지 않는 것이 있다. 메뉴·리소스·권한 처리 항목이 없다 |
-| 구현 일치 (구현 점검) | 경로·요소 이름·검증 규칙·문구·이동·권한 노출이 표와 다르다. 표에 없는 화면이나 요소가 생겼다 |
+| 정의 누락 | The plan changes screens but has no `### 화면 변경`. Screens·elements·messages the requirements need are not in the table |
+| 관례 | Paths, validation display, result notification, message management or permission display differ from `따른 관례` |
+| 요소 식별 | An element is not `role "이름"`. (`text "..."` for an existing element without a role is fine. Flag a new element that is a `div` without a role) Two or more elements on the same screen have the same role·name and cannot be told apart. An icon button has no accessible name |
+| 입력 검증 | Required·format rules or error text are missing. They differ from the API request validation rules |
+| 동작·메시지 | The result of an operation (navigation, text) is missing. There is no text for an API error code. A hard-to-undo action has no confirmation dialog |
+| 상태 | Loading·empty list·fetch failure·double-click handling is missing |
+| 권한 | Per-role display is not decided. It differs from the API permissions. There is no handling for direct access without permission |
+| API 연결 | An API the screen calls is not in `### API 변경` or the existing code |
+| 검증 가능성 | Element names·text·navigation paths are not specific enough to use as usecase targets·expected results |
+| 작업항목 연결 | Some screens·elements in the table are not covered by any work item. There are no items for menu·resource·permission handling |
+| 구현 일치 (구현 점검) | Paths·element names·validation rules·text·navigation·permission display differ from the table. Screens or elements not in the table were added |
 
-**돌려줄 것**: 지적 목록과 미정 사항. 지적이 없으면 `지적 없음`.
+**What to return**: the findings list and `미정 사항`. If there are no findings, `지적 없음`.
 
 ```markdown
 | # | 점검 | 심각도 | 지적 | 근거 | 제안 |
@@ -109,20 +114,20 @@ $ARGUMENTS
 | 1 | 동작·메시지 | 중간 | 423 ACCOUNT_LOCKED 응답일 때 보여 줄 문구가 없다 | `### API 변경` 1번 | `alert "계정이 잠겼습니다. 30분 뒤 다시 시도하세요."` 추가 |
 ```
 
-심각도: 높음(권한 없는 사용자에게 기능이 노출됨, 되돌리기 어려운 동작에 확인 없음, 기존 화면이 깨짐) / 중간(검증·메시지·상태 누락, usecase로 검증할 수 없음) / 낮음(관례·표기)
+Severity: `높음` (high: a feature is exposed to users without permission, a hard-to-undo action has no confirmation, an existing screen breaks) / `중간` (medium: missing validation·message·state, cannot be verified by a usecase) / `낮음` (low: convention·notation)
 
-## 4. 결과 형식
+## 4. 결과 형식 (Result format)
 
-### `### 화면 변경` (계획서 `4. 영향 범위` 아래 하위 섹션)
+### `### 화면 변경` (subsection under `4. 영향 범위` in the plan)
 
-섹션 제목은 `### 화면 변경` 그대로 쓴다. 다른 커맨드가 이 제목으로 찾는다. `### DB 변경`·`### API 변경`이 있으면 그 뒤에 둔다.
+Write the section title as `### 화면 변경`, unchanged. Other commands search for this title. If `### DB 변경`·`### API 변경` exist, put it after them.
 
-**변경 규모에 맞게 쓴다.** 아래 예시는 가장 큰 경우의 형식이다.
-- 해당 없는 표·줄은 빼고, 빈 표를 남기지 않는다.
-- 신규 화면은 요소·메시지 표를 모두 쓴다. 기존 화면 변경은 바뀐 요소·문구만 쓰고 `(추가)`, `(변경: 이전 → 이후)`, `(삭제)`를 붙인다.
-- 화면 사이 이동이 여러 단계로 얽힐 때만 Mermaid `flowchart`를 넣는다.
-- `따른 관례`는 줄이지 않는다. 이 설계에 쓴 관례를 근거(`path:line`, 기본값이면 `(기본값)`)와 함께 모두 적는다. 찾아봤지만 없는 것은 `<항목> 없음 (찾은 범위)`로 적는다. (예: `다국어 리소스 없음 (문구는 JS에 직접 씀)`) 점검 모드가 이 줄을 재사용한다.
-- 요소 이름과 문구는 화면에 나올 그대로 쓴다. `workflow-usecase-plan`이 이 값을 usecase 단계의 대상·기대결과로 그대로 옮긴다.
+**Write to the size of the change.** The example below is the format for the largest case.
+- Leave out tables·lines that do not apply, and do not leave empty tables.
+- For a new screen, write both the element and message tables. For a change to an existing screen, write only the changed elements·text and append `(추가)`, `(변경: 이전 → 이후)` or `(삭제)`.
+- Add a Mermaid `flowchart` only when navigation between screens is tangled across several steps.
+- Do not shorten `따른 관례`. Write every convention used in this design with evidence (`path:line`, or `(기본값)` for a default). For something you looked for but did not find, write `<항목> 없음 (찾은 범위)`. (E.g. `다국어 리소스 없음 (문구는 JS에 직접 씀)`) Check mode reuses this line.
+- Write element names and text exactly as they will appear on screen. `workflow-usecase-plan` copies these values unchanged as the targets·expected results of usecase steps.
 
 ```markdown
 ### 화면 변경
@@ -164,25 +169,25 @@ $ARGUMENTS
 | 해제 성공 | 토스트 | 잠금을 해제했습니다. (추가) |
 ```
 
-### 미정 사항
+### 미정 사항 (Undecided items)
 
-코드·요구사항·시안·관례(또는 기본값)로 정할 수 없고, 아래 중 하나에 해당하는 것만 넣는다. 오류 표시 위치·로딩 표시처럼 관례나 기본값으로 정할 수 있는 것은 넣지 않는다.
-- 되돌리기 어렵다: 이미 쓰이는 화면 경로의 변경·삭제(북마크, 외부 링크, 메일 속 링크), 화면 삭제
-- 업무 규칙이다: 누가 보고 쓸 수 있는가(권한별 노출), 되돌리기 어려운 동작(삭제, 발송, 결제, 취소)에 확인을 받을지, 정책·법적 의미가 있는 문구(약관, 개인정보, 결제 안내)
-  - 확인 창: 프로젝트에 확인 창 관례가 있으면(어떤 동작에 확인을 받는지, `1. 기존 관례 찾기`) 따르고 넣지 않는다. 되돌리기 쉬운 동작(잠금 해제, 숨김 해제 등)은 확인 창 없이가 기본값이다. 관례가 없는데 되돌리기 어려운 동작일 때만 넣는다.
-- 다른 팀·화면에 영향을 준다: 공통 컴포넌트·디자인 시스템·공통 메뉴 변경
-- 관례가 없어서 이 계획이 프로젝트 전체의 형식(결과 알림 방식, 검증 표시 방식)을 처음 정하게 된다: 한 질문으로 묶는다
-- 요구사항이 화면 구성 자체를 정하지 않았다: 같은 기능을 페이지 / 모달 / 기존 화면의 탭 중 어디에 둘지처럼 사용자가 보는 흐름이 달라지는 선택
-- 요구사항이나 부른 쪽의 결정이 정하지 않은 사용자 동작이다: 입력 요소끼리 연동할지(한 입력을 고르면 다른 입력을 채우거나 제한할지), 자동 채움, 목록·표시를 언제 갱신할지처럼 정하는 방식에 따라 사용자가 하는 일이 달라지는 것. "하지 않음"을 기본값으로 정하면 기능이 범위에서 빠지므로 기본값으로 정하지 않는다
+Include only what cannot be decided from code·requirements·mockups·conventions (or defaults) and that falls under one of the cases below. Do not include what conventions or defaults can decide, like where errors are shown or how loading is displayed.
+- Hard to undo: changing·deleting a screen path already in use (bookmarks, external links, links in emails), deleting a screen
+- A business rule: who can see and use what (per-permission display), whether to confirm hard-to-undo actions (delete, send, payment, cancel), text with policy·legal meaning (terms, privacy, payment notices)
+  - Confirmation dialogs: if the project has a confirmation-dialog convention (which actions get a confirmation, `1. 기존 관례 찾기`), follow it and do not include it. For easy-to-undo actions (unlock, unhide, etc.), no confirmation dialog is the default. Include it only when there is no convention and the action is hard to undo.
+- Affects other teams·screens: changes to shared components·design system·shared menus
+- There is no convention, so this plan would set a project-wide format for the first time (result notification style, validation display style): bundle these into one question
+- The requirements do not define the screen composition itself: a choice that changes the flow the user sees, such as whether to put the same feature on a page / modal / tab of an existing screen
+- A user action that neither the requirements nor the caller's decisions define: things where what the user does depends on how it is decided, such as whether input elements are linked (choosing one input fills or restricts another), autofill, or when a list·display refreshes. Setting "do not do it" as the default drops the feature from scope, so do not decide these by default
 
-부른 커맨드가 그대로 질문으로 바꿀 수 있게 쓴다. 추천안을 첫 번째에 둔다.
-이 목록은 계획서에 옮겨 쓰지 않는다. 답을 받은 것은 정의에 반영하고, 사용자가 보류한 것만 부른 커맨드가 정의의 해당 자리에 `(미결)`로 남긴다. (`workflow-do`가 계획서의 `미정`·`(미결)` 표시를 찾아 다시 묻기 때문이다)
+Write them so the calling command can turn them into questions as is. Put the recommended option first.
+Do not copy this list into the plan. Reflect answered ones in the definition; only for ones the user deferred does the calling command leave `(미결)` at the matching place in the definition. (Because `workflow-do` searches the plan for `미정`·`(미결)` marks and asks again)
 
 ```markdown
 - [주문 상세 "주문 취소"] 취소는 되돌릴 수 없는데 프로젝트에 확인 창 관례가 없다 — 후보: 확인 창(추천, 실수로 누른 경우 방지) / 바로 취소
 ```
 
-## 5. 이어서 할 일
+## 5. Next steps (`이어서 할 일`)
 
-- 커맨드가 불렀으면, 위 결과를 가지고 **그 커맨드의 다음 절차로 돌아가 계속한다.** 이 skill로 작업이 끝나는 것이 아니다.
-- 커맨드 없이 불렸으면 결과와 미정 사항을 대화에 보여 준다. 계획서에 반영하려면 `/workflow:workflow-plan`이나 `/workflow:workflow-plan-review`를 쓰라고 안내한다.
+- If a command called it, take the result above and **return to that command's next procedure step and continue.** The work does not end with this skill.
+- If called without a command, show the result and `미정 사항` in the conversation. Tell the user to use `/workflow:workflow-plan` or `/workflow:workflow-plan-review` to reflect it in a plan.

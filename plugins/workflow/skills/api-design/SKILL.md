@@ -6,105 +6,110 @@ argument-hint: "[설계 | 점검 계획 | 점검 구현] [@작업계획서 경�
 
 # api-design
 
-API 변경을 **설계**하거나 **점검**할 때 쓰는 기준과 결과 형식이다.
+Criteria and result format for **designing** or **checking** API changes.
 
-## 입력
+## Language
+
+- These instructions are in English, but everything this skill produces — definition tables, findings, questions for the user, text written into the plan — is Korean, using the formats below exactly.
+- Strings in backticks below that contain Korean (mode arguments, section titles, field names, check names, markers, result formats) are literal. Search for them and write them exactly as given; never translate them.
+
+## Input
 
 ```
 $ARGUMENTS
 ```
 
-- 모드: `설계`(기본), `점검 계획`, `점검 구현`. 인자가 없으면 `설계`, `점검`만 있으면 `점검 계획`으로 본다.
-  - `점검 계획`: 계획서의 정의를 요구사항·현재 코드와 대조한다. (`workflow-plan-review`가 쓴다)
-  - `점검 구현`: 구현 결과를 계획서의 정의와 대조한다. (`workflow-do`는 이 skill을 부르지 않고 `## 3. 점검 모드` 섹션만 읽어 쓰고, 정의를 고칠 때 `## 4. 결과 형식` 섹션을 읽는다. 두 섹션 제목을 바꾸면 `workflow-do`도 고친다)
-- `@경로`나 경로가 있으면 그 작업계획서를 대상으로 한다. 이미 대화에서 읽은 계획서면 다시 읽지 않는다.
-- 커맨드가 이 파일을 Skill 도구 대신 직접 읽은 경우(위 입력 칸이 치환되지 않은 글자 그대로 보인다) 모드는 그 커맨드가 Skill 도구에 넘기려던 인자다.
+- Mode: `설계` (design, default), `점검 계획` (check plan), `점검 구현` (check implementation). With no argument, use `설계`; with only `점검`, use `점검 계획`.
+  - `점검 계획`: compare the plan's definition with the requirements and the current code. (Used by `workflow-plan-review`)
+  - `점검 구현`: compare the implementation with the plan's definition. (`workflow-do` does not call this skill; it reads and uses only the `## 3. 점검 모드` section, and reads the `## 4. 결과 형식` section when fixing a definition. If you change either section heading, fix `workflow-do` too)
+- If `@path` or a path is given, that work plan (작업계획서) is the target. If the plan was already read in the conversation, do not read it again.
+- If a command read this file directly instead of through the Skill tool (the input box above shows its literal, unsubstituted text), the mode is the argument that command would have passed to the Skill tool.
 
-## 이 skill의 범위
+## Scope of this skill
 
-이 skill은 절차가 아니라 **기준**이다. 불러온 쪽(커맨드나 사용자 요청)의 흐름 안에서 쓴다.
+This skill is **criteria**, not a procedure. Use it inside the flow of whoever called it (a command or a user request).
 
-- 파일을 만들거나 고치지 않는다. 브랜치·커밋을 다루지 않는다. 완료 보고를 하지 않는다.
-- 실제 서버에 요청을 보내지 않는다.
-- **커맨드가 불렀을 때**: 사용자에게 직접 묻지 않는다. 정해지지 않은 것은 `미정 사항`으로 모아 돌려준다. 질문, 결정 사항 기록, 계획서 작성은 부른 커맨드가 한다.
-- **커맨드 없이 불렸을 때**(대화에 진행 중인 workflow 커맨드가 없음): 결과를 대화에 보여 주기만 한다. 미정 사항은 결과 끝에 목록으로 보여 준다.
+- Do not create or edit files. Do not handle branches·commits. Do not give a completion report.
+- Do not send requests to a real server.
+- **When called by a command**: do not ask the user directly. Collect anything undecided into `미정 사항` and return it. Questions, recording decisions and writing the plan are done by the calling command.
+- **When called without a command** (no workflow command in progress in the conversation): only show the result in the conversation. Show the undecided items as a list at the end of the result.
 
-## 1. 기존 관례 찾기 (설계 모드)
+## 1. Finding existing conventions (`기존 관례 찾기`) (design mode)
 
-새로 정하기 전에 현재 프로젝트가 어떻게 하고 있는지 먼저 찾는다. 찾은 관례는 근거(`path:line`)와 함께 결과의 `따른 관례`에 적는다. 점검 모드는 이 단계를 하지 않고 계획서의 `따른 관례`를 재사용한다. (3번 참고) 설계 모드라도 계획서에 이 정의의 `따른 관례`가 이미 있으면(정의를 다시 쓸 때) 처음부터 찾지 않고, 점검 모드처럼 근거 위치만 열어 확인하고 재사용한다. 새 설계에 필요한데 그 줄에 없는 관례(예: 처음 만드는 목록 API의 페이지네이션)만 아래대로 찾는다.
+Before deciding anything new, first find how the current project does it. Write the conventions found, with evidence (`path:line`), into the result's `따른 관례`. Check mode skips this step and reuses the plan's `따른 관례`. (See section 3) Even in design mode, if the plan already has `따른 관례` for this definition (when rewriting a definition), do not search from scratch; as in check mode, only open the evidence locations to confirm, and reuse it. Search as below only for conventions the new design needs that are not on that line (e.g. pagination for the first list API).
 
-**어디서 찾나**
-- 컨트롤러·라우터·핸들러, 공통 응답 클래스, 전역 예외 처리기(`@ControllerAdvice`, 오류 미들웨어 등)
-- API 문서(OpenAPI·Swagger 설정과 어노테이션, `.http` 파일, Postman 컬렉션)
-- API를 부르는 쪽(프런트엔드 API 모듈, 다른 서비스의 클라이언트)
+**Where to look**
+- Controllers·routers·handlers, common response classes, global exception handlers (`@ControllerAdvice`, error middleware, etc.)
+- API docs (OpenAPI·Swagger config and annotations, `.http` files, Postman collections)
+- Callers of the API (frontend API modules, clients in other services)
 
-**무엇을 찾나**
-- URL: 접두어와 버전(`/api/v1`), 자원 이름(단수/복수, kebab-case 등), 행위를 나타내는 방식
-- 메서드 사용: 수정에 `PUT`/`PATCH` 중 무엇을 쓰는지, 삭제 방식
-- 요청·응답: 필드 네이밍(camelCase 등), 공통 응답 형식(`{code, message, data}` 등), 날짜·시각 형식과 타임존, 빈 값 표현(`null` / 생략 / 빈 배열)
-- 성공 상태 코드: 생성 시 `200`/`201`, 본문 없는 응답의 `204`
-- 오류: 오류 응답 형식, 오류 코드 체계, 검증 오류의 필드별 메시지 형식
-- 목록: 페이지네이션(page/size, offset/limit, cursor)과 응답 메타, 정렬·필터 파라미터 표기
-- 인증·권한: 방식(세션, JWT 등), 권한 검사 위치(어노테이션, 필터, 서비스)
-- 입력 검증 방식(Bean Validation, 스키마 검증 라이브러리 등)
-- API 문서를 코드와 함께 고치는지
+**What to look for**
+- URL: prefix and version (`/api/v1`), resource names (singular/plural, kebab-case, etc.), how actions are expressed
+- Method use: whether updates use `PUT`/`PATCH`, how deletion is done
+- Request·response: field naming (camelCase, etc.), common response format (`{code, message, data}`, etc.), date·time format and time zone, empty-value representation (`null` / omitted / empty array)
+- Success status codes: `200`/`201` on create, `204` for responses without a body
+- Errors: error response format, error code scheme, per-field message format for validation errors
+- Lists: pagination (page/size, offset/limit, cursor) and response metadata, notation of sort·filter parameters
+- Authentication·authorization: method (session, JWT, etc.), where permission checks happen (annotation, filter, service)
+- Input validation method (Bean Validation, schema validation library, etc.)
+- Whether API docs are updated together with the code
 
-관례가 서로 다르면 가장 최근 코드와 다수를 따른다. 관례를 찾지 못하면 그 프레임워크에서 흔히 쓰는 기본값을 제안하고 그대로 쓴다. 두 경우 모두 `따른 관례`에 근거(관례를 찾지 못했으면 `(기본값)`)와 함께 적는다. 이것만으로는 묻지 않는다. 묻는 기준은 `4. 결과 형식`의 `미정 사항`을 따른다.
+If conventions differ, follow the most recent code and the majority. If no convention is found, propose the default commonly used in that framework and use it. In both cases write it in `따른 관례` with evidence (`(기본값)` if no convention was found). This alone is no reason to ask. When to ask follows `미정 사항` in `4. 결과 형식`.
 
-## 2. 설계 모드
+## 2. Design mode (`설계 모드`)
 
-계획서(또는 대화)에 `### DB 변경` 정의가 있으면 **먼저 읽는다.** 응답 필드의 타입·NULL 여부·길이를 컬럼 정의와 맞춘다. DB도 바뀌는데 정의가 아직 없으면 `workflow:db-design`을 먼저 하도록 부른 쪽에 알린다.
+If the plan (or conversation) has a `### DB 변경` definition, **read it first.** Match response fields' type·nullability·length to the column definitions. If the DB also changes but there is no definition yet, tell the caller to do `workflow:db-design` first.
 
-요구사항(과 선택한 설계안)에서 아래 순서로 정한다. 변경과 관계있는 단계만 한다. (예: 기존 엔드포인트 응답에 필드 하나 추가면 4·8·10만)
+Decide from the requirements (and the chosen design option) in the order below. Do only the steps relevant to the change. (E.g. adding one field to an existing endpoint's response: only 4·8·10)
 
-1. **엔드포인트 목록**: 메서드, URL, 설명, 신규/변경/삭제 구분
-2. **인증·권한**: 누가 부를 수 있는가. 본인 데이터만 다루는지, 역할 제한이 있는지, 검사 위치
-3. **요청**: path·query·body 필드별 타입, 필수 여부, 검증 규칙(길이, 범위, 형식, 허용 값)
-4. **응답**: 성공 상태 코드와 응답 스키마. 민감한 필드(비밀번호, 내부 식별자, 개인정보)가 나가지 않는지
-5. **오류**: 상태 코드, 오류 코드, 발생 조건. 최소한 검증 실패, 인증 없음, 권한 없음, 대상 없음, 업무 규칙 위반(충돌)을 다룬다
-6. **목록 API**: 페이지네이션, 정렬, 필터, 최대 건수
-7. **멱등성·동시성**: 같은 요청이 두 번 와도 안전한가(재시도, 중복 클릭). 동시에 수정할 때 처리(낙관적 잠금 등)
-8. **하위 호환** (기존 API를 바꿀 때)
-   - 호환되는 변경: 응답 필드 추가, 선택 요청 필드 추가
-   - 호환되지 않는 변경: 필드 삭제·이름 변경·타입 변경, 필수 요청 필드 추가, URL·메서드·상태 코드·오류 코드 변경
-   - 조건부: 요청 검증 강화(길이·형식·범위·허용 값이 좁아져 전에 통과하던 요청이 기존 오류 코드나 새 오류 코드로 거부됨), 새 상태 코드·오류 코드 추가. 판단은 호출부마다 한다.
-     - 호환: 호출부가 이제 거부될 요청을 보내지 않는다(같은 검증을 이미 하는 등) / 거부 응답을 다른 오류와 같은 방식으로 사용자에게 보여 준다(기존 코드든 새 코드든)
-     - 호환되지 않음: 호출부가 그 응답을 처리하지 못한다(특정 코드만 분기, 성공을 전제로 다음 동작을 함) / 바로 업데이트되지 않는 클라이언트(앱, 외부 시스템)가 이제 거부될 요청을 자동으로 보낸다
-     - 판단한 근거(호출부 위치)를 `하위 호환` 칸이나 비고에 적는다
-     - 저장소 밖 호출부(다른 서비스, 앱, 외부 시스템)를 확인할 수 없으면 저장소 안 호출부로 판단하고 `(외부 호출부 미확인)`을 붙인다. 이 표시는 리스크 후보로도 돌려준다
-   - 호환되지 않거나 조건부이면 그 API를 부르는 곳을 모두 찾아 적고, 새 버전 추가 / 병행 기간 / 동시 배포 중 어떻게 할지 정한다
-   - 호환되지 않는 변경이면 부르는 쪽(다른 팀, 외부 클라이언트, 앱처럼 바로 업데이트되지 않는 클라이언트)에 언제 어떻게 알릴지 정한다
-9. **성능**: 응답 크기, N+1 조회, 무거운 조회의 캐시·비동기 필요 여부
-10. **영향받는 코드**: 컨트롤러·서비스·DTO, 호출부(프런트엔드, 다른 서비스), API 문서, 테스트
+1. **Endpoint list**: method, URL, description, new/changed/removed
+2. **Authentication·authorization**: who can call it. Whether it handles only the caller's own data, whether there are role restrictions, where the check happens
+3. **Request**: for each path·query·body field, type, required or not, validation rules (length, range, format, allowed values)
+4. **Response**: success status code and response schema. Make sure sensitive fields (passwords, internal identifiers, personal information) are not exposed
+5. **Errors**: status code, error code, condition. Cover at least validation failure, unauthenticated, forbidden, not found, and business-rule violation (conflict)
+6. **List APIs**: pagination, sorting, filters, maximum count
+7. **Idempotency·concurrency**: is it safe if the same request arrives twice (retry, double click)? Handling of concurrent updates (optimistic locking, etc.)
+8. **Backward compatibility** (when changing an existing API)
+   - Compatible changes: adding response fields, adding optional request fields
+   - Incompatible changes: removing·renaming·retyping fields, adding required request fields, changing URL·method·status code·error code
+   - Conditional: stricter request validation (length·format·range·allowed values narrow, so requests that used to pass are now rejected with an existing or new error code), adding a new status code·error code. Judge per caller.
+     - Compatible: the caller does not send requests that would now be rejected (e.g. it already does the same validation) / it shows the rejection response to the user the same way as other errors (existing code or new code)
+     - Incompatible: the caller cannot handle that response (branches only on specific codes, takes the next action assuming success) / a client that is not updated right away (app, external system) automatically sends requests that would now be rejected
+     - Write the evidence for the judgment (caller location) in the `하위 호환` cell or the notes
+     - If callers outside the repository (other services, apps, external systems) cannot be checked, judge by callers inside the repository and append `(외부 호출부 미확인)`. Also return this mark as a risk candidate
+   - If incompatible or conditional, find and list every place that calls the API, and decide among adding a new version / a parallel-run period / simultaneous deployment
+   - If incompatible, decide when and how to notify the callers (other teams, external clients, clients like apps that are not updated right away)
+9. **Performance**: response size, N+1 queries, whether heavy queries need caching·async
+10. **Affected code**: controllers·services·DTOs, callers (frontend, other services), API docs, tests
 
-**돌려줄 것**
-- `### API 변경` 초안 (아래 결과 형식)
-- 미정 사항 목록
-- 작업항목 후보: 엔드포인트 단위로 나누고, 호출부 수정·API 문서 갱신도 항목으로 낸다. 테스트는 별도 항목으로 내지 않고 그 엔드포인트를 구현하는 항목에 넣는다. (`workflow-plan`의 `테스트 위치`) 부르는 쪽이 다른 서비스·팀이거나 하위 호환이 중요하면 계약 테스트(consumer contract test)도 항목으로 낸다.
-- 완료 기준 후보(엔드포인트별 정상·오류 응답 확인)와 리스크(하위 호환, 배포 순서, 부르는 쪽 알림)
+**What to return**
+- A `### API 변경` draft (result format below)
+- The list of undecided items
+- Work item candidates: split by endpoint, and also give caller fixes·API doc updates as items. Do not give tests as separate items; put them in the item that implements that endpoint. (`workflow-plan`'s `테스트 위치` (test placement)) If callers are other services·teams or backward compatibility matters, also give a consumer contract test as an item.
+- Completion criteria candidates (normal·error responses checked per endpoint) and risks (backward compatibility, deployment order, notifying callers)
 
-## 3. 점검 모드
+## 3. 점검 모드 (Check mode)
 
-**관례는 처음부터 다시 찾지 않는다.** 계획서 `### API 변경`의 `따른 관례`를 기준으로 쓰고, 적힌 근거 위치를 열어 아직 그대로인지만 확인한다. `따른 관례`가 없거나(예전 계획서) 근거가 바뀌었거나 사라진 항목만 1번대로 찾는다. 이번 작업으로 줄만 밀리고 내용은 그대로인 근거(예: `login.html:3` → `:4`)는 바뀐 것으로 보지 않고, 지적하지도 않는다. 줄 번호는 다시 쓰지 않는다. (정의 표는 작성 시점 기준이다) 계획 점검에서 `따른 관례`가 실제 코드와 다르면 그것도 지적한다.
+**Do not search for conventions from scratch.** Use the `따른 관례` of the plan's `### API 변경` as the baseline, and only open the evidence locations written there to confirm they are still the same. Search per section 1 only for items with no `따른 관례` (older plans) or whose evidence changed or disappeared. Evidence whose line only shifted because of this work while the content stayed the same (e.g. `login.html:3` → `:4`) is not treated as changed and is not flagged. Do not rewrite line numbers. (Definition tables reflect the time they were written) In a plan check, if `따른 관례` differs from the actual code, flag that too.
 
-대상은 인자로 정한다.
-- **계획 점검**(`점검 계획`): 계획서의 `### API 변경`을 요구사항·현재 코드와 대조한다. 아래 표에서 `구현 일치`를 뺀 모든 행을 본다.
-- **구현 점검**(`점검 구현`): 구현된 컨트롤러·DTO·예외 처리를 계획서의 `### API 변경`과 대조한다. `관례`와 `구현 일치` 행만 본다. 부른 쪽이 작업항목을 알려 주면 그 항목이 다루는 정의만 보고, 아직 구현하지 않은 정의는 지적하지 않는다.
+The target is set by the argument.
+- **Plan check** (`점검 계획`): compare the plan's `### API 변경` with the requirements and the current code. Look at every row of the table below except `구현 일치`.
+- **Implementation check** (`점검 구현`): compare the implemented controllers·DTOs·exception handling with the plan's `### API 변경`. Look only at the `관례` and `구현 일치` rows. If the caller tells you the work item, look only at the definitions that item covers, and do not flag definitions not yet implemented.
 
-| 점검 | 볼 것 |
+| 점검 | What to look at |
 |------|-------|
-| 정의 누락 | API가 바뀌는 계획인데 `### API 변경`이 없다. 요구사항에 필요한 엔드포인트가 표에 없다 |
-| 관례 | URL, 필드 네이밍, 응답 형식, 상태 코드, 페이지네이션이 `따른 관례`와 다르다 |
-| 요청·응답 | 필수 여부·검증 규칙이 없다. 응답 필드가 `### DB 변경`의 컬럼과 맞지 않는다. 민감한 필드가 나간다 |
-| 오류 | 오류 코드와 조건이 없다. 검증 실패·권한 없음·대상 없음 중 빠진 것이 있다 |
-| 인증·권한 | 권한이 정해지지 않았다. 본인 데이터 확인이 빠졌다 |
-| 하위 호환 | 호환되지 않는 변경인데 호출부와 대응 방법, 부르는 쪽 알림이 없다. 요청 검증 강화나 새 상태·오류 코드 추가를 근거(호출부 위치) 없이 `호환`으로 적었다 |
-| 멱등성·동시성 | 중복 요청·동시 수정에 대한 처리가 없다 |
-| 검증 가능성 | URL·메서드·상태 코드가 구체적이지 않아 usecase의 `network` 단계 기대값으로 쓸 수 없다 |
-| 작업항목 연결 | 표의 엔드포인트 중 작업항목이 다루지 않는 것이 있다. 호출부·문서 수정 항목이 없다 |
-| 구현 일치 (구현 점검) | URL·메서드·인증·권한·요청/응답 필드·검증 규칙·상태 코드·오류 코드가 표와 다르다. 표에 없는 엔드포인트가 있다 |
+| 정의 누락 | The plan changes an API but has no `### API 변경`. An endpoint the requirements need is not in the table |
+| 관례 | URL, field naming, response format, status codes, pagination differ from `따른 관례` |
+| 요청·응답 | Required-ness·validation rules are missing. Response fields do not match the columns of `### DB 변경`. Sensitive fields are exposed |
+| 오류 | Error codes and conditions are missing. Any of validation failure·forbidden·not found is missing |
+| 인증·권한 | Permissions are not decided. The own-data check is missing |
+| 하위 호환 | An incompatible change has no callers, handling approach or caller notification. Stricter request validation or a new status·error code is marked `호환` without evidence (caller location) |
+| 멱등성·동시성 | No handling of duplicate requests·concurrent updates |
+| 검증 가능성 | URL·method·status code are not specific enough to use as expected values of a usecase `network` step |
+| 작업항목 연결 | Some endpoints in the table are not covered by any work item. There are no caller·doc fix items |
+| 구현 일치 (구현 점검) | URL·method·authentication·authorization·request/response fields·validation rules·status codes·error codes differ from the table. There are endpoints not in the table |
 
-**돌려줄 것**: 지적 목록과 미정 사항. 지적이 없으면 `지적 없음`.
+**What to return**: the list of findings and the undecided items. If there are no findings, `지적 없음`.
 
 ```markdown
 | # | 점검 | 심각도 | 지적 | 근거 | 제안 |
@@ -112,19 +117,19 @@ $ARGUMENTS
 | 1 | 오류 | 중간 | 잠긴 계정으로 로그인할 때의 오류 코드가 없다 | `### API 변경` 1번 | `423 ACCOUNT_LOCKED` 추가 |
 ```
 
-심각도: 높음(보안 문제, 기존 호출부가 깨짐) / 중간(오류 처리·검증 누락) / 낮음(관례·표기)
+Severity (`심각도`): `높음` (security problem, existing callers break) / `중간` (missing error handling·validation) / `낮음` (convention·notation)
 
-## 4. 결과 형식
+## 4. 결과 형식 (Result format)
 
-### `### API 변경` (계획서 `4. 영향 범위` 아래 하위 섹션)
+### `### API 변경` (subsection under the plan's `4. 영향 범위`)
 
-섹션 제목은 `### API 변경` 그대로 쓴다. 다른 커맨드가 이 제목으로 찾는다.
+Write the section title exactly as `### API 변경`. Other commands find it by this title.
 
-**변경 규모에 맞게 쓴다.** 아래 예시는 가장 큰 경우의 형식이다.
-- 해당 없는 표·줄은 빼고, 빈 표를 남기지 않는다.
-- 신규 엔드포인트는 요청·응답·오류 표를 모두 쓴다. 기존 엔드포인트 변경은 바뀐 필드·코드만 표에 쓴다.
-- `sequenceDiagram`은 여러 호출·서비스에 걸친 흐름일 때만 넣는다.
-- `따른 관례`는 줄이지 않는다. 이 설계에 쓴 관례를 근거(`path:line`, 기본값이면 `(기본값)`)와 함께 모두 적는다. 찾아봤지만 없는 것은 `<항목> 없음 (찾은 범위)`로 적는다. (예: `API 문서 없음 (OpenAPI·.http 파일 없음)`) 점검 모드가 이 줄을 재사용한다.
+**Fit it to the size of the change.** The example below is the format for the largest case.
+- Leave out tables·lines that do not apply; do not leave empty tables.
+- For new endpoints, write all of the request·response·error tables. For changes to existing endpoints, put only the changed fields·codes in the tables.
+- Include a `sequenceDiagram` only when the flow spans several calls·services.
+- Do not shorten `따른 관례`. Write every convention used in this design with its evidence (`path:line`, or `(기본값)` if it is a default). Write things you looked for but did not find as `<항목> 없음 (찾은 범위)`. (E.g. `API 문서 없음 (OpenAPI·.http 파일 없음)`) Check mode reuses this line.
 
 ```markdown
 ### API 변경
@@ -159,26 +164,26 @@ $ARGUMENTS
 - 비고: 멱등하지 않음(실패 횟수 증가). 기존 클라이언트는 423을 모르므로 호출부 `auth.ts:31` 수정 필요
 ```
 
-- 호출 순서가 중요하면(인증 흐름, 여러 서비스 호출) Mermaid `sequenceDiagram`을 함께 넣는다.
-- 변경된 엔드포인트는 바뀐 필드·코드에 `(추가)`, `(변경: 이전 → 이후)`, `(삭제)`를 붙인다.
+- If call order matters (authentication flow, calls across several services), also include a Mermaid `sequenceDiagram`.
+- For changed endpoints, mark the changed fields·codes with `(추가)`, `(변경: 이전 → 이후)`, `(삭제)`.
 
 ### 미정 사항
 
-코드·요구사항·관례(또는 기본값)로 정할 수 없고, 아래 중 하나에 해당하는 것만 넣는다. 필드 이름·URL 표기처럼 관례나 기본값으로 정할 수 있는 것은 넣지 않는다.
-- 되돌리기 어렵다: 이미 쓰이는 API의 URL·필드·상태 코드·오류 코드 변경 (하위 호환이 깨지는 것)
-- 업무 규칙이다: 누가 부를 수 있는가(권한), 중복 요청을 어떻게 처리할지, 목록 최대 건수·조회 기간 상한
-  - 최대 건수·기간 상한은 외부 호출부가 있거나 사용자 입력이 조회 범위를 정할 때만 넣는다. 저장소 안 화면만 고정된 범위(하루, 한 페이지 등)로 부르는 API의 방어용 상한은 그 범위에 맞춰 기본값으로 정한다.
-- 다른 팀·시스템에 영향을 준다: 다른 팀·외부 클라이언트가 부르는 API
-- 관례가 없어서 이 계획이 프로젝트 전체의 형식(공통 응답 형식, 오류 형식, 페이지네이션 방식)을 처음 정하게 된다: 한 질문으로 묶는다
+Include only things that cannot be decided from code·requirements·conventions (or defaults) and that fall under one of the following. Do not include things that conventions or defaults can decide, like field names·URL notation.
+- Hard to reverse: changing the URL·fields·status codes·error codes of an API already in use (breaking backward compatibility)
+- A business rule: who can call it (authorization), how to handle duplicate requests, maximum list count·query period cap
+  - Include a maximum count·period cap only when there are external callers or user input determines the query range. A defensive cap on an API called only by screens inside the repository with a fixed range (one day, one page, etc.) is set by default to fit that range.
+- Affects other teams·systems: APIs called by other teams·external clients
+- No convention exists, so this plan would set a project-wide format for the first time (common response format, error format, pagination method): bundle into one question
 
-부른 커맨드가 그대로 질문으로 바꿀 수 있게 쓴다. 추천안을 첫 번째에 둔다.
-이 목록은 계획서에 옮겨 쓰지 않는다. 답을 받은 것은 정의에 반영하고, 사용자가 보류한 것만 부른 커맨드가 정의의 해당 자리에 `(미결)`로 남긴다. (`workflow-do`가 계획서의 `미정`·`(미결)` 표시를 찾아 다시 묻기 때문이다)
+Write them so the calling command can turn them into questions as-is. Put the recommended option first.
+Do not copy this list into the plan. Reflect answered items in the definition; only for items the user deferred does the calling command leave `(미결)` at the relevant place in the definition. (Because `workflow-do` looks for `미정`·`(미결)` marks in the plan and asks again)
 
 ```markdown
 - [POST /api/v1/auth/login 오류] 잠긴 계정의 상태 코드가 정해지지 않았다 — 후보: 423(추천, 잠김을 구분) / 401(기존 클라이언트 수정 불필요)
 ```
 
-## 5. 이어서 할 일
+## 5. Next steps (`이어서 할 일`)
 
-- 커맨드가 불렀으면, 위 결과를 가지고 **그 커맨드의 다음 절차로 돌아가 계속한다.** 이 skill로 작업이 끝나는 것이 아니다.
-- 커맨드 없이 불렸으면 결과와 미정 사항을 대화에 보여 준다. 계획서에 반영하려면 `/workflow:workflow-plan`이나 `/workflow:workflow-plan-review`를 쓰라고 안내한다.
+- If a command called this skill, take the result above and **return to that command's next step and continue.** The work does not end with this skill.
+- If called without a command, show the result and undecided items in the conversation. To reflect them in a plan, tell the user to use `/workflow:workflow-plan` or `/workflow:workflow-plan-review`.

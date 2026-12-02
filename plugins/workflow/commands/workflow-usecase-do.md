@@ -6,216 +6,221 @@ disable-model-invocation: true
 
 # workflow-usecase-do
 
-`workflow-usecase-plan`으로 생성한 usecase 계획서를 **Playwright MCP**로 실행하고, 각 단계 결과를 계획서에 실시간으로 체크한다.
+Runs a usecase plan created by `workflow-usecase-plan` with **Playwright MCP**, and checks off each step's result in the plan in real time.
 
-## 입력
+## Language
+
+- These instructions are in English, but **everything shown to the user is Korean**, in the polite 합니다체 style: questions (AskUserQuestion question text and options), notices, and the completion report. Results of called skills (`/simplify`, `/code-review`, etc.) and agents that come back in English or another style are rewritten in Korean 합니다체 when relayed.
+- **Everything written into the usecase plan (step results, `4. 실행 결과`, `6. 실패 상세`, `5. 작업 이력`), the records in the source work plan, and commit messages is Korean** too, following the formats below. Code, code comments and identifiers follow the project's own conventions.
+- Strings in backticks below that contain Korean (section titles, field names, status values, markers, option labels, record and notice formats) are literal. Search for them and write them exactly as given; never translate them.
+
+## Input
 
 ```
 $ARGUMENTS
 ```
 
-- mention(`@경로`) 또는 경로로 지정된 usecase 계획서를 실행한다. `@`를 뗀 경로의 파일을 직접 읽는다. (자동 첨부에 기대지 않는다)
-- 지정이 없으면 `ai-work/usecases/` 하위 최신 계획서를 찾아 AskUserQuestion으로 대상이 맞는지 확인한다.
-- `UC-01,UC-03`처럼 UC ID가 주어지면 해당 UC만 실행한다. 없으면 전체 실행한다.
+- Run the usecase plan specified by mention (`@경로`) or by path. Read the file at the path without the `@` directly. (Do not rely on auto-attachment.)
+- If nothing is specified, find the latest plan under `ai-work/usecases/` and confirm with AskUserQuestion that it is the right target.
+- If UC IDs are given, like `UC-01,UC-03`, run only those UCs. Otherwise run them all.
 
-## 절대 규칙
+## Absolute rules
 
-- **보고 말투**: 사용자에게 하는 질문(AskUserQuestion의 질문·선택지 포함)과 완료 보고는 한국어 합니다체로 쓴다. 불러 쓴 skill(`/simplify`, `/code-review` 등)·agent의 결과가 영어이거나 말투가 달라도 옮길 때 바꿔 쓴다.
-- 브라우저 조작은 **Playwright MCP 도구로만** 한다. (`browser_navigate`, `browser_navigate_back`, `browser_snapshot`, `browser_find`, `browser_click`, `browser_hover`, `browser_type`, `browser_fill_form`, `browser_select_option`, `browser_press_key`, `browser_wait_for`, `browser_handle_dialog`, `browser_file_upload`, `browser_take_screenshot`, `browser_network_requests`, `browser_console_messages`, `browser_evaluate`, `browser_resize`, `browser_close` 등)
-  - `browser_run_code_unsafe`는 usecase 계획서의 `run_code_unsafe` 단계에만 쓴다. 그 단계의 코드가 브라우저 안 조작(`page.route`·`page.unroute`)이 아니면(서버·파일을 바꾸거나 외부로 요청을 보냄) 실행하지 않고 계획서 오류로 확인한다. (`workflow-usecase-plan`의 `run_code_unsafe` 조건)
-  - 실제 도구 이름 앞에는 설치 방식에 따라 `mcp__plugin_playwright_playwright__` 같은 prefix가 붙는다. 이 문서는 뒷부분 이름만 쓴다.
-  - Playwright MCP 도구를 쓸 수 없으면(미설치, 연결 실패) 다른 브라우저 도구나 스크립트로 대체하지 말고, 그 사실을 알리고 중단한다.
-- **이 커맨드는 검증만 한다.** 실패 원인이 코드에 있어 보여도 애플리케이션 소스를 고치지 않고 결과로 보고한다. 문서 커밋은 원본 작업계획서의 `커밋 방식`을 따르고(종료 처리 8), push는 하지 않는다.
-- **애매한 사항은 직접 결정하지 않는다.** 다음 경우 AskUserQuestion으로 확인한다.
-  - 사전 조건(서버 기동, 계정 정보 등)이 충족되지 않았을 때
-  - 계획서의 대상에 해당하는 요소 후보가 여러 개이거나 이름이 달라 특정이 어려울 때
-  - 실제 화면 동작이 기대결과와 다른데 그것이 버그인지 계획서 오류인지 판단이 필요할 때
-  - 데이터 삭제/결제/메일 발송 등 되돌리기 어려운 동작을 실행해야 할 때
-  - AskUserQuestion을 쓸 수 없는 환경(비대화형 실행 등)이면 아래 `비대화형 대체 동작`대로 한다.
-- **비대화형 대체 동작** — AskUserQuestion을 쓸 수 없으면 질문마다 아래처럼 처리한다. 추측으로 다른 선택을 하지 않는다. 사용자가 인자나 대화로 직접 지시한 것(예: `서버는 기동`)은 그 지시를 따르고 `usecase-do · 대화 지시`로 기록한다.
+- Operate the browser **only with Playwright MCP tools**. (`browser_navigate`, `browser_navigate_back`, `browser_snapshot`, `browser_find`, `browser_click`, `browser_hover`, `browser_type`, `browser_fill_form`, `browser_select_option`, `browser_press_key`, `browser_wait_for`, `browser_handle_dialog`, `browser_file_upload`, `browser_take_screenshot`, `browser_network_requests`, `browser_console_messages`, `browser_evaluate`, `browser_resize`, `browser_close`, etc.)
+  - Use `browser_run_code_unsafe` only for `run_code_unsafe` steps of the usecase plan. If that step's code is not an in-browser operation (`page.route`·`page.unroute`) (it changes servers·files or sends requests outside), do not run it; confirm it as a plan error. (The `run_code_unsafe` conditions of `workflow-usecase-plan`)
+  - Depending on how it is installed, the real tool names carry a prefix like `mcp__plugin_playwright_playwright__`. This document writes only the trailing name.
+  - If Playwright MCP tools are unavailable (not installed, connection failure), do not substitute other browser tools or scripts; report that and stop.
+- **This command only verifies.** Even if the cause of a failure seems to be in the code, do not fix application source; report it as a result. Commit documents according to the source work plan's `커밋 방식` (wrap-up item 8), and do not push.
+- **Do not decide ambiguous matters yourself.** In the following cases, confirm with AskUserQuestion.
+  - When preconditions (server running, account information, etc.) are not met
+  - When there are several candidate elements for the plan's target, or the names differ, so it is hard to pin one down
+  - When the actual screen behavior differs from the expected result and you need to judge whether it is a bug or a plan error
+  - When you must run an action that is hard to undo, such as deleting data, payment or sending mail
+  - In an environment where AskUserQuestion is unavailable (non-interactive run, etc.), follow `Non-interactive fallback` below.
+- **Non-interactive fallback** (`비대화형 대체 동작`) — when AskUserQuestion is unavailable, handle each question as below. Do not guess and make a different choice. If the user directly instructed something via arguments or conversation (e.g. `서버는 기동`), follow that instruction and record it as `usecase-do · 대화 지시`.
 
-  | 질문 | 처리 |
+  | Question | Handling |
   |------|------|
-  | 대상 문서 확인 (경로를 주지 않음) | 중단. 경로를 지정해 다시 실행하라고 알린다 |
-  | 작업 브랜치와 현재 브랜치가 다름 | 중단 |
-  | 문서의 환경이 `environment.yaml`에 없음 | 중단 |
-  | `accounts.yaml`이 git에 추적되고 있음 | 중단 |
-  | `accounts.yaml` 없음·빈 값 | 뼈대를 만들고(없을 때) 중단 |
-  | 서버가 떠 있지 않음 | 중단. `start`가 있어도 기동하지 않는다 |
-  | 기동한 서버가 3분 안에 응답하지 않음 | 띄운 작업을 멈추고 중단 |
-  | 선행 UC·딸린 정리 UC를 함께 실행할지 | 함께 실행 (정리 UC만 지정했으면 지정한 UC만) |
-  | 되돌리기 어려운 단계를 실행할지 | 실행하지 않음. 그 단계가 있는 UC는 시작하지 않는다. 유형 `정리` UC의 단계는 실행한다 (준비 1번) |
-  | 실행 중 `확인 필요` | 멈춘 단계를 `[X]`(`→ 실제:`에 사유)로 두고 그 UC를 끝낸다. (`메인이 UC를 끝낼 때`. 남은 `(정리)` 단계는 실행) 확인 창이 열려 있으면 `accept: false`로 닫는다 |
-  | agent가 끊겨 남은 `[~]` 단계의 실행 여부를 구별할 수 없음 | 다시 실행하지 않고 그 단계와 남은 단계를 `[ ]`로 둔다 (`결과 처리`) |
-  | 선행 UC가 통과하지 못함 | 딸린 UC를 건너뜀. 단, 대상 UC 표시가 있는 유형 `정리` UC는 실행한다 (`선행 UC가 통과하지 못했을 때`) |
-  | 원본 계획서에 반영할지 | 반영하지 않고 완료 보고에 반영할 기준을 적는다 |
-  | 직접 기동한 서버를 끌지 | 끔 |
-  | 커밋 | `자동`이면 커밋한다. 묻는 경우(`확인`·`끝에 한꺼번에`, 기본 브랜치, 브랜치 불일치)면 커밋하지 않는다 |
+  | Confirm the target document (no path given) | Stop. Tell the user to run again with a path |
+  | Work branch differs from the current branch | Stop |
+  | The document's environment is not in `environment.yaml` | Stop |
+  | `accounts.yaml` is tracked by git | Stop |
+  | `accounts.yaml` missing·empty values | Create the skeleton (if missing), then stop |
+  | Server is not up | Stop. Do not start it even if `start` exists |
+  | A started server does not respond within 3 minutes | Stop the launched job, then stop |
+  | Whether to also run prerequisite UCs·attached cleanup UCs | Run them together (if only cleanup UCs were specified, only the specified UCs) |
+  | Whether to run hard-to-undo steps | Do not run. Do not start UCs that have such steps. Steps of UCs of type `정리` are run (Preparation step 1) |
+  | `확인 필요` during a run | Leave the stopped step `[X]` (reason in `→ 실제:`) and end that UC. (`메인이 UC를 끝낼 때` (when the main conversation ends a UC). Remaining `(정리)` steps are run.) If a confirmation dialog is open, close it with `accept: false` |
+  | The agent was cut off and it cannot be told whether a remaining `[~]` step ran | Do not run it again; leave that step and the remaining steps `[ ]` (`결과 처리` (result handling)) |
+  | A prerequisite UC did not pass | Skip the dependent UCs. However, run UCs of type `정리` that have the target-UC marker (`선행 UC가 통과하지 못했을 때` (when a prerequisite UC did not pass)) |
+  | Whether to reflect in the source plan | Do not reflect; write the criteria to reflect in the completion report |
+  | Whether to shut down servers this run started | Shut them down |
+  | Commit | Commit if `자동`. Where it would ask (`확인`·`끝에 한꺼번에`, default branch, branch mismatch), do not commit |
 
-  - **기록**: 처리한 질문마다 원본 작업계획서 `2. 결정 사항`에 그 질문의 `단계` 값(`usecase-do · 준비`, `usecase-do · 반영`, `usecase-do · <단계 ID>` 등)으로 한 행을 남긴다. `질문`·`선택지`는 물었을 때와 같이 쓰고, `선택`에 `<처리> (사용자 답 아님 — 비대화형)`을 쓴다. `4. 실행 결과` 비고와 완료 보고에도 `비대화형: <처리>`로 적는다.
-  - 문서를 고치기 전에 끝내는 중단(위 표의 `중단`)은 결정 사항에 기록하지 않고 완료 보고에만 적는다. (작업 브랜치가 아니거나 실행 환경이 갖춰지지 않은 상태에서 원본 계획서에 행을 남기지 않는다. 준비 1번 `중단`과 같다)
-- AskUserQuestion으로 받은 답은 질문·선택지·선택 결과를 **원본 작업계획서** `2. 결정 사항`에 한 행씩 추가한다. `단계`는 `usecase-do`이고, 특정 단계에서 물었으면 `usecase-do · 02-03`처럼 단계 ID를 붙인다. 질문의 답이 아니라 사용자가 대화로 직접 준 지시·정정도 같은 표에 `usecase-do · 대화 지시`로 남긴다. (형식은 계획서의 `결정 · 이력 기록 규칙`) 대화 지시 행의 `비고` 끝에는 적용 범위 `(이번 usecase-do만)` / `(이후 계속)`을 쓴다. 원본 계획서의 규칙 블록이 범위 줄이 없는 예전 문구여도 쓴다. (이 커맨드는 규칙 블록을 갱신하지 않는다) `일시`는 답을 받은 시점이다. 기존 행은 고치거나 지우지 않는다. 입력받은 계정 값은 `(입력됨, 기록 안 함)`으로 쓴다.
-  - 원본 계획서의 표가 예전 형식(결정 사항 3열, 작업 이력 2열 등)이면 형식을 올리지 말고, 그 표의 머리글에 맞춰 행을 쓴다. 형식 올리기는 `workflow-plan-review`나 `workflow-do`가 한다.
-  - 원본 계획서에 결정 사항 표가 없으면 usecase 계획서 `5. 작업 이력`에 `결정: <질문> → <선택> (선택지: …)` 한 칸 형식으로 남긴다.
-- 계정 비밀번호 등 민감 정보의 실제 값은 계획서, 실행 결과, 보고, 파일명에 남기지 않는다.
-  - `ai-work/usecase-env/accounts.yaml`은 값을 도구 인자에 넣기 위해서만 읽는다. 내용을 화면에 보여 주거나 요약하지 않는다.
-  - 비밀번호를 대화창으로 입력받지 않는다. 값이 없으면 사용자가 `accounts.yaml`을 직접 채우게 한다.
+  - **Record**: for each question handled, leave one row in the source work plan's `2. 결정 사항` with that question's `단계` value (`usecase-do · 준비`, `usecase-do · 반영`, `usecase-do · <단계 ID>`, etc.). Write `질문`·`선택지` as they would have been asked, and write `<처리> (사용자 답 아님 — 비대화형)` in `선택`. Also write `비대화형: <처리>` in the note of `4. 실행 결과` and in the completion report.
+  - A stop that ends before any document is edited (`중단` in the table above) is not recorded in the decisions; write it only in the completion report. (Do not leave rows in the source plan while not on the work branch or while the execution environment is not ready. Same as `중단` in Preparation step 1.)
+- For each answer received via AskUserQuestion, add the question·options·chosen result as one row to the **source work plan**'s `2. 결정 사항`. `단계` is `usecase-do`; if asked at a specific step, append the step ID, like `usecase-do · 02-03`. Instructions·corrections the user gives directly in conversation, not as answers to questions, also go into the same table as `usecase-do · 대화 지시`. (For the format, see the plan's `결정 · 이력 기록 규칙`.) At the end of `비고` of a conversation-instruction row, write the applicable scope `(이번 usecase-do만)` / `(이후 계속)`. Write it even if the source plan's rule block is older wording without the scope line. (This command does not update the rule block.) `일시` is when the answer was received. Do not edit or delete existing rows. Write entered account values as `(입력됨, 기록 안 함)`.
+  - If the source plan's tables are in an older format (3-column decisions, 2-column history, etc.), do not upgrade the format; write rows that match that table's header. Format upgrades are done by `workflow-plan-review` or `workflow-do`.
+  - If the source plan has no decision table, leave it in the usecase plan's `5. 작업 이력` in the single-cell format `결정: <질문> → <선택> (선택지: …)`.
+- Do not leave the real values of sensitive information such as account passwords in plans, run results, reports or file names.
+  - Read `ai-work/usecase-env/accounts.yaml` only to put values into tool arguments. Do not show or summarize its contents.
+  - Do not take passwords as input in the chat. If a value is missing, have the user fill in `accounts.yaml` themselves.
 
-## 상태 표기 · 진행률 규칙
+## Status marks · progress rules
 
-계획서 안의 `표기 규칙` 블록과 같다.
+Same as the `표기 규칙` block inside the plan.
 
-| 표기 | 의미 |
+| Mark | Meaning |
 |------|------|
-| `[ ]` | 작업항목 (대기 / 미실행) |
-| `[~]` | 진행중 |
-| `[V]` | 작업완료 (검증 통과) |
-| `[X]` | 실패 (기대결과 불일치 또는 실행 오류) |
+| `[ ]` | Work item (`대기` / `미실행` — waiting / not run) |
+| `[~]` | In progress |
+| `[V]` | Done (verification passed) |
+| `[X]` | Failed (mismatch with the expected result, or execution error) |
 
-- **전체진행률** = `[V]` 단계 수 ÷ 전체 단계 수 × 100 (소수점 버림). `[X]`는 분자에 넣지 않는다. 일부 UC만 실행해도 분모는 문서의 전체 단계 수다.
-- **진행률 바** = 10칸. 10%당 `■` 1칸(버림), 나머지는 `□`
-- **작업상태**는 백분율이 아니라 개수로 판단한다: 대기(`[V]`·`[~]`·`[X]` 모두 0개) / 완료(모든 단계 `[V]`) / 진행(그 외)
-  - 실행이 끝났는데 완료가 아니면 `진행 (실패 N건, 미실행 M건)`처럼 사유를 덧붙인다. 실패나 미실행이 남아 있으면 `완료`라고 쓰지 않는다.
-- UC 제목의 상태/진행률도 같은 규칙으로 갱신한다. (분모는 그 UC의 단계 수)
-- **진행 표시 확인**: Bash 도구로 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" --fix "<계획서 경로>"`를 실행한다. Bash 도구가 없으면 PowerShell로 `[Console]::OutputEncoding = [Text.Encoding]::UTF8; powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" --fix "<계획서 경로>"`를 실행한다. (PowerShell에서 `bash`를 바로 부르지 않는다. WSL bash가 잡힐 수 있다. 앞의 `[Console]::OutputEncoding` 설정은 래퍼의 UTF-8 출력(한글)을 바깥 PowerShell이 cp949로 읽어 깨뜨리지 않게 한다. 경로가 치환되지 않은 변수 그대로면 `$env:CLAUDE_PLUGIN_ROOT`, 그것도 비어 있으면 이 문서가 있는 플러그인 경로를 쓴다) 래퍼가 127(`bash 없음`)로 끝나거나 래퍼를 실행하지 못하면(실행 정책 차단 등. 완료 보고에 `run-bash.ps1 실행 불가 — <오류 요지>`로 적는다) 스크립트를 실행할 수 없는 것으로 본다. 스크립트가 체크 표기를 세어 진행률·진행률 바·UC(작업계획서는 Phase) 제목의 상태 중 다른 곳을 직접 고치고, 고친 곳을 `적힌 값 → 맞는 값`으로 출력한다. (`진행 표시 일치`면 고친 곳 없음) usecase 계획서와 원본 작업계획서 모두에 쓴다.
-  - usecase 계획서의 작업상태는 스크립트가 고치지 않고 출력만 한다. 사유(`(실패 N건, 미실행 M건)`)를 붙여 직접 고친다. 원본 작업계획서의 작업상태는 스크립트가 고친다.
-  - 스크립트가 파일을 고쳤으면, 다음에 Edit 도구로 그 파일을 고치기 전에 Read로 몇 줄(`limit`)만 다시 읽는다. (Edit 도구는 밖에서 바뀐 파일을 다시 읽어야 고칠 수 있다)
-  - 스크립트를 실행할 수 없으면 위 규칙대로 직접 센다.
+- **전체진행률** (overall progress) = number of `[V]` steps ÷ total number of steps × 100 (round down). `[X]` is not counted in the numerator. Even if only some UCs are run, the denominator is the total number of steps in the document.
+- **Progress bar** = 10 cells. One `■` per 10% (round down), the rest `□`
+- **작업상태** is judged by counts, not by percentage: `대기` (`[V]`·`[~]`·`[X]` all 0) / `완료` (all steps `[V]`) / `진행` (otherwise)
+  - If the run is over but it is not complete, append the reason, like `진행 (실패 N건, 미실행 M건)`. If failures or not-run steps remain, do not write `완료`.
+- Update the status/progress in UC headings by the same rules. (The denominator is that UC's number of steps.)
+- **Progress display check** (`진행 표시 확인`): run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" --fix "<계획서 경로>"` with the Bash tool. Without the Bash tool, run `[Console]::OutputEncoding = [Text.Encoding]::UTF8; powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" --fix "<계획서 경로>"` in PowerShell. (Do not call `bash` directly from PowerShell; WSL bash may be picked up. The `[Console]::OutputEncoding` prefix keeps the outer PowerShell from reading the wrapper's UTF-8 output (Korean) as cp949 and garbling it. If the path is left as an unexpanded variable, use `$env:CLAUDE_PLUGIN_ROOT`; if that is empty too, use the plugin path containing this document.) If the wrapper exits with 127 (`bash 없음`) or the wrapper cannot be run (execution policy blocked, etc.; write `run-bash.ps1 실행 불가 — <오류 요지>` in the completion report), treat the script as unavailable. The script counts the checkbox marks, directly fixes whichever of the progress, the progress bar, and the UC (for a work plan, Phase) heading status differ, and prints each fix as `적힌 값 → 맞는 값`. (`진행 표시 일치` means nothing was fixed.) Use it on both the usecase plan and the source work plan.
+  - The script does not fix the usecase plan's 작업상태; it only prints it. Fix it yourself, adding the reason (`(실패 N건, 미실행 M건)`). The script does fix the source work plan's 작업상태.
+  - If the script edited a file, before you next edit that file with the Edit tool, re-read only a few lines with Read (`limit`). (The Edit tool can only edit a file changed from outside after re-reading it.)
+  - If the script cannot be run, count by hand per the rules above.
 
-## 처리 절차
+## Procedure
 
-### 1. 준비
-1. usecase 계획서를 읽고 환경(예전 형식은 Base URL), 사전 조건, 실행 대상 UC를 확인한다.
-   - **작업 브랜치 확인** — 원본 작업계획서의 `작업 브랜치`가 기준이다. (원본 계획서를 읽을 수 없을 때만 usecase 계획서의 값을 쓴다)
-     - usecase 계획서의 `작업 브랜치`가 원본 계획서와 다르면 원본 계획서 값으로 고치고 `5. 작업 이력`에 남긴다. 이 수정은 아래 현재 브랜치 확인을 마친 뒤(`중단`이 아닐 때) 한다.
-     - git 저장소가 아니거나 `작업 브랜치`가 `해당 없음`으로 시작하면(`해당 없음 (detached HEAD)` 포함) 건너뛴다.
-     - 현재 브랜치(`git branch --show-current`)가 작업 브랜치와 다르면(출력이 비어 있는 detached HEAD 포함) 서버가 다른 코드로 떠 있을 수 있다. 브랜치를 직접 바꾸지 않고 AskUserQuestion으로 묻는다. 선택지:
-       - `중단 (Recommended)`: 작업 브랜치로 바꾸고 서버를 다시 띄운 뒤 재실행하도록 안내한다.
-       - `현재 브랜치로 계속`: `4. 실행 결과` 비고에 `브랜치 불일치: <현재 브랜치>`를 적는다. 이 실행 결과로는 원본 계획서 항목을 `[V]`로 반영하지 않는다.
-     - 답은 원본 작업계획서 `2. 결정 사항`에 `usecase-do · 브랜치`로 기록한다. `중단`이면 기록하지 않고 문서를 고치지 않은 채 끝낸다. (작업 브랜치가 아닌 곳에서 기록하면 그 행이 엉뚱한 브랜치에 미커밋으로 남는다)
-   - **준비 중 중단** — 준비(1~9번)의 다른 질문(선행 UC, `accounts.yaml`, 서버 기동 등)에서 `중단`을 고르거나 준비 중에 멈추면, 그때까지 이 커맨드가 고친 문서(원본 작업계획서의 결정 행, usecase 계획서, 전용 무시 파일)를 종료 처리 8의 규칙대로 커밋하고 끝낸다.
-     - 준비 5번에서 이번 실행이 서비스를 띄웠으면(다른 서비스가 시간 초과로 응답하지 않아 멈춘 경우 포함) 커밋 전에 종료 처리 2의 서버 끄기 규칙(대화형이면 묻고 비대화형이면 끈다, 끄는 방법)을 거친다. 이번 실행이 띄우지 않은 서버는 대상이 아니다. (띄운 서버가 남으면 `claude -p` 같은 실행이 끝나지 않는다)
-     - 커밋 전에 종료 처리 7의 1.5.0 전 커밋 예외 줄 교체를 한다. (원본 작업계획서를 고쳤을 때만. 예전 줄은 "미커밋 변경이 섞이면 묻는다"인데 커밋은 새 규칙대로 묻지 않으므로, 줄과 동작이 어긋나지 않게 한다) 종료 처리 7의 다른 일(반영, `usecase` 요약 행)은 하지 않는다.
-     - 스테이징 대상은 종료 처리 8과 같다. 이번에 고친 문서와, 이번에 고치지 않았어도 미추적이거나 수정 상태인 전용 무시 파일이다. 고친 문서가 하나도 없으면 커밋하지 않는다. (전용 무시 파일만 남아 있으면 다음 실행의 종료 처리 8이 커밋한다)
-     - 제목은 종료 처리 8의 형식에서 설명을 `usecase 실행 준비 중단 기록 (<사유>)`로 쓴다. (커밋하지 않고 끝내면 다음 실행이 그 기록을 실행 전 변경으로 잘못 알린다)
-   - **실행 전 미커밋 변경 확인** — git 저장소이면 이 커맨드가 문서를 하나라도 고치기 전에(위 브랜치 확인에서 usecase 계획서의 `작업 브랜치`를 고치는 것보다도 먼저) `git status --short -- <usecase 계획서> <원본 작업계획서> ai-work/usecase-env/.gitignore ai-work/usecases/.gitignore`(원본 계획서가 로드맵 업무 계획서면 그 로드맵 README도)를 실행해 결과를 적어 둔다. 종료 처리 8에서 커밋할 수 있는 파일 전부다. 종료 처리 8의 커밋에서 쓴다. (이 커맨드가 더하는 무시 줄은 루트 `.gitignore`가 아니라 전용 무시 파일에만 쓴다. 아래 준비 4·7번)
-   - **선행 UC** — UC ID가 주어져 일부만 실행할 때, 실행 대상 UC의 `선행:` 줄을 읽는다. (줄이 없거나 `없음`이면 건너뛴다) 선행 UC(그 UC의 선행까지 거슬러 올라가 모두)가 실행 대상에 없으면 AskUserQuestion으로 묻는다. 질문 본문에 UC마다 선행 UC와 필요한 상태, `1. 사전 조건`의 테스트 데이터 설명을 적는다. 선택지:
-     - `선행 UC도 함께 실행 (Recommended)`: 선행 UC를 실행 대상에 넣는다. (실행은 문서에 나온 UC 순서대로다. 아래 되돌리기 어려운 단계와 계정 역할도 넣은 UC까지 포함해 모은다)
-     - `지정한 UC만 실행`: 필요한 상태가 이미 만들어져 있을 때다. `4. 실행 결과` 비고에 `선행 <UC ID> 실행 안 함`을 적는다.
+### 1. Preparation
+1. Read the usecase plan and check the environment (Base URL in the old format), the preconditions, and the UCs to run.
+   - **Work-branch check** (`작업 브랜치 확인`) — the source work plan's `작업 브랜치` is the reference. (Use the usecase plan's value only when the source plan cannot be read.)
+     - If the usecase plan's `작업 브랜치` differs from the source plan, fix it to the source plan's value and record it in `5. 작업 이력`. Make this fix after the current-branch check below is done (when it is not `중단`).
+     - Skip if this is not a git repository or `작업 브랜치` starts with `해당 없음` (including `해당 없음 (detached HEAD)`).
+     - If the current branch (`git branch --show-current`) differs from the work branch (including detached HEAD, where the output is empty), the server may be running different code. Do not switch branches yourself; ask with AskUserQuestion. Options:
+       - `중단 (Recommended)`: tell the user to switch to the work branch, restart the server, and run again.
+       - `현재 브랜치로 계속`: write `브랜치 불일치: <현재 브랜치>` in the note of `4. 실행 결과`. Items of the source plan are not reflected as `[V]` from this run's results.
+     - Record the answer in the source work plan's `2. 결정 사항` as `usecase-do · 브랜치`. If `중단`, do not record it; end without editing any document. (A row recorded off the work branch would stay uncommitted on the wrong branch.)
+   - **Stop during preparation** (`준비 중 중단`) — if `중단` is chosen in another preparation question (steps 1–9: prerequisite UCs, `accounts.yaml`, server start, etc.) or preparation stops, commit the documents this command has edited so far (decision rows of the source work plan, the usecase plan, dedicated ignore files) by the rules of wrap-up item 8, and end.
+     - If this run started services in Preparation step 5 (including when it stopped because another service timed out without responding), go through the server shutdown rules of wrap-up item 2 (ask if interactive, shut down if non-interactive; how to shut down) before committing. Servers this run did not start are not covered. (If a started server is left running, a run like `claude -p` does not end.)
+     - Before committing, do the pre-1.5.0 commit-exception line replacement of wrap-up item 7. (Only if the source work plan was edited. The old line is "미커밋 변경이 섞이면 묻는다", but under the new rule commits do not ask, so keep the line and the behavior consistent.) Do not do the other parts of wrap-up item 7 (reflection, the `usecase` summary row).
+     - Staging targets are the same as wrap-up item 8: the documents edited this time, plus dedicated ignore files that are untracked or modified even if not edited this time. If no document was edited, do not commit. (If only dedicated ignore files remain, wrap-up item 8 of the next run commits them.)
+     - For the subject, use the format of wrap-up item 8 with the description `usecase 실행 준비 중단 기록 (<사유>)`. (If you end without committing, the next run wrongly reports that record as pre-run changes.)
+   - **Pre-run uncommitted-change check** (`실행 전 미커밋 변경 확인`) — in a git repository, before this command edits any document (even before fixing the usecase plan's `작업 브랜치` in the branch check above), run `git status --short -- <usecase 계획서> <원본 작업계획서> ai-work/usecase-env/.gitignore ai-work/usecases/.gitignore` (plus that roadmap README if the source plan is a roadmap task plan) and note the result. These are all the files wrap-up item 8 may commit. It is used in the commit of wrap-up item 8. (The ignore lines this command adds go only into the dedicated ignore files, not the root `.gitignore`. Preparation steps 3·7 below.)
+   - **Prerequisite UCs** (`선행 UC`) — when UC IDs are given and only some run, read the `선행:` line of each UC to run. (Skip if there is no such line or it is `없음`.) If prerequisite UCs (going back through their prerequisites, all of them) are not in the run targets, ask with AskUserQuestion. In the question text, write for each UC its prerequisite UCs and the required state, and the test-data description of `1. 사전 조건`. Options:
+     - `선행 UC도 함께 실행 (Recommended)`: add the prerequisite UCs to the run targets. (Execution follows the UC order in the document. The hard-to-undo steps and account roles below are also collected including the added UCs.)
+     - `지정한 UC만 실행`: when the required state already exists. Write `선행 <UC ID> 실행 안 함` in the note of `4. 실행 결과`.
      - `중단`
-     - 답은 `usecase-do · 준비`로 기록한다. AskUserQuestion을 쓸 수 없으면 선행 UC를 함께 실행한다.
-     - **정리 UC만 실행할 때**: 실행 대상이 유형 `정리`인 UC뿐이면(앞 실행이 남긴 테스트 데이터를 지우려는 경우) `지정한 UC만 실행`을 첫 번째에 두고 `(Recommended)`를 붙인다. 질문 본문에 선행 UC를 다시 실행하면 같은 테스트 데이터를 다시 만들다 실패하거나(같은 이메일 재등록 등) 지울 데이터를 다시 남긴다는 것을 적는다. AskUserQuestion을 쓸 수 없으면 지정한 UC만 실행한다.
-   - **딸린 정리 UC** — UC ID가 주어져 일부만 실행할 때, 실행 대상 UC(위에서 함께 넣은 선행 UC 포함)를 `선행:`으로 쓰는 유형 `정리` UC가 실행 대상에 없으면, 그 정리 UC도 함께 실행할지 묻는다. 빼면 이번 실행이 만든 테스트 데이터가 남아 다음 실행이 막힐 수 있다. (`1. 사전 조건`의 테스트 데이터) 선행 UC 질문이 있으면 같은 질문 호출에서 질문을 하나 더 두어 묻는다. 질문 본문에 정리 UC와 그것이 지우는 데이터를 적는다. 선택지: `정리 UC도 함께 실행 (Recommended)` / `지정한 UC만 실행 (테스트 데이터가 남는다)`. 넣은 정리 UC의 되돌리기 어려운 단계는 아래 `되돌리기 어려운 단계`에서 함께 묻는다. 답은 `usecase-do · 준비`로 기록한다. AskUserQuestion을 쓸 수 없으면 함께 실행한다.
-   - **되돌리기 어려운 단계** — 실행 대상 UC에서 `값 / 기대결과` 칸에 `(되돌리기 어려움)`이 붙은 단계를 모아, 실행할지 실행 전에 한 번에 묻는다. 실행 중에 단계마다 멈추고 agent를 다시 띄우지 않기 위해서다.
-     - AskUserQuestion으로 묻는다. 질문 본문에 실행 환경 이름과 각 단계가 일으키는 효과(삭제·발송 등)를 적는다. 테스트 데이터인지는 실행 환경을 아는 사용자가 판단하므로 추천은 붙이지 않는다.
-       - 예외: 유형이 `정리`인 UC(`workflow-usecase-plan`의 `테스트 데이터 정리`)의 단계는 이 문서의 UC가 만든 일회용 테스트 데이터를 지우는 것이므로 그 선택지에 `(Recommended)`를 붙이고(두 선택지로 물으면 `실행`을 첫 번째에 둔다), 질문 본문에 `<단계 ID>는 <만든 UC>가 만든 테스트 데이터 정리`라고 적는다. 실행하지 않아도 정리 UC만 미실행으로 남고 검증 UC의 반영에는 영향이 없다는 것도 적는다. 검증 UC 안의 단계와 섞여 multiSelect로 물어도 정리 단계에만 붙인다.
-       - 표시된 단계가 2개 이상이면 `multiSelect: true`로 묻고, 선택지는 단계마다 `<단계 ID> <액션> <대상> 실행`이다. 4개가 넘으면 질문을 나누되, 한 질문에 단계가 하나만 남지 않게 나눈다. (예: 5개면 3개 + 2개)
-       - 표시된 단계가 1개면 `multiSelect` 없이 `<단계 ID> <액션> <대상> 실행` / `실행하지 않음` 두 선택지로 묻는다. (선택지는 2개 이상이어야 한다)
-       - 대상이 `-`인 `dialog` 단계는 선택지에 확인 창을 띄우는 앞 단계의 액션·대상을 적는다. (예: `06-15 삭제 확인 창 accept (06-14 click button "삭제") 실행`)
-     - 고른 단계는 `실행 승인된 단계`, 고르지 않은 단계는 `실행하지 않을 단계`로 2단계에 넘긴다. `실행하지 않을 단계`가 있는 UC는 2단계에서 시작하지 않는다. (2단계 `실행하지 않을 단계가 있는 UC`) 답은 원본 작업계획서 `2. 결정 사항`에 `usecase-do · 준비`로, `선택`에 고른 단계 ID를 쓴다. (하나도 고르지 않았으면 `없음`)
-     - 표시가 없는데 실행하다가 되돌리기 어려운 동작으로 보이는 단계는 지금처럼 그 단계에서 멈추고 묻는다. (usecase-runner의 `확인 필요`)
-     - AskUserQuestion을 쓸 수 없으면 표시된 단계는 모두 `실행하지 않을 단계`로 넘긴다. 단, 유형이 `정리`인 UC의 단계는 `실행 승인된 단계`로 넘긴다. 이 문서의 UC가 만든 일회용 테스트 데이터만 지우는 단계이고(`workflow-usecase-plan`의 `테스트 데이터 정리`), 실행하지 않으면 그 데이터가 남아 다음 실행이 막힌다. (위 예외에서 질문할 때 추천하는 것과 같다) 결정 사항 기록은 절대 규칙의 `비대화형 대체 동작`대로 한다.
-2. Playwright MCP 도구를 쓸 수 있는지 확인한다. 도구가 이름만 보이고 아직 불러오지 않은(deferred) 상태면 ToolSearch로 불러온 뒤 판단한다. (예: `select:<prefix>browser_navigate,<prefix>browser_resize,<prefix>browser_close,…`처럼 메인이 쓸 도구를 한 번에. 직접 실행이면 단계에 쓰이는 도구도 함께) 불러와도 쓸 수 없으면 중단한다.
-3. 실행 환경과 계정을 준비한다. usecase 계획서 상단 표에 `환경` 행이 있으면 새 형식, `Base URL` 행이 있으면 예전 형식이다.
-   - **새 형식**
-     - `ai-work/usecase-env/environment.yaml`을 읽고, `environment.local.yaml`이 있으면 같은 키의 값을 덮어쓴다. 목록(`services`, `login.steps`, `evidence.mask`)은 통째로 바꾼다. `environment.yaml`이 없으면 `/workflow:workflow-usecase-plan`으로 먼저 만들라고 알리고 중단한다.
-     - 문서의 `환경` 값에 해당하는 환경의 `web`·`api`·`services`를 쓴다. 그 환경이 없으면 AskUserQuestion으로 어느 환경을 쓸지 묻는다.
-     - 그 환경의 `evidence`(없으면 `screenshot: on`, `mask` 없음)를 증적 설정으로 정해 `usecase-runner`에 넘긴다. (`usecase-runner`의 `증적 캡처`) `environment.local.yaml`이 공용 값보다 약하게 바꿨으면(`off`를 `on`으로, `mask`를 줄이거나 비움) 그대로 쓰되 완료 보고에 `증적 설정을 개인 파일이 덮어씀 — <키>`를 적는다.
-     - 두 개인 파일(`environment.local.yaml`, `accounts.yaml`)이 git에서 무시되는지 `git check-ignore -q <파일>`로 확인한다. 무시되지 않으면 `ai-work/usecase-env/.gitignore`(전용 무시 파일, 없으면 만든다)에 그 파일 이름(`environment.local.yaml`, `accounts.yaml`) 중 아직 없는 줄을 추가한다. 저장소 루트의 `.gitignore`는 고치지 않는다. (7번의 증적 제외 줄과 같이 "검증만 한다" 규칙의 예외다)
-     - **이미 git이 추적하는 파일**: 이어서 두 파일마다 `git ls-files --error-unmatch -- <파일>`로 추적 여부를 본다. 성공하면 무시 줄이 효과가 없어, 채운 값이 `git commit -a` 등에 그대로 들어간다. 추적 해제(`git rm --cached`)는 직접 하지 않는다. (커밋하면 다른 사람이 pull할 때 그 사람의 파일이 지워진다)
-       - `accounts.yaml`이 추적 중이고 아래 계정 확인이 필요하면(모은 역할이 있으면) 계정 값을 읽거나 뼈대를 만들기 전에 AskUserQuestion으로 묻는다. 질문 본문에 추적 중이라는 것, 해제 명령 `git rm --cached -- ai-work/usecase-env/accounts.yaml` 후 커밋(팀원은 pull 전에 자기 파일을 백업), 실제 값이 커밋된 적이 있으면 그 계정의 비밀번호를 바꿔야 한다는 것(`git log --oneline -- <파일>`로 확인)을 적는다. 선택지: `중단 — 추적을 해제한 뒤 다시 실행 (Recommended)` / `이번만 계속 (값이 커밋되지 않게 직접 주의)`. 답은 `usecase-do · 준비`로 기록한다.
-       - `environment.local.yaml`만 추적 중이면 묻지 않고 완료 보고에 같은 해제 안내를 적는다. (계정 값이 아니다)
-     - 계정: 실행 대상 UC의 `계정 역할`(UC에 없으면 `1. 사전 조건`의 계정 역할), `login` 단계의 역할, 단계에 쓰인 `{account.<역할>.id}`·`{account.<역할>.password}`의 역할을 모은다. `없음`·`-`는 역할이 아니다. 모은 역할이 하나도 없으면 `accounts.yaml` 확인을 건너뛴다. 있으면 `accounts.yaml`에서 `<환경>.<역할>.id`·`password`가 채워졌는지 확인한다.
-       - 파일이 없으면 위 git 무시 확인을 마친 뒤, 필요한 역할 키와 `<채워 넣기>`만 있는 뼈대를 만든다. 파일 첫 줄에 `# 커밋 금지. 테스트 전용 계정만 쓴다.` 주석을 넣고, 역할 키마다 `environment.yaml`의 `accounts`에 적힌 그 역할의 설명을 주석으로 옮긴다.
-       - 비어 있거나 `<채워 넣기>`인 값이 있으면 AskUserQuestion으로 묻는다. 질문 본문에 채울 파일 경로와 역할 키(값은 쓰지 않는다)를 적는다. 선택지: `accounts.yaml을 채웠음, 계속 (Recommended)` / `중단`. 계속을 골랐는데도 비어 있으면 다시 묻지 않고 중단한다. 답은 `usecase-do · 준비`로 기록한다.
-   - **예전 형식**
-     - `${환경변수명}`은 셸에서 조회한다. (Bash: `printenv 이름` / PowerShell: `$env:이름`) 값이 비어 있으면 어떻게 할지 AskUserQuestion으로 확인한다.
-     - `(실행 시 입력)`은 실행 전에 사용자에게 값을 묻는다.
-     - 완료 보고에 새 형식(실행 환경 설정 파일)으로 다시 작성하기를 권한다.
-4. 실행 시각을 조회한다. 이 값은 증적 디렉토리 이름, `4. 실행 결과` 행, 처음 고치는 `최종 갱신`에 쓴다. 그 밖에는 AskUserQuestion으로 답을 받을 때마다(결정 사항 `일시`)와 UC가 끝날 때마다(`최종 갱신`) 다시 조회한다.
+     - Record the answer as `usecase-do · 준비`. If AskUserQuestion is unavailable, run the prerequisite UCs together.
+     - **When running only cleanup UCs** (`정리 UC만 실행할 때`): if the run targets are only UCs of type `정리` (to delete test data left by an earlier run), put `지정한 UC만 실행` first with `(Recommended)`. In the question text, write that re-running the prerequisite UCs would fail while recreating the same test data (re-registering the same email, etc.) or would leave the data to delete again. If AskUserQuestion is unavailable, run only the specified UCs.
+   - **Attached cleanup UCs** (`딸린 정리 UC`) — when UC IDs are given and only some run, if a UC of type `정리` that has a run-target UC (including prerequisite UCs added above) in its `선행:` is not in the run targets, ask whether to run that cleanup UC too. If it is left out, the test data this run creates remains and may block the next run. (The test data of `1. 사전 조건`.) If there is a prerequisite-UC question, ask it as one more question in the same question call. In the question text, write the cleanup UC and the data it deletes. Options: `정리 UC도 함께 실행 (Recommended)` / `지정한 UC만 실행 (테스트 데이터가 남는다)`. Hard-to-undo steps of added cleanup UCs are asked together in `Hard-to-undo steps` below. Record the answer as `usecase-do · 준비`. If AskUserQuestion is unavailable, run them together.
+   - **Hard-to-undo steps** (`되돌리기 어려운 단계`) — collect the steps in the run-target UCs whose `값 / 기대결과` cell has `(되돌리기 어려움)`, and ask once, before running, whether to run them. This avoids stopping at each step during the run and relaunching the agent.
+     - Ask with AskUserQuestion. In the question text, write the execution environment name and the effect each step causes (deletion·sending, etc.). Whether it is test data is judged by the user, who knows the environment, so add no recommendation.
+       - Exception: steps of UCs of type `정리` (`workflow-usecase-plan`'s `테스트 데이터 정리` (test data cleanup)) delete single-use test data made by this document's UCs, so add `(Recommended)` to that option (when asking with two options, put `실행` first), and write `<단계 ID>는 <만든 UC>가 만든 테스트 데이터 정리` in the question text. Also write that if it is not run, only the cleanup UC is left not run, with no effect on reflecting the verification UCs. Even when mixed with steps of verification UCs in a multiSelect question, add it only to the cleanup steps.
+       - If 2 or more steps are marked, ask with `multiSelect: true`; the options are `<단계 ID> <액션> <대상> 실행`, one per step. If there are more than 4, split into several questions, but so that no question is left with a single step. (E.g. 5 → 3 + 2)
+       - If 1 step is marked, ask without `multiSelect`, with the two options `<단계 ID> <액션> <대상> 실행` / `실행하지 않음`. (There must be at least 2 options.)
+       - For a `dialog` step whose target is `-`, write in the option the action·target of the previous step that opens the confirmation dialog. (E.g. `06-15 삭제 확인 창 accept (06-14 click button "삭제") 실행`)
+     - Pass the chosen steps to step 2 as `실행 승인된 단계` (approved steps), and the unchosen steps as `실행하지 않을 단계` (steps not to run). UCs that have `실행하지 않을 단계` are not started in step 2. (Step 2's `실행하지 않을 단계가 있는 UC` (UCs with steps not to run)) Record the answer in the source work plan's `2. 결정 사항` as `usecase-do · 준비`, with the chosen step IDs in `선택`. (`없음` if none was chosen.)
+     - A step that is not marked but looks like a hard-to-undo action during the run stops at that step and asks, as before. (usecase-runner's `확인 필요`)
+     - If AskUserQuestion is unavailable, pass all marked steps as `실행하지 않을 단계`. However, steps of UCs of type `정리` are passed as `실행 승인된 단계`. They only delete single-use test data made by this document's UCs (`workflow-usecase-plan`'s `테스트 데이터 정리`), and if they are not run, that data remains and blocks the next run. (Same as what the exception above recommends when asking.) Record decisions per `Non-interactive fallback` in the absolute rules.
+2. Check that the Playwright MCP tools are available. If a tool shows only its name and is not loaded yet (deferred), load it with ToolSearch before judging. (E.g. load the tools the main conversation will use in one go, like `select:<prefix>browser_navigate,<prefix>browser_resize,<prefix>browser_close,…`; for direct execution, also the tools used by the steps.) If they still cannot be used after loading, stop.
+3. Prepare the execution environment and accounts. If the usecase plan's header table has an `환경` row, it is the new format; if it has a `Base URL` row, the old format.
+   - **New format**
+     - Read `ai-work/usecase-env/environment.yaml`, and if `environment.local.yaml` exists, override the values of the same keys with it. Lists (`services`, `login.steps`, `evidence.mask`) are replaced whole. If `environment.yaml` does not exist, tell the user to create it first with `/workflow:workflow-usecase-plan`, and stop.
+     - Use the `web`·`api`·`services` of the environment matching the document's `환경` value. If that environment does not exist, ask with AskUserQuestion which environment to use.
+     - Set that environment's `evidence` (if absent, `screenshot: on`, no `mask`) as the evidence settings and pass them to `usecase-runner`. (`usecase-runner`'s `증적 캡처` (evidence capture)) If `environment.local.yaml` weakened the shared values (changing `on` to `off`, reducing or emptying `mask`), use them as they are, but write `증적 설정을 개인 파일이 덮어씀 — <키>` in the completion report.
+     - Check with `git check-ignore -q <파일>` whether the two personal files (`environment.local.yaml`, `accounts.yaml`) are ignored by git. If not, add to `ai-work/usecase-env/.gitignore` (the dedicated ignore file; create it if missing) whichever of those file names (`environment.local.yaml`, `accounts.yaml`) is not there yet. Do not edit the `.gitignore` at the repository root. (Like the evidence-exclusion line of step 7, this is an exception to the "only verifies" rule.)
+     - **Files already tracked by git** (`이미 git이 추적하는 파일`): next, for each of the two files, check whether it is tracked with `git ls-files --error-unmatch -- <파일>`. If that succeeds, the ignore line has no effect, and filled-in values go straight into `git commit -a` and the like. Do not untrack it (`git rm --cached`) yourself. (Once committed, the file of anyone else who pulls gets deleted.)
+       - If `accounts.yaml` is tracked and the account check below is needed (there are collected roles), ask with AskUserQuestion before reading account values or creating the skeleton. In the question text, write that it is tracked; the untrack command `git rm --cached -- ai-work/usecase-env/accounts.yaml` followed by a commit (teammates back up their own file before pulling); and that if real values were ever committed, those accounts' passwords must be changed (check with `git log --oneline -- <파일>`). Options: `중단 — 추적을 해제한 뒤 다시 실행 (Recommended)` / `이번만 계속 (값이 커밋되지 않게 직접 주의)`. Record the answer as `usecase-do · 준비`.
+       - If only `environment.local.yaml` is tracked, do not ask; write the same untrack guidance in the completion report. (It does not hold account values.)
+     - Accounts: collect the roles from the run-target UCs' `계정 역할` (if the UC has none, the account roles of `1. 사전 조건`), the roles of `login` steps, and the roles of `{account.<역할>.id}`·`{account.<역할>.password}` used in steps. `없음`·`-` are not roles. If no roles were collected, skip the `accounts.yaml` check. Otherwise, check in `accounts.yaml` that `<환경>.<역할>.id`·`password` are filled in.
+       - If the file does not exist, after finishing the git ignore check above, create a skeleton with only the needed role keys and `<채워 넣기>`. Put the comment `# 커밋 금지. 테스트 전용 계정만 쓴다.` on the first line, and for each role key copy that role's description from `accounts` in `environment.yaml` as a comment.
+       - If any value is empty or `<채워 넣기>`, ask with AskUserQuestion. In the question text, write the path of the file to fill and the role keys (not the values). Options: `accounts.yaml을 채웠음, 계속 (Recommended)` / `중단`. If continue was chosen but it is still empty, stop without asking again. Record the answer as `usecase-do · 준비`.
+   - **Old format**
+     - Look up `${환경변수명}` in the shell. (Bash: `printenv 이름` / PowerShell: `$env:이름`) If the value is empty, confirm with AskUserQuestion what to do.
+     - For `(실행 시 입력)`, ask the user for the value before running.
+     - In the completion report, recommend rewriting it in the new format (execution environment config files).
+4. Look up the run time. This value is used for the evidence directory name, the `4. 실행 결과` row, and the first `최종 갱신` edit. Otherwise, look it up again each time an answer is received via AskUserQuestion (decision `일시`) and each time a UC ends (`최종 갱신`).
    - Bash: `date '+%y%m%d_%H%M%S %Y-%m-%d %H:%M:%S'`
    - PowerShell: `Get-Date -Format 'yyMMdd_HHmmss yyyy-MM-dd HH:mm:ss'`
-5. 서버가 떠 있는지 확인한다. (여기서 중단할 수 있으므로, 증적 디렉토리를 만들고 usecase 계획서를 고치는 7~9번보다 먼저 한다)
-   - **새 형식**: 문서의 `필요 서비스`마다 `health` URL을 Bash `curl -s -o /dev/null -w '%{http_code}' --max-time 5 <health URL>`로 확인한다. (Bash 도구가 없으면 PowerShell `curl.exe -s -o NUL -w '%{http_code}' --max-time 5 <health URL>`. `curl`이 아니라 `curl.exe`로 쓴다. Windows PowerShell 5.1의 `curl`은 `Invoke-WebRequest` 별칭이다) 응답 코드가 `000`이거나 5xx이면 떠 있지 않은 것으로 본다. 서비스에 `health`가 없으면 환경의 `web` URL로 같은 확인을 한다.
-     - 떠 있지 않은 서비스에 `start`가 있으면 AskUserQuestion으로 묻는다. 선택지: `기동 (Recommended)` / `직접 띄운 뒤 계속` / `중단`. `start`가 없으면 뒤의 두 개만 둔다. 답은 `usecase-do · 준비`로 기록한다.
-     - `기동`을 고르면 저장소 루트에서 `start` 명령을 백그라운드로 실행하고, `health`가 응답할 때까지 최대 3분 기다린다. 기동한 서버는 서비스 이름, 백그라운드 작업(셸 작업 ID 등 그 작업을 멈출 수 있는 값), PID(`health`가 응답한 뒤 그 포트를 듣는(LISTEN) 프로세스. Windows는 `netstat -ano`의 `LISTENING` 줄, 그 밖은 `lsof -ti tcp:<포트> -sTCP:LISTEN`. 그 포트에 연결한 클라이언트는 넣지 않는다)를 기억해 둔다. 종료 처리 2에서 끈다. 기동하기 전에 그 포트를 듣는 프로세스가 있는지도 같은 방법으로 확인해 둔다.
-     - 3분 안에 응답하지 않으면 띄운 백그라운드 작업을 멈춘다. 작업만 멈춰서는 자식 프로세스가 포트를 잡고 남을 수 있으므로, 그 포트를 듣는 프로세스가 있고 기동 전에는 없었으면 그 PID를 종료 처리 2의 끄는 명령으로 프로세스 트리째 끈다. (반쯤 뜬 프로세스가 남아 다음 기동이 포트 충돌로 실패하지 않게 한다) 끄지 못했으면 질문 본문에 PID와 함께 적는다. 이어서 실행 출력의 마지막 부분을 보여 주며 `다시 기동해 기다림` / `중단`으로 묻는다. 답은 `usecase-do · 준비`로 기록한다.
-     - 모두 떠 있으면 `browser_navigate`로 환경의 `web` URL에 접속되는지 확인한다. 서버가 응답하면 접속된 것이다. (루트 경로에 화면이 없어 404 페이지가 떠도 된다. 연결 거부·시간 초과일 때만 접속 실패로 본다) 접속 확인에서 생긴 console error는 첫 UC를 시작할 때 브라우저를 새로 열면서 사라지므로 따로 세지 않는다. (2단계 `UC마다 새 브라우저`)
-   - **예전 형식**: `browser_navigate`로 Base URL에 접속되는지 확인한다. 접속되지 않으면 AskUserQuestion으로 서버 기동 방법/대기 여부를 확인한다.
-6. 해상도는 여기서 맞추지 않는다. 계획서에 해상도가 있으면 2단계 `UC마다 새 브라우저`에서 UC마다 브라우저를 닫은 뒤 맞춘다. (첫 UC 앞에서도 브라우저를 닫으므로 여기서 맞춘 크기는 남지 않는다)
-7. 증적 디렉토리를 만든다. usecase 파일 경로에서 `.md`를 뺀 뒤 `_evidence/<실행 YYMMDD_HHMISS>/`를 붙인 경로다.
-   - 예: `ai-work/usecases/261121/153000_add_login_page.md` → `ai-work/usecases/261121/153000_add_login_page_evidence/261122_101500/`
-   - 증적은 git에 올리지 않는다. git 저장소이면 디렉토리를 만든 뒤 `git check-ignore -q <증적 디렉토리>`로 확인하고, 무시되지 않는 상태(종료 코드 1)이면 `ai-work/usecases/.gitignore`(전용 무시 파일, 없으면 만든다)에 `*_evidence/` 한 줄을 추가한다. 저장소 루트의 `.gitignore`는 고치지 않는다. (사용자가 고쳐 둔 루트 `.gitignore`와 섞이면 무시 줄을 커밋할 수 없기 때문이다. 이 한 줄 추가는 "검증만 한다" 규칙의 예외다)
-   - 계획서와 usecase 문서는 제외하지 않는다.
-8. 이전 실행 흔적을 초기화한다. (재실행 대비)
-   - 실행 대상 UC의 모든 단계를 `[ ]`로 되돌리고, 이전 실행에서 덧붙인 `→ 실제: ...`를 지운다.
-   - 실행 대상이 아닌 UC는 그대로 둔다. 다만 `[~]`가 남아 있으면(중단된 실행의 흔적) `[ ]`로 되돌린다.
-   - 이전 실행의 기록(`4. 실행 결과`, `6. 실패 상세`, 증적 디렉토리)은 지우지 않는다.
-9. `진행 표시 확인`으로 진행률·진행률 바·UC 제목을 고치고, 상단 표의 작업상태를 `진행`으로, `최종 갱신`을 실행 시각으로 바꾼다. (아직 `[~]`가 없어 스크립트가 작업상태를 `대기`로 낼 수 있다. 이 지적만은 따르지 않는다)
+5. Check whether the servers are up. (This can stop the run, so do it before steps 7–9, which create the evidence directory and edit the usecase plan.)
+   - **New format**: for each of the document's `필요 서비스`, check the `health` URL with Bash `curl -s -o /dev/null -w '%{http_code}' --max-time 5 <health URL>`. (Without the Bash tool, PowerShell `curl.exe -s -o NUL -w '%{http_code}' --max-time 5 <health URL>`. Write `curl.exe`, not `curl`; in Windows PowerShell 5.1, `curl` is an alias of `Invoke-WebRequest`.) A response code of `000` or 5xx means it is not up. If a service has no `health`, do the same check with the environment's `web` URL.
+     - If a service that is not up has `start`, ask with AskUserQuestion. Options: `기동 (Recommended)` / `직접 띄운 뒤 계속` / `중단`. If there is no `start`, offer only the last two. Record the answer as `usecase-do · 준비`.
+     - If `기동` is chosen, run the `start` command in the background from the repository root, and wait up to 3 minutes for `health` to respond. For each started server, remember the service name, the background job (a value that can stop that job, such as the shell job ID), and the PID (the process LISTENing on that port after `health` responds: on Windows the `LISTENING` line of `netstat -ano`, elsewhere `lsof -ti tcp:<포트> -sTCP:LISTEN`; do not include clients connected to that port). They are shut down in wrap-up item 2. Before starting, also check the same way whether a process is already listening on that port.
+     - If it does not respond within 3 minutes, stop the launched background job. Stopping the job alone may leave a child process holding the port, so if a process is listening on that port and none was before starting, shut down that PID together with its process tree using the shutdown command of wrap-up item 2. (So a half-started process does not remain and make the next start fail on a port conflict.) If it could not be shut down, write it with the PID in the question text. Then show the last part of the run output and ask with `다시 기동해 기다림` / `중단`. Record the answer as `usecase-do · 준비`.
+     - If all are up, check with `browser_navigate` that the environment's `web` URL can be reached. If the server responds, it is reached. (A 404 page because there is no screen at the root path is fine. Only connection refused·timeout count as a failure to reach it.) Console errors from this reachability check disappear when the browser is reopened at the start of the first UC, so do not count them. (Step 2's `UC마다 새 브라우저` (new browser per UC))
+   - **Old format**: check with `browser_navigate` that the Base URL can be reached. If not, confirm with AskUserQuestion how to start the server / whether to wait.
+6. Do not set the resolution here. If the plan has a resolution, set it in step 2's `UC마다 새 브라우저` after closing the browser for each UC. (The browser is closed before the first UC too, so a size set here would not remain.)
+7. Create the evidence directory. Its path is the usecase file path without `.md`, followed by `_evidence/<실행 YYMMDD_HHMISS>/`.
+   - E.g. `ai-work/usecases/261121/153000_add_login_page.md` → `ai-work/usecases/261121/153000_add_login_page_evidence/261122_101500/`
+   - Evidence is not put in git. In a git repository, after creating the directory, check with `git check-ignore -q <증적 디렉토리>`; if it is not ignored (exit code 1), add one line `*_evidence/` to `ai-work/usecases/.gitignore` (the dedicated ignore file; create it if missing). Do not edit the `.gitignore` at the repository root. (If it were mixed with the user's own edits to the root `.gitignore`, the ignore line could not be committed. Adding this one line is an exception to the "only verifies" rule.)
+   - Plans and usecase documents are not excluded.
+8. Reset the traces of previous runs. (For re-runs)
+   - Revert all steps of the run-target UCs to `[ ]`, and delete the `→ 실제: ...` appended by previous runs.
+   - Leave UCs that are not run targets as they are. But if `[~]` remains in them (a trace of an interrupted run), revert it to `[ ]`.
+   - Do not delete the records of previous runs (`4. 실행 결과`, `6. 실패 상세`, the evidence directory).
+9. Fix the progress·progress bar·UC headings with **Progress display check**, and set the header table's 작업상태 to `진행` and `최종 갱신` to the run time. (With no `[~]` yet, the script may report 작업상태 as `대기`. Ignore only this report.)
 
-### 2. 단계 실행 (문서에 나온 UC 순서대로, 단계 순서대로)
-UC는 번호 순서가 아니라 `3. Usecase`에 나온 순서대로 실행한다. (기존 문서 갱신으로 넣은 UC는 번호가 뒤여도 문서에서는 앞에 있을 수 있다) 단계 실행 규칙(요소 찾기, 액션별 도구, 결과 기록, 실패 처리)은 `${CLAUDE_PLUGIN_ROOT}/agents/usecase-runner.md`의 `단계 실행`·`실패 처리`·`UC를 마칠 때`에 있다. 실행 방법은 둘 중 하나다.
+### 2. Run steps (in the UC order shown in the document, step by step)
+Run UCs in the order they appear in `3. Usecase`, not in number order. (A UC added by Updating an existing document may have a later number but come earlier in the document.) The step-run rules (finding elements, tools per action, recording results, failure handling) are in `단계 실행` (step run)·`실패 처리` (failure handling)·`UC를 마칠 때` (when finishing a UC) of `${CLAUDE_PLUGIN_ROOT}/agents/usecase-runner.md`. There are two ways to run them.
 
-- **UC마다 새 브라우저** (두 방법 공통): UC를 시작하기 전에 메인이 `browser_close`로 브라우저를 닫는다. 다음 브라우저 도구가 새 브라우저(쿠키·storage·탭·라우트가 없는 로그아웃 상태)를 연다. 예외 없이 모든 UC에 한다. 앞 UC가 남긴 로그인 세션, 열어 둔 탭, 걸어 둔 라우트가 다음 UC의 결과를 바꾸지 않게 하기 위해서다. (세션 쿠키는 HttpOnly라 `browser_evaluate`로 지울 수 없다) `선행:` UC가 이어 주는 것은 서버의 데이터 상태뿐이다.
-  - 닫은 뒤 계획서에 해상도가 있으면 `browser_resize`로 맞춘다.
-  - 새 브라우저의 console error는 0건에서 시작한다. 그래서 각 UC의 `앞 UC 끝의 console error 수`는 0이고, UC가 끝날 때 조회한 error 수가 곧 그 UC의 것이다.
-  - 확인 창이 열려 있으면(앞 UC가 `확인 필요`로 끝나며 남긴 창) 먼저 `browser_handle_dialog`를 `accept: false`로 닫은 뒤 브라우저를 닫는다.
-  - 같은 UC를 `확인 필요` 뒤 이어서 실행할 때(아래 `지시대로 계속`·`다음 단계부터 계속`)는 새 UC를 시작하는 것이 아니므로 닫지 않는다. 그 UC의 로그인 상태와 화면에서 이어 가야 하기 때문이다.
+- **New browser per UC** (`UC마다 새 브라우저`) (both methods): before starting a UC, the main conversation closes the browser with `browser_close`. The next browser tool opens a new browser (logged out, with no cookies·storage·tabs·routes). Do this for every UC without exception. This keeps the login session, open tabs and routes left by an earlier UC from changing the result of the next UC. (Session cookies are HttpOnly and cannot be cleared with `browser_evaluate`.) What a `선행:` UC carries over is only the server's data state.
+  - After closing, if the plan has a resolution, set it with `browser_resize`.
+  - A new browser's console errors start at 0. So each UC's `앞 UC 끝의 console error 수` (console error count at the end of the previous UC) is 0, and the error count queried when the UC ends is that UC's own.
+  - If a confirmation dialog is open (left by a previous UC that ended with `확인 필요`), first close it with `browser_handle_dialog` with `accept: false`, then close the browser.
+  - When continuing the same UC after `확인 필요` (`지시대로 계속`·`다음 단계부터 계속` below), you are not starting a new UC, so do not close it. It must continue from that UC's login state and screen.
 
-- **agent에 맡기기** (추천): 다음을 모두 만족하면 UC마다 `usecase-runner` agent에 맡긴다. Playwright 응답(화면 구조)이 메인 대화에 쌓이지 않아 UC가 많아도 컨텍스트가 덜 찬다.
-  - 실행 대상 UC가 2개 이상이다. (1개면 agent를 띄우는 비용이 더 크고, 실패한 UC만 다시 돌릴 때는 질문이 많다)
-  - 새 형식 문서다. (예전 형식의 `(실행 시 입력)` 값을 agent에 넘기지 않기 위해서다)
-  - Agent 도구에 이 플러그인의 `usecase-runner` agent가 있다. (목록에 표시된 이름, 보통 `workflow:usecase-runner`)
-- **직접 실행**: 위에 해당하지 않으면 `${CLAUDE_PLUGIN_ROOT}/agents/usecase-runner.md`를 Read 해서 `단계 실행`·`실패 처리`·`UC를 마칠 때`를 메인에서 그대로 따른다. agent 입력의 스크린샷 경로 방식은 첫 UC에서 `미확인`으로 시작하고, 정해진 값을 이후 UC에 쓴다. (아래 `프롬프트`와 같다) agent의 `확인 필요`에 해당하는 경우는 그 자리에서 AskUserQuestion으로 묻는다. 추천·선택지와 답에 따른 처리는 아래 `확인 필요`와 같다. (agent를 새로 실행하는 대신 메인이 그 단계부터 이어 간다) 준비 1번에서 정한 `실행하지 않을 단계`는 `단계 실행`의 `실행하지 않을 단계` 규칙대로 다룬다. (`입력`·`돌려줄 것`·agent 전용 절대 규칙은 쓰지 않는다)
-- **실행하지 않을 단계가 있는 UC** (두 방법 공통): 준비 1번에서 `실행하지 않을 단계`로 정한 단계가 있는 UC는 시작하지 않는다. 모든 단계를 `[ ]`로 두고 `4. 실행 결과` 비고에 `<UC ID> 되돌리기 어려운 단계 미승인으로 실행 안 함`을 적는다. 앞부분만 실행하면 그 UC가 만든 테스트 데이터가 지워지지 않고 남아, `1. 사전 조건`의 테스트 데이터 상태가 깨지기 때문이다. 이 UC를 `선행:`으로 쓰는 UC는 아래 `선행 UC가 통과하지 못했을 때`로 다룬다.
-- **선행 UC가 통과하지 못했을 때** (두 방법 공통): UC가 끝났는데 통과가 아니고(`[X]`나 `[ ]`가 남음), 남은 실행 대상 중에 그 UC를 `선행:`으로 쓰는 UC가 있으면, 그 UC들을 실행하기 전에 AskUserQuestion으로 한 번 묻는다. 질문 본문에 선행 UC의 실패·미실행 단계와 그 UC에 딸린 UC를 적는다. 선택지는 `건너뜀` / `그래도 실행`이다.
-  - 추천: 선행 UC가 남겨야 할 상태를 만드는 단계가 실패했거나 실행되지 않았으면 `건너뜀`에, 상태는 만들어졌고 확인 단계만 실패했으면 `그래도 실행`에 `(Recommended)`를 붙인다. 판단이 서지 않으면 `건너뜀`에 붙인다.
-  - `건너뜀`: 딸린 UC(그 UC를 선행으로 쓰는 UC까지 모두)를 실행하지 않고 `[ ]`로 둔다. `4. 실행 결과` 비고에 `UC-03 선행 UC-01 미통과로 실행 안 함`처럼 적는다.
-  - 답은 원본 작업계획서 `2. 결정 사항`에 `usecase-do · <선행 UC ID>`로 기록한다. AskUserQuestion을 쓸 수 없으면 건너뛴다.
-  - **정리 UC는 묻지 않고 실행한다**: 딸린 UC가 유형 `정리`이고 삭제 단계에 대상 UC 표시(`(UC-01 데이터)`, `workflow-usecase-plan`의 `테스트 데이터 정리`)가 있으면 이 질문에 넣지 않고, `건너뜀`을 골라도 실행한다. 선행 UC가 일부 통과하지 못해도 다른 선행 UC가 만든 데이터는 지워야 다시 실행할 수 있기 때문이다. 데이터를 만들지 못한 UC의 묶음은 `대상 없음`으로 통과한다. (`usecase-runner`의 `정리 대상 없음`) 질문할 딸린 UC가 정리 UC뿐이면 묻지 않는다. 대상 UC 표시가 없는 예전 정리 UC는 지금처럼 이 질문에 넣는다.
-  - **정리 대상 없음 기록**: 정리 UC 결과의 `정리 대상 없음: <단계 ID…>`(직접 실행이면 메인이 같은 규칙으로 통과시킨 묶음)를 `4. 실행 결과` 비고에 `정리 대상 없음: <단계 ID…>`로 남긴다. 그 묶음의 대상 UC가 이번 실행에서 통과했는데 대상이 없었으면 그 UC가 만든 데이터가 화면에 보이지 않는 것이므로, 비고에 `(대상 UC-01 통과)`를 덧붙이고 완료 보고에도 적는다. (통과로 가려지지 않게)
+- **Delegate to the agent** (`agent에 맡기기`) (recommended): if all of the following hold, delegate each UC to the `usecase-runner` agent. Playwright responses (screen structures) do not pile up in the main conversation, so the context fills less even with many UCs.
+  - There are 2 or more UCs to run. (With 1, launching the agent costs more, and rerunning only failed UCs means many questions.)
+  - It is a new-format document. (So that `(실행 시 입력)` values of the old format are not passed to the agent.)
+  - The Agent tool has this plugin's `usecase-runner` agent. (The name shown in the list, usually `workflow:usecase-runner`.)
+- **Direct execution** (`직접 실행`): if the above does not apply, Read `${CLAUDE_PLUGIN_ROOT}/agents/usecase-runner.md` and follow its `단계 실행`·`실패 처리`·`UC를 마칠 때` as is in the main conversation. The screenshot path method of the agent input starts as `미확인` at the first UC, and the settled value is used for later UCs. (Same as **Prompt** below.) Cases matching the agent's `확인 필요` are asked on the spot with AskUserQuestion. Recommendations·options and handling per answer are the same as `확인 필요` below. (Instead of launching a new agent, the main conversation continues from that step.) Steps settled as `실행하지 않을 단계` in Preparation step 1 are handled per the `실행하지 않을 단계` rule of `단계 실행`. (`입력`·`돌려줄 것`·agent-only absolute rules are not used.)
+- **UCs with steps not to run** (`실행하지 않을 단계가 있는 UC`) (both methods): do not start a UC that has a step settled as `실행하지 않을 단계` (steps not to run) in Preparation step 1. Leave all its steps `[ ]` and write `<UC ID> 되돌리기 어려운 단계 미승인으로 실행 안 함` in the `비고` of `4. 실행 결과`. If only the first part runs, the test data that UC created is left undeleted, breaking the test data state of `1. 사전 조건`. A UC that uses this UC as `선행:` is handled by **When a prerequisite UC did not pass** below.
+- **When a prerequisite UC did not pass** (`선행 UC가 통과하지 못했을 때`) (both methods): when a UC ends without passing (`[X]` or `[ ]` remains) and a remaining UC to run uses that UC as `선행:`, ask once with AskUserQuestion before running those UCs. In the question text, write the prerequisite UC's failed·unrun steps and the UCs that depend on it. Options are `건너뜀` / `그래도 실행`.
+  - Recommendation: if a step that creates the state the prerequisite UC must leave failed or did not run, add `(Recommended)` to `건너뜀`; if the state was created and only a check step failed, add it to `그래도 실행`. If you cannot judge, add it to `건너뜀`.
+  - `건너뜀`: do not run the dependent UCs (including all UCs that in turn use them as a prerequisite) and leave them `[ ]`. Write in the `비고` of `4. 실행 결과` like `UC-03 선행 UC-01 미통과로 실행 안 함`.
+  - Record the answer in the original work plan's `2. 결정 사항` as `usecase-do · <선행 UC ID>`. If AskUserQuestion is unavailable, skip them.
+  - **Cleanup UCs run without asking**: if a dependent UC is of type `정리` and its delete steps carry a target-UC mark (`(UC-01 데이터)`, `workflow-usecase-plan`'s `테스트 데이터 정리` (test data cleanup)), do not put it in this question, and run it even if `건너뜀` is chosen. Even if some prerequisite UCs did not pass, the data the other prerequisite UCs created must be deleted so the run can be repeated. A group whose UC could not create data passes as `대상 없음`. (`usecase-runner`'s `정리 대상 없음`) If the only dependent UCs to ask about are cleanup UCs, do not ask. Old cleanup UCs without the target-UC mark are put in this question as before.
+  - **Recording no cleanup target** (`정리 대상 없음 기록`): record `정리 대상 없음: <단계 ID…>` from the cleanup UC's result (for direct execution, the groups the main conversation passed by the same rule) in the `비고` of `4. 실행 결과` as `정리 대상 없음: <단계 ID…>`. If that group's target UC passed in this run yet there was no target, the data that UC created is not visible on the screen, so append `(대상 UC-01 통과)` to the `비고` and also write it in the completion report. (So it is not hidden by the pass.)
 
-#### agent에 맡길 때
-- **한 번에 하나만 실행한다.** 브라우저가 하나이므로 UC를 동시에 실행하지 않는다. Agent 도구를 포그라운드로 실행하고, 결과를 받은 뒤 다음 UC로 간다. agent가 실행되는 동안 메인은 usecase 계획서와 브라우저를 건드리지 않는다.
-- **프롬프트**에는 agent 파일의 `입력` 항목을 넣는다: usecase 계획서 경로, UC ID, 시작 단계, 환경 이름, `web`·`api` URL, 합친 `login` 절차, `accounts.yaml` 경로와 계정 역할, 증적 디렉토리(상대·절대), 스크린샷 경로 방식(첫 UC는 `미확인`, 이후는 앞 UC 결과의 값), 증적 설정(준비 3번에서 정한 환경의 `evidence.screenshot`·`evidence.mask`), 앞 UC 끝의 console error 수(UC마다 새 브라우저이므로 0. 같은 UC를 `확인 필요` 뒤 다시 실행할 때만 그 UC의 앞 실행이 끝날 때의 전체 수), 이 UC에 대한 사용자 지시, 실행 승인된 단계와 실행하지 않을 단계(준비 1번). **계정 값은 넣지 않는다.**
-- **결과 처리**
-  - `통과`·`실패`: 결과의 실패 표와 console error를 모아 둔다. (3. 종료 처리에서 `6. 실패 상세`와 `4. 실행 결과` 비고에 쓴다) UC마다 새 브라우저이므로 결과의 `이 UC` error가 그 UC의 것이다. 결과에 `실행하지 않음: <단계 ID>`가 있으면 `4. 실행 결과` 비고에 `<단계 ID> 사용자 확인으로 실행 안 함`을 적는다.
-  - `확인 필요`: 질문을 AskUserQuestion으로 묻는다. (추천안 첫 번째, 답은 원본 작업계획서 `2. 결정 사항`에 `usecase-do · <단계 ID>`로 기록) 답에 따라 다음 중 하나를 한다.
-    - 묻기 전에 메인이 `browser_console_messages`를 `level: error`, `all: true`로 조회해 그 전체 수를 둔다. (agent는 `확인 필요`로 멈출 때 `UC를 마칠 때`를 하지 않아 이 수를 돌려주지 않는다) 같은 UC를 이어서 실행하면 이 수를 `앞 UC 끝의 console error 수`로 넘겨, 앞 실행의 error를 두 번 세지 않게 한다.
-      - 단, agent가 `상황`에 확인 창이 열려 있다고 적었으면 묻기 전에 조회하지 않는다. (창이 열린 동안은 `browser_handle_dialog` 말고 다른 브라우저 도구를 쓸 수 없다) 답을 받은 뒤 메인이 창을 닫으면(`accept: false`) 닫은 다음에 조회한다. 창을 닫지 않고 agent를 새로 실행해 그 창부터 이어 가면(실행 승인) 조회하지 않고 `앞 UC 끝의 console error 수`를 `미확인`으로 넘긴다. (agent가 마지막 10건을 적고, 메인이 앞 결과와 비교한다)
-    - **추천은 메인이 정한다.** agent는 원본 작업계획서의 정의 표를 보지 않으므로 agent가 붙인 추천을 그대로 쓰지 않는다. 대상 이름이나 화면 동작이 usecase 계획서와 다르면 원본 계획서의 `### 화면 변경`·`### API 변경` 정의와 대조한다.
-      - 실제 화면이 정의와 같으면 usecase 문서 쪽 오류다. `대상(또는 기대결과)을 실제대로 고치고 계속`을 추천한다.
-      - 실제 화면이 정의와 다르면 구현 버그다. 실패로 기록하는 쪽을 추천한다. (이름만 고치고 계속하면 버그가 통과로 바뀐다) agent의 근거로 보아 그 단계의 동작은 수행됐고 문구·표시만 달라 뒤 단계의 선행 조건이 그대로면 `실패로 기록하고 다음 단계부터 계속`을, 선행 조건이 깨졌거나 알 수 없으면 `실패로 기록하고 이 UC를 끝냄`을 추천한다.
-      - 정의에 없는 요소·동작이면 추천 없이 묻고, 질문 본문에 정의에 없다는 것을 적는다. 선택지에 `미실행으로 두고 이 UC를 끝냄`을 넣는다. (원본 계획서에서 아직 `(미결)`인 내용을 다루는 단계처럼 지금 정할 수 없는 경우다)
-      - 되돌리기 어려운 동작이면 `실행하지 않음`을 추천한다.
-    - 선택지는 상황에 맞는 것을 4개까지 고른다: `<고칠 내용>대로 고치고 계속` / `실패로 기록하고 다음 단계부터 계속` / `실패로 기록하고 이 UC를 끝냄` / `미실행으로 두고 이 UC를 끝냄`(되돌리기 어려운 동작이면 `실행` / `실행하지 않음`). agent가 실패 뒤 계속할지를 물은 경우(멈춘 단계가 이미 `[X]`)는 실패로 기록하는 두 선택지만 낸다.
-    - 지시대로 계속: 같은 UC를 `시작 단계`를 결과의 `재개 단계`로 하고 지시(또는 실행 승인)를 넣어 agent를 **새로** 실행한다. 되돌리기 어려운 동작의 실행을 승인받았으면 멈춘 단계와 그 확인 창 `dialog` 단계를 `실행 승인된 단계`로 넘긴다.
-    - 실패로 기록: 메인이 멈춘 단계를 `[X]`(`→ 실제:`에 사유)로 바꾸고, `<증적 디렉토리>/<단계ID>_fail.png`를 남긴다. (agent가 돌려준 뒤라 메인이 브라우저를 써도 된다. agent가 이미 `[X]`로 기록한 단계는 그대로 둔다) 캡처와 `→ 실제:` 문구는 agent와 같은 기준을 따른다. `${CLAUDE_PLUGIN_ROOT}/agents/usecase-runner.md`의 `증적 캡처` 절차(준비 3번에서 정한 증적 설정, 가림·되돌리기, 가림을 보장할 수 없으면 찍지 않음)와 `화면의 민감정보` 규칙대로 하고, 저장 경로는 agent 결과의 `스크린샷 경로 방식`을 쓴다. `browser_take_screenshot`을 바로 부르지 않는다. 찍지 않았으면 `→ 실제:` 끝에 `캡처 안 함 (<사유>)`를 붙이고, `4. 실행 결과` 비고의 `캡처 안 함`·`가림 실패` 건수에 더한다.
-      - 다음 단계부터 계속: 같은 UC를 `시작 단계`를 그다음 단계로 해서 agent를 **새로** 실행한다.
-      - 이 UC를 끝냄: 남은 단계를 `[ ]`(미실행)로 두고, 아래 `메인이 UC를 끝낼 때`를 한 뒤 다음 UC로 간다.
-    - 미실행으로 두고 끝냄 · 실행하지 않음: 메인이 그 단계와 남은 단계를 `[ ]`(미실행)로 되돌리고, `4. 실행 결과` 비고에 `<단계 ID> 사용자 확인으로 실행 안 함`을 적는다. 확인 창이 열려 있으면(agent가 `상황`에 적는다) `browser_handle_dialog`를 `accept: false`로 닫는다. `accept`로 닫지 않는다. `메인이 UC를 끝낼 때`를 한 뒤 다음 UC로 간다.
-    - **메인이 UC를 끝낼 때**: 먼저 이 UC에서 아직 `[ ]`인 `(정리)` 단계를 usecase-runner의 `단계 실행` 규칙대로 직접 실행하고 결과를 기록한다. (UC가 멈춰도 라우트 등을 되돌린다. usecase-runner `실패 처리`의 `(정리)` 단계) 이어서 agent가 `UC를 마칠 때`를 하지 않았으므로, 메인이 `browser_console_messages`를 `level: error`, `all: true`로 조회해 그 수를 이 UC의 결과로 둔다. (`(기대한 응답)` 표시는 usecase-runner `UC를 마칠 때` 1번과 같이 한다) (다음 UC는 새 브라우저에서 시작하므로 지금 조회하지 않으면 이 UC의 error를 잃는다) 진행 표시는 다음 UC의 agent나 종료 처리 3이 고친다.
-  - `실행 불가`: agent는 파일을 고치지 않았다. 사유를 알리고, 이 UC부터 남은 UC를 **직접 실행**으로 바꿔 진행한다.
-  - 결과 형식이 아니거나 agent가 중간에 실패했으면, 계획서에서 그 UC의 `[~]` 단계를 확인해 그 단계부터 직접 실행으로 이어 간다.
-    - **상태를 바꾸는 `[~]` 단계**: 그 단계가 상태를 바꾸는 동작(`click`, 제출하는 `type`(`Enter`·submit), `dialog` accept, `upload`)이면 다시 실행하기 전에 이미 실행됐는지 확인한다. (agent는 도구를 실행하기 전에 `[~]`로 바꾸므로, 실행 직후 끊겼을 수 있다. 다시 누르면 같은 데이터가 두 번 등록·삭제된다) 열려 있는 확인 창이 있으면 그 창이 먼저 보인다. 없으면 `browser_snapshot`으로 화면이 그 동작 뒤의 상태인지(다음 단계의 대상·기대결과가 이미 보이는지), `browser_network_requests`로 그 동작이 보낼 요청(POST·PUT·PATCH·DELETE 등)이 이미 나갔는지 본다.
-      - 실행된 것이 확실하면 그 단계를 기대결과대로 판정해 기록하고 다음 단계부터 이어 간다. 실행되지 않은 것이 확실하면 그 단계부터 실행한다.
-      - 구별할 수 없으면 AskUserQuestion으로 묻는다. 질문 본문에 그 단계와 확인한 화면·요청을 적고 추천은 붙이지 않는다. 선택지: `다시 실행` / `실행된 것으로 보고 다음 단계부터` / `미실행으로 두고 이 UC를 끝냄`. 답은 `usecase-do · <단계 ID>`로 기록한다. 비대화형이면 다시 실행하지 않고 그 단계와 남은 단계를 `[ ]`로 둔 채 `메인이 UC를 끝낼 때`를 한다. (`4. 실행 결과` 비고에 `<단계 ID> 실행 여부 확인 못 함`)
-      - 상태를 바꾸지 않는 단계(`navigate`·`wait`·`verify`·`network`·`screenshot` 등)는 확인 없이 그 단계부터 다시 실행한다.
+#### When delegating to the agent
+- **Run only one at a time.** There is one browser, so do not run UCs concurrently. Run the Agent tool in the foreground, and move to the next UC after receiving the result. While the agent runs, the main conversation does not touch the usecase plan or the browser.
+- **Prompt** (`프롬프트`): include the `입력` (input) items of the agent file: usecase plan path, UC ID, start step, environment name, `web`·`api` URLs, the merged `login` procedure, the `accounts.yaml` path and account roles, the evidence directory (relative·absolute), the screenshot path method (`미확인` for the first UC, afterwards the value from the previous UC's result), evidence settings (`evidence.screenshot`·`evidence.mask` of the environment settled in Preparation step 3), the console error count at the end of the previous UC (0, since each UC gets a new browser; only when rerunning the same UC after `확인 필요`, the total count at the end of that UC's previous run), user instructions for this UC, and the steps approved for running and the steps not to run (Preparation step 1). **Do not include account values.**
+- **Result handling**
+  - `통과`·`실패`: collect the result's failure table and console errors. (Used in step 3 wrap-up for `6. 실패 상세` and the `비고` of `4. 실행 결과`.) Each UC gets a new browser, so the result's `이 UC` errors are that UC's. If the result has `실행하지 않음: <단계 ID>`, write `<단계 ID> 사용자 확인으로 실행 안 함` in the `비고` of `4. 실행 결과`.
+  - `확인 필요`: ask the question with AskUserQuestion. (Recommended option first; record the answer in the original work plan's `2. 결정 사항` as `usecase-do · <단계 ID>`.) Depending on the answer, do one of the following.
+    - Before asking, the main conversation queries `browser_console_messages` with `level: error`, `all: true` and keeps the total count. (When the agent stops with `확인 필요` it does not do `UC를 마칠 때`, so it does not return this count.) If the same UC is continued, pass this count as `앞 UC 끝의 console error 수` so the previous run's errors are not counted twice.
+      - However, if the agent wrote in `상황` (situation) that a confirmation dialog is open, do not query before asking. (While a dialog is open, no browser tool other than `browser_handle_dialog` can be used.) If the main conversation closes the dialog after receiving the answer (`accept: false`), query after closing it. If you launch a new agent to continue from that dialog without closing it (run approved), do not query, and pass `앞 UC 끝의 console error 수` as `미확인`. (The agent writes the last 10, and the main conversation compares them with the earlier result.)
+    - **The main conversation decides the recommendation.** The agent does not see the original work plan's definition tables, so do not use the recommendation the agent attached as is. If a target name or screen behavior differs from the usecase plan, compare it with the `### 화면 변경`·`### API 변경` definitions of the original plan.
+      - If the actual screen matches the definition, the usecase document is wrong. Recommend `대상(또는 기대결과)을 실제대로 고치고 계속`.
+      - If the actual screen differs from the definition, it is an implementation bug. Recommend recording it as a failure. (Fixing only the name and continuing would turn the bug into a pass.) If, by the agent's evidence, that step's action was performed and only the wording·display differs, so the preconditions of later steps still hold, recommend `실패로 기록하고 다음 단계부터 계속`; if the preconditions broke or are unknown, recommend `실패로 기록하고 이 UC를 끝냄`.
+      - If it is an element·behavior not in the definition, ask without a recommendation, and write in the question text that it is not in the definition. Include `미실행으로 두고 이 UC를 끝냄` in the options. (This is a case that cannot be settled now, like a step dealing with content still `(미결)` in the original plan.)
+      - If it is a hard-to-undo action, recommend `실행하지 않음`.
+    - Pick up to 4 options that fit the situation: `<고칠 내용>대로 고치고 계속` / `실패로 기록하고 다음 단계부터 계속` / `실패로 기록하고 이 UC를 끝냄` / `미실행으로 두고 이 UC를 끝냄` (for a hard-to-undo action, `실행` / `실행하지 않음`). If the agent asked whether to continue after a failure (the stopped step is already `[X]`), offer only the two options that record a failure.
+    - Continue as instructed (`지시대로 계속`): launch the agent **anew** for the same UC, with `시작 단계` (start step) set to the result's `재개 단계` (resume step) and with the instruction (or run approval) included. If running a hard-to-undo action was approved, pass the stopped step and its confirmation dialog `dialog` step as `실행 승인된 단계` (steps approved for running).
+    - Record as a failure (`실패로 기록`): the main conversation changes the stopped step to `[X]` (reason in `→ 실제:`) and leaves `<증적 디렉토리>/<단계ID>_fail.png`. (The agent has returned, so the main conversation may use the browser. Leave steps the agent already recorded as `[X]` as they are.) Capture and `→ 실제:` wording follow the same standard as the agent. Follow the `증적 캡처` (evidence capture) procedure (evidence settings settled in Preparation step 3, masking·restoring, not capturing if masking cannot be guaranteed) and the `화면의 민감정보` (sensitive information on screen) rule of `${CLAUDE_PLUGIN_ROOT}/agents/usecase-runner.md`, and use the agent result's `스크린샷 경로 방식` (screenshot path method) for the save path. Do not call `browser_take_screenshot` directly. If not captured, append `캡처 안 함 (<사유>)` to the end of `→ 실제:`, and add it to the `캡처 안 함`·`가림 실패` counts in the `비고` of `4. 실행 결과`.
+      - Continue from the next step (`다음 단계부터 계속`): launch the agent **anew** for the same UC with `시작 단계` set to the next step.
+      - End this UC (`이 UC를 끝냄`): leave the remaining steps `[ ]` (unrun), do **When the main conversation ends a UC** below, then go to the next UC.
+    - Leave unrun and end · do not run (`미실행으로 두고 끝냄` · `실행하지 않음`): the main conversation reverts that step and the remaining steps to `[ ]` (unrun), and writes `<단계 ID> 사용자 확인으로 실행 안 함` in the `비고` of `4. 실행 결과`. If a confirmation dialog is open (the agent writes it in `상황`), close it with `browser_handle_dialog` with `accept: false`. Do not close it with `accept`. Do **When the main conversation ends a UC**, then go to the next UC.
+    - **When the main conversation ends a UC** (`메인이 UC를 끝낼 때`): first, run yourself this UC's `(정리)` steps that are still `[ ]`, per usecase-runner's `단계 실행` rules, and record the results. (Routes etc. are reverted even when a UC stops; the `(정리)` step of usecase-runner's `실패 처리`.) Then, since the agent did not do `UC를 마칠 때`, the main conversation queries `browser_console_messages` with `level: error`, `all: true` and keeps the count as this UC's result. (Mark `(기대한 응답)` as in item 1 of usecase-runner's `UC를 마칠 때`.) (The next UC starts in a new browser, so if you do not query now, this UC's errors are lost.) The progress display is fixed by the next UC's agent or by wrap-up item 3.
+  - `실행 불가`: the agent did not edit any files. Report the reason, and switch this UC and the remaining UCs to **Direct execution**.
+  - If the result is not in the result format or the agent failed midway, check that UC's `[~]` step in the plan and continue from that step with direct execution.
+    - **A state-changing `[~]` step**: if that step is a state-changing action (`click`, a submitting `type` (`Enter`·submit), `dialog` accept, `upload`), check whether it already ran before running it again. (The agent changes a step to `[~]` before running the tool, so it may have been cut off right after running. Pressing again would register·delete the same data twice.) If a confirmation dialog is open, that dialog shows first. If not, check with `browser_snapshot` whether the screen is in the state after that action (whether the next step's target·expected result is already visible), and with `browser_network_requests` whether the request that action sends (POST·PUT·PATCH·DELETE, etc.) already went out.
+      - If it certainly ran, judge that step against its expected result, record it, and continue from the next step. If it certainly did not run, run from that step.
+      - If you cannot tell, ask with AskUserQuestion. In the question text, write that step and the screen·requests you checked, and attach no recommendation. Options: `다시 실행` / `실행된 것으로 보고 다음 단계부터` / `미실행으로 두고 이 UC를 끝냄`. Record the answer as `usecase-do · <단계 ID>`. If non-interactive, do not run it again; leave that step and the remaining steps `[ ]` and do **When the main conversation ends a UC**. (`<단계 ID> 실행 여부 확인 못 함` in the `비고` of `4. 실행 결과`)
+      - Steps that do not change state (`navigate`·`wait`·`verify`·`network`·`screenshot`, etc.) are rerun from that step without checking.
 
-### 3. 종료 처리
-1. 각 UC가 끝날 때의 console error(직접 실행은 `UC를 마칠 때`에서 `browser_console_messages`를 `level: error`, `all: true`로 조회하고, agent는 결과로 돌려준다)가 그 UC의 error다. (UC마다 새 브라우저에서 0건으로 시작한다. 같은 UC를 `확인 필요` 뒤 다시 실행했으면 그 UC 안의 실행들을 합친다) error가 있으면 `4. 실행 결과`의 비고에 `UC-02 console error 1건`처럼 적는다. 그 error 중 `(기대한 응답)`이 붙은 것(usecase-runner `UC를 마칠 때` 1번. 단계가 기대한 응답과 `1. 사전 조건`의 `기대한 응답`에 적힌 응답)과 `(브라우저 자동 요청)`이 붙은 것(`/favicon.ico` 404)은 세지 않고 `UC-02 console error 1건 (기대한 응답 6건, 브라우저 자동 요청 1건 제외)`처럼 괄호에 따로 적는다. 뺀 것만 있으면 `UC-02 console error 없음 (기대한 응답 6건, 브라우저 자동 요청 1건 제외)`으로 적는다. 괄호에는 뺀 종류 중 있는 것만 쓴다. (예: `UC-03 console error 없음 (브라우저 자동 요청 1건 제외)`) (직접 실행·`메인이 UC를 끝낼 때`도 같은 기준으로 표시를 붙여 센다) 계획서에 `console` 단계가 없으면 이것만으로 단계를 실패 처리하지 않는다.
-2. 전체 실행이 끝나면 `browser_close`로 브라우저를 닫는다. 이 실행에서 직접 기동한 서버(준비 5번)가 있으면 끌지 정한다. 사용자가 미리 띄워 둔 서버는 대상이 아니다.
-   - 대화형이면 AskUserQuestion으로 묻는다. 질문 본문에 서비스 이름과 PID를 적는다. 선택지: `끔 (Recommended)` / `켜 둠`. 답은 `usecase-do · 서버`로 기록한다.
-   - 비대화형이면 끈다. (켜 둔 서버가 `claude -p` 같은 실행을 끝나지 않게 붙잡는다) 결정 사항 기록은 절대 규칙의 `비대화형 대체 동작`대로 한다.
-   - 끄는 방법: 기억해 둔 백그라운드 작업을 멈춘다. 그 뒤에도 `health`가 응답하면 기억해 둔 PID의 프로세스를 끈다. (Windows `taskkill //PID <PID> //T //F`(Git Bash) 또는 `taskkill /PID <PID> /T /F`, 그 밖 `kill <PID>`. `npm start`처럼 자식 프로세스가 포트를 잡고 있으면 작업만 멈춰서는 남는다) 기억해 둔 PID가 아닌 프로세스는 끄지 않는다. 끈 뒤 `health`가 응답하지 않는지 확인하고, 아직 응답하면 완료 보고에 끄지 못했다고 적는다.
-3. `진행 표시 확인`으로 전체진행률·진행률 바·UC 제목·작업상태를 확정한다. 완료가 아니면 작업상태를 `진행 (실패 N건, 미실행 M건)`으로 쓴다. (N은 `[X]` 수, M은 `[ ]` 수. 스크립트 출력의 개수를 쓴다)
-4. `4. 실행 결과` 표에 한 행을 추가한다. 통과/실패/미실행은 이번 실행 대상 UC의 단계 수다. 증적 설정 때문에 찍지 않은 것이 있으면 비고에 `캡처 안 함 N건 (환경 설정)`·`가림 실패 N건`을, 가림을 적용했으면 `가림 적용 N건`을 덧붙인다. (agent 결과의 `증적` 줄을 더한다)
+### 3. Wrap-up
+1. The console errors at the end of each UC (for direct execution, query `browser_console_messages` with `level: error`, `all: true` in `UC를 마칠 때`; the agent returns them in its result) are that UC's errors. (Each UC starts at 0 in a new browser. If the same UC was rerun after `확인 필요`, add up the runs within that UC.) If there are errors, write them in the `비고` of `4. 실행 결과` like `UC-02 console error 1건`. Of those errors, do not count the ones marked `(기대한 응답)` (item 1 of usecase-runner's `UC를 마칠 때`: responses a step expected and responses listed in `기대한 응답` of `1. 사전 조건`) and the ones marked `(브라우저 자동 요청)` (`/favicon.ico` 404); write them separately in parentheses like `UC-02 console error 1건 (기대한 응답 6건, 브라우저 자동 요청 1건 제외)`. If there are only excluded ones, write `UC-02 console error 없음 (기대한 응답 6건, 브라우저 자동 요청 1건 제외)`. In the parentheses, write only the excluded kinds that exist. (E.g. `UC-03 console error 없음 (브라우저 자동 요청 1건 제외)`) (Direct execution and **When the main conversation ends a UC** also mark and count by the same standard.) If the plan has no `console` step, do not fail a step on this alone.
+2. When the whole run ends, close the browser with `browser_close`. If there are servers this run started itself (Preparation step 5), decide whether to stop them. Servers the user started beforehand are not in scope.
+   - If interactive, ask with AskUserQuestion. Write the service name and PID in the question text. Options: `끔 (Recommended)` / `켜 둠`. Record the answer as `usecase-do · 서버`.
+   - If non-interactive, stop them. (A server left running keeps a run like `claude -p` from ending.) Record the decision per `비대화형 대체 동작` (non-interactive fallback) in Absolute rules.
+   - How to stop: stop the remembered background task. If `health` still responds after that, stop the process with the remembered PID. (Windows `taskkill //PID <PID> //T //F` (Git Bash) or `taskkill /PID <PID> /T /F`, otherwise `kill <PID>`. If a child process holds the port, as with `npm start`, stopping only the task leaves it running.) Do not stop any process other than the remembered PID. After stopping, check that `health` no longer responds; if it still responds, write in the completion report that it could not be stopped.
+3. Settle the overall progress·progress bar·UC titles·작업상태 with **Progress display check**. If not complete, write 작업상태 as `진행 (실패 N건, 미실행 M건)`. (N is the number of `[X]`, M the number of `[ ]`. Use the counts from the script output.)
+4. Add one row to the `4. 실행 결과` table. 통과/실패/미실행 are the step counts of the UCs targeted in this run. If some were not captured because of evidence settings, append `캡처 안 함 N건 (환경 설정)`·`가림 실패 N건` to the `비고`, and if masking was applied, `가림 적용 N건`. (Add up the `증적` lines of the agent results.)
 
 ```markdown
 | YYYY-MM-DD HH:MI:SS | 전체 (또는 UC-01,UC-03) | N | N | N | `..._evidence/YYMMDD_HHMISS/` / 실패: 02-03, UC-02 console error 1건 |
 ```
 
-5. 실패한 단계가 있으면 `## 6. 실패 상세` 섹션에 이번 실행을 기록한다. 섹션이 없으면 `5. 작업 이력` 아래에 만들고, 있으면 그 섹션 끝에 이번 실행(`### 실행일시`)만 추가한다.
+5. If there are failed steps, record this run in the `## 6. 실패 상세` section. If the section does not exist, create it below `5. 작업 이력`; if it exists, add only this run (`### 실행일시`) at the end of that section.
 
 ```markdown
 ## 6. 실패 상세
@@ -226,70 +231,70 @@ UC는 번호 순서가 아니라 `3. Usecase`에 나온 순서대로 실행한�
 | 02-03 | ... | ... | ... | `02-03_fail.png` |
 ```
 
-6. `5. 작업 이력`에 실행 이력을 한 행 추가한다.
-   - 내용: 실행 대상, 통과/실패/미실행 단계 수, 실행 중 고친 대상 이름 수, 해소한 `(가정)` 수, 증적 경로
-   - 예: `실행: 전체 / 통과 12, 실패 1, 미실행 2 / 대상 수정 1건, (가정) 해소 3건 / 153000_add_login_page_evidence/261122_101500/`
-7. 원본 작업계획서에 반영한다. (상단 표의 `원본 작업계획서`)
-   - `2. 작업계획서 매핑`에서 이번에 통과한 UC(모든 단계가 `[V]`)가 가리키는 항목 ID를 찾는다. 매핑 칸에서 ID(`1.2`, `DoD-1`)만 읽는다. `-`와 괄호 안 설명은 항목이 아니다.
-   - **반영 대상은 `6. 완료 기준`(`DoD-n`)뿐이다.** 매핑된 작업항목(`1.2` 등)은 `[V]`로 바꾸지 않는다. 작업항목의 완료는 `workflow-do`의 검증(테스트·빌드, 정의 대조, Phase 이력·커밋)을 거쳐야 한다. 매핑된 작업항목이 원본 계획서에서 아직 `[V]`가 아니면 완료 보고에 `<항목 ID>: UC는 통과했지만 작업항목은 workflow-do로 마쳐야 한다`고 알린다.
-   - 그 기준을 검증하는 UC가 **모두** 통과 상태이고 원본 계획서에서 아직 `[V]`가 아닌 기준만 고른다. 통과 상태는 usecase 계획서의 지금 표기로 본다. (이번 실행 대상이 아닌 UC도 모든 단계가 `[V]`면 통과 상태다) 단, 그 UC의 마지막 실행(`4. 실행 결과`에서 `대상`이 `전체`이거나 그 UC를 포함한 마지막 행)의 비고에 `브랜치 불일치`가 있으면 통과로 세지 않는다. (작업 브랜치가 아닌 코드로 얻은 `[V]`다. 그 UC를 작업 브랜치에서 다시 실행해야 반영된다)
-   - **확인 방법 대조**: 고르기 직전에 원본 계획서에서 그 기준 줄 끝의 확인 방법이 지금도 `(확인: usecase)`인지 본다. `(확인: 테스트 …)`·`(확인: 명령 …)`·`(확인: 사용자)`로 바뀌었으면(usecase를 만든 뒤 계획을 고친 경우) 고르지 않고, 완료 보고에 `<DoD ID>: 확인 방법이 <방법>으로 바뀌어 usecase로 반영하지 않음 — workflow-do로 확인`을 적는다. 확인 방법 표시가 없는 예전 계획서의 기준은 지금처럼 고른다. (`workflow-usecase-plan`이 그런 기준도 매핑하기 때문이다)
-   - 고른 기준이 이번 실행 대상이 아닌 UC의 통과(이전 실행 결과)에 기대면, 그 통과가 지금 코드에서도 맞는지 확인한다. 그 UC마다 마지막 실행일시(`4. 실행 결과`에서 `대상`이 `전체`이거나 그 UC를 포함한 마지막 행)를 찾고, git 저장소이면 `ai-work/`가 있는 디렉토리에서 `git log --since='<실행일시>' --format='%h %s' -- . ':(exclude)ai-work' ':(exclude).gitignore'`로 그 뒤에 애플리케이션 소스를 바꾼 커밋이 있는지 본다. (`ai-work/`와 `.gitignore`는 이 커맨드가 스스로 커밋하므로 뺀다) 커밋이 있으면 그 통과는 고치기 전 코드의 결과다.
-   - 매핑된 ID가 원본 계획서에서 취소·병합됐거나, 없거나, `(미결)`이면 `[V]`로 제안하지 않는다. 매핑을 직접 고치지도 않는다. (매핑은 `workflow-usecase-plan`의 기존 문서 갱신이 맡는다) 완료 보고에 알린다.
-   - 브랜치 불일치로 계속한 실행이면 이 반영을 건너뛰고 `usecase` 요약 행에 그 사실만 남긴다.
-   - 고른 기준을 `[V]`로 바꿀지 AskUserQuestion으로 확인한다. 질문 본문에 기준마다 검증한 UC와 그 UC가 통과한 실행일시를 적는다. 답은 `usecase-do · 반영`으로 기록한다.
-     - 검증 UC가 모두 이번 실행에서 통과한 항목, 이전 실행에 기대지만 그 뒤 소스 커밋이 없는 항목: `[V]`로 반영 (Recommended) / `반영하지 않음`
-     - 이전 실행에 기대고 그 뒤 소스 커밋이 있는 항목: 위 항목과 따로 묻는다. 질문 본문에 그 커밋(해시·제목, 많으면 3개와 개수)을 적고 `반영하지 않음 (Recommended)` / `[V]`로 반영. 반영하지 않으면 완료 보고에 그 UC들을 다시 실행(`UC-xx,UC-yy` 또는 전체)하면 반영된다고 안내한다.
-   - 원본 계획서를 고칠 때마다(반영, 결정 사항·이력 행) 상단 표의 `최종 갱신`을 지금 시각으로 고친다.
-   - 반영할 때는 항목을 `[V]`로 바꾼 뒤 원본 계획서에 `진행 표시 확인`을 실행해 진행률과 작업상태를 고치고, 바꾼 항목마다 `8. 작업 이력`에 구분 `항목`으로 한 행을 남긴다. (예: `DoD-1 확인 — UC-01 통과 (<usecase 경로>)`)
-   - 원본 계획서에서 이미 `[V]`인 항목을 검증하는 UC가 실패했으면(회귀) 그 항목의 상태는 바꾸지 않는다. 완료 보고와 아래 `usecase` 행에 적는다.
-   - 반영 여부와 상관없이 `8. 작업 이력`에 구분 `usecase`로 이번 실행을 요약한 한 행을 남긴다. (예: `usecase-do: 전체 / 통과 UC 3, 실패 UC 1 (회귀: 2.1) / <usecase 경로>`)
-   - 원본 계획서의 `진행 관리 규칙`에 1.5.0 전 커밋 예외 줄이 있으면 `workflow-usecase-plan` 6단계와 같이 그 줄만 템플릿 줄로 바꾸고 이력을 남긴다. (`8. 작업 이력` 표가 없으면 완료 보고에 적는다)
-   - 반영으로 원본 계획서의 작업상태가 `완료`가 됐고, 원본 계획서 `### 요구사항 문서`의 경로가 `ai-work/roadmaps/` 아래 업무 파일이면 로드맵 README도 갱신한다. 그 업무 파일 상단 표의 `로드맵` README에서 `계획서` 칸이 원본 계획서인 행을 README의 `로드맵 관리 규칙`대로 `완료`로 바꾸고, 상단 표와 `5. 작업 이력`(구분 `업무 완료`)을 고친다. README가 작업 트리에 없거나 그런 행이 없으면 고치지 않고 완료 보고에 적는다.
-8. 커밋한다. git 저장소가 아니거나 원본 작업계획서의 `커밋 방식`이 `해당 없음`이면 건너뛴다. (이 커밋은 "검증만 한다" 규칙의 예외다. 애플리케이션 소스는 커밋 대상이 아니다) 이 단계의 기본 브랜치는 `git symbolic-ref --short refs/remotes/origin/HEAD`(앞의 `origin/`을 뗀다)가 가리키는 브랜치(없으면 로컬 브랜치 중 `main` → `master` → `develop` 순서로 처음 있는 것)와, 있으면 `develop`이다. (`workflow-plan` 1단계와 같은 기준)
-   - 커밋할 수 있는 파일에 실행 전부터 미커밋 변경이 있었는지는 준비 1의 `실행 전 미커밋 변경 확인` 결과로 본다. (파일 단위로 스테이징되므로, 사용자가 고쳐 둔 내용도 함께 들어간다)
-   - Playwright MCP는 작업 루트에 `.playwright-mcp/`(화면 구조·console 로그 파일)를 만든다. `git status --short`에 `.playwright-mcp/`가 미추적으로 보이면 `git rev-parse --git-path info/exclude`가 가리키는 파일(이 PC에서만 쓰는 git 무시 목록, 커밋되지 않는다)에 `/<저장소 루트 기준 경로>/` 한 줄(루트에 있으면 `/.playwright-mcp/`)을 추가한다. Playwright MCP를 쓰는 PC마다 생기는 도구 파일이라 커밋할 무시 줄이 아니다. (증적 제외 줄과 같은 예외다. 지우지는 않는다)
-   - 원본 작업계획서 상단 표의 `커밋 방식`을 따른다. 값이 없거나 원본 계획서를 읽을 수 없으면 `확인`으로 본다.
-     - `자동`: 묻지 않고 커밋한 뒤 `커밋 <해시> <제목>` 한 줄로 알린다. 스테이징할 파일에 실행 전부터 미커밋 변경이 있었어도 묻지 않고 아래 질문의 추천대로 처리한다. 그 파일(usecase 계획서, 원본 작업계획서, 로드맵 README, 전용 무시 파일)을 함께 커밋한다. 알리는 줄은 모든 workflow 커맨드가 같은 형식이다: `커밋 <해시> <제목>`에 해당하는 것을 `(실행 전 변경 포함: <파일>)`(사용자 변경)·`(이전 실행분 포함: <파일>)`로 붙인다. (아래 스테이징 줄의 구분) (커밋하지 못하면 `커밋 안 함 — <사유>`) 완료 보고에도 적는다. 브랜치 불일치로 계속한 실행이거나 작업 브랜치가 기본 브랜치일 때만 질문 본문 첫 줄에 그 사유(`작업 브랜치가 기본 브랜치(<이름>)라 커밋마다 확인합니다`)를 적고 아래 `확인`과 같은 질문·선택지·기록으로 묻는다. 작업 브랜치가 `해당 없음 (detached HEAD)`이면(커밋할 브랜치가 정해지지 않은 계획서) 기본 브랜치일 때와 같이 커밋 시점마다 묻고, 질문 본문 첫 줄에 `작업 브랜치가 detached HEAD로 기록돼 있어 커밋마다 확인합니다 (현재 브랜치: <이름, 없으면 detached HEAD>)`를 적는다.
-     - `확인`·`끝에 한꺼번에`: AskUserQuestion으로 묻는다.
-   - 질문: 선택지는 커밋 메시지 초안을 보여 주고 커밋 / 커밋하지 않음. 평소에는 커밋을 첫 번째에 두고 `(Recommended)`를 붙인다.
-     - 브랜치 불일치로 계속한 실행이면 질문 본문에 현재 브랜치가 작업 브랜치와 다르다는 것을 적고, `커밋하지 않음`을 첫 번째에 두고 `(Recommended)`를 붙인다.
-     - 스테이징할 파일에 실행 전부터 미커밋 변경이 있었으면 질문 본문에 그 파일과, 그 변경도 함께 커밋된다는 것을 적는다. (파일 단위로 스테이징하기 때문이다) 선택지와 추천은 바꾸지 않는다. (브랜치 불일치이면 위 줄대로 `커밋하지 않음`이 추천이다)
-     - 답은 원본 작업계획서 `2. 결정 사항`에 `usecase-do · 커밋`으로 기록한 뒤 커밋한다. (그 행도 같은 커밋에 들어간다) 물어서 커밋했어도 커밋한 뒤 `자동`과 같은 알리는 줄로 알린다. (`커밋하지 않음`이면 `커밋 안 함 — 사용자 선택`)
-   - usecase 계획서, 이번 실행에서 고친 원본 작업계획서, 7번에서 고친 로드맵 README, 전용 무시 파일(`ai-work/usecase-env/.gitignore`, `ai-work/usecases/.gitignore`) 중 이번 실행에서 만들거나 줄을 추가한 것과, 이번에 고치지 않았어도 미추적이거나 수정 상태인 것만 스테이징한다. (뒤의 것은 이전 실행이 커밋하지 못하고 남긴 무시 줄이다. 그대로 두면 `check-ignore`가 작업 트리의 파일로 통과해 어느 커맨드도 다시 커밋하지 않는다) 준비 1에서 미커밋 변경이 있던 파일이면 알리는 줄에 넣는다. 미추적이거나 새로 추가만 된(`??`·`A `) 전용 무시 파일·usecase 계획서는 앞선 실행이 만들고 커밋하지 못한 것이므로 `(이전 실행분 포함: <파일>)`에, 원본 작업계획서는 diff가 workflow 커맨드가 남긴 기록(`8. 작업 이력` 행, 단계가 workflow 커맨드인 결정 사항 행과 그 답으로 고친 곳)뿐이면 `(이전 실행분 포함: …)`에, 그 밖의 변경이 있으면 `(실행 전 변경 포함: <파일>)`에 넣는다. 둘 다 있으면 두 표시를 함께 붙인다. 앞선 실행이 사용자 변경을 적어 둔 행(`리뷰 전 미커밋 변경 있음 — …` 등)이 `사용자 변경`으로 적은 변경은 사용자 변경이다. (`workflow-do` 준비 2번과 같은 방법. 사용자 변경이 함께 커밋됐다는 것이 이전 실행분에 묻히지 않게 한다) (`git add -A` 쓰지 않음) 증적 디렉토리, 애플리케이션 소스, `environment.local.yaml`, `accounts.yaml`은 넣지 않는다.
-   - 메시지: 제목은 프로젝트 규칙(CLAUDE.md 등)의 커밋 형식이 있으면 그것을 따르고, 없으면 `docs(usecase): usecase 실행 결과 (통과 N, 실패 N, 미실행 N)`으로 쓴다. 프로젝트 형식에 type·모듈 같은 분류 자리가 있으면 그 프로젝트가 문서 변경에 쓰는 값(`docs`, `[docs]` 등)을 쓰고(정해진 값이 없으면 `docs`), 설명은 위 기본 제목의 설명 부분을 쓴다. 본문 끝 줄 `Plan: <원본 작업계획서 경로>`는 프로젝트 형식이 있어도 붙인다. (프로젝트 규칙이 본문 형식을 따로 정해 막는 경우만 뺀다)
-     - 상단 표 `이슈`에 키가 있으면 본문 끝 `Plan:` 줄 바로 앞에 `Refs: <키>` 줄을 넣는다. (키가 여럿이면 `Refs: #12, #13`. 프로젝트 커밋 형식을 따를 때도 넣는다) 이슈 키는 커밋을 잇는 데만 쓰고, 사용자가 시키지 않으면 이슈 트래커(MCP 도구 포함)를 조회하지 않는다.
-   - 커밋이 실패하면(훅 실패 등) `--no-verify`로 우회하지 않고 원인을 알린다. 이번에 스테이징한 파일은 `git restore --staged -- <경로...>`로 스테이징을 되돌린다. (작업 트리는 그대로다) `자동`이고 작업 브랜치가 기본 브랜치가 아니면, 문서에서 고칠 수 있는 문제(훅이 지적한 포맷 등)는 고쳐 한 번 다시 커밋하고, 다시 실패하면 커밋하지 않고 완료 보고에 원인과, 원인을 고친 뒤 직접 커밋하는 명령(`git add -- <파일...> && git commit -m "<제목>" -- <파일...>`)을 적는다.
-   - push는 하지 않는다.
+6. Add one run-history row to `5. 작업 이력`.
+   - Content: run target, passed/failed/unrun step counts, number of target names fixed during the run, number of `(가정)` resolved, evidence path
+   - E.g. `실행: 전체 / 통과 12, 실패 1, 미실행 2 / 대상 수정 1건, (가정) 해소 3건 / 153000_add_login_page_evidence/261122_101500/`
+7. Reflect the results into the original work plan. (`원본 작업계획서` in the header table)
+   - In `2. 작업계획서 매핑`, find the item IDs that the UCs passed this time (all steps `[V]`) point to. Read only the IDs (`1.2`, `DoD-1`) from the mapping cell. `-` and descriptions in parentheses are not items.
+   - **Only `6. 완료 기준` (`DoD-n`) is reflected.** Do not change mapped work items (`1.2`, etc.) to `[V]`. Completing a work item must go through `workflow-do`'s verification (tests·build, definition comparison, Phase history·commit). If a mapped work item is not yet `[V]` in the original plan, report in the completion report `<항목 ID>: UC는 통과했지만 작업항목은 workflow-do로 마쳐야 한다`.
+   - Pick only criteria whose verifying UCs **all** pass and that are not yet `[V]` in the original plan. Passing is judged from the usecase plan's current marks. (A UC not targeted in this run also passes if all its steps are `[V]`.) However, if the `비고` of that UC's last run (the last row in `4. 실행 결과` whose `대상` is `전체` or includes that UC) has `브랜치 불일치`, do not count it as passing. (That `[V]` was obtained with code other than the work branch. It is reflected only after rerunning that UC on the work branch.)
+   - **Check method comparison**: right before picking, check whether the check method at the end of that criterion line in the original plan is still `(확인: usecase)`. If it changed to `(확인: 테스트 …)`·`(확인: 명령 …)`·`(확인: 사용자)` (the plan was edited after the usecase was made), do not pick it, and write in the completion report `<DoD ID>: 확인 방법이 <방법>으로 바뀌어 usecase로 반영하지 않음 — workflow-do로 확인`. Criteria of old plans with no check-method mark are picked as before. (Because `workflow-usecase-plan` maps such criteria too.)
+   - If a picked criterion relies on the pass (previous run result) of a UC not targeted in this run, check whether that pass still holds for the current code. For each such UC, find its last run time (the last row in `4. 실행 결과` whose `대상` is `전체` or includes that UC), and in a git repository run `git log --since='<실행일시>' --format='%h %s' -- . ':(exclude)ai-work' ':(exclude).gitignore'` in the directory containing `ai-work/` to see whether commits after it changed application source. (`ai-work/` and `.gitignore` are excluded because this command commits them itself.) If there are commits, that pass is a result of the code before the change.
+   - If a mapped ID was cancelled·merged in the original plan, does not exist, or is `(미결)`, do not propose `[V]`. Do not fix the mapping yourself either. (The mapping is handled by `workflow-usecase-plan`'s Updating an existing document.) Report it in the completion report.
+   - If the run continued despite a branch mismatch, skip this reflection and leave only that fact in the `usecase` summary row.
+   - Confirm with AskUserQuestion whether to change the picked criteria to `[V]`. In the question text, write for each criterion the UCs that verified it and the run time at which those UCs passed. Record the answer as `usecase-do · 반영`.
+     - Items whose verifying UCs all passed in this run, and items relying on a previous run with no source commit since: `[V]`로 반영 (Recommended) / `반영하지 않음`
+     - Items relying on a previous run with source commits since: ask separately from the items above. In the question text, write those commits (hash·title; if many, 3 of them and the count), with `반영하지 않음 (Recommended)` / `[V]`로 반영. If not reflected, tell in the completion report that rerunning those UCs (`UC-xx,UC-yy` or all) will reflect them.
+   - Each time you edit the original plan (reflection, decision·history rows), update `최종 갱신` in the header table to the current time.
+   - When reflecting, change the item to `[V]`, then run **Progress display check** on the original plan to fix the progress and 작업상태, and for each changed item leave one row in `8. 작업 이력` with 구분 `항목`. (E.g. `DoD-1 확인 — UC-01 통과 (<usecase 경로>)`)
+   - If a UC verifying an item that is already `[V]` in the original plan failed (regression), do not change that item's status. Write it in the completion report and in the `usecase` row below.
+   - Whether or not anything is reflected, leave one row in `8. 작업 이력` with 구분 `usecase` summarizing this run. (E.g. `usecase-do: 전체 / 통과 UC 3, 실패 UC 1 (회귀: 2.1) / <usecase 경로>`)
+   - If the original plan's `진행 관리 규칙` has the pre-1.5.0 commit-exception line, replace only that line with the template line as in step 6 of `workflow-usecase-plan`, and leave a history row. (If there is no `8. 작업 이력` table, write it in the completion report.)
+   - If the reflection made the original plan's 작업상태 `완료`, and the path in the original plan's `### 요구사항 문서` is a task file under `ai-work/roadmaps/`, update the roadmap README too. In the `로드맵` README of that task file's header table, change the row whose `계획서` cell is the original plan to `완료` per the README's `로드맵 관리 규칙`, and fix the header table and `5. 작업 이력` (구분 `업무 완료`). If the README is not in the working tree or there is no such row, do not edit it; write it in the completion report.
+8. Commit. Skip if this is not a git repository or the original work plan's `커밋 방식` is `해당 없음`. (This commit is an exception to the "only verifies" rule. Application source is not committed.) The default branches for this step are the branch `git symbolic-ref --short refs/remotes/origin/HEAD` points to (strip the leading `origin/`) (if none, the first existing local branch in the order `main` → `master` → `develop`), plus `develop` if it exists. (Same standard as step 1 of `workflow-plan`.)
+   - Whether a committable file had uncommitted changes before the run is judged from the result of `실행 전 미커밋 변경 확인` (pre-run uncommitted change check) in Preparation step 1. (Staging is per file, so the user's own edits go in too.)
+   - Playwright MCP creates `.playwright-mcp/` (screen structure·console log files) in the working root. If `git status --short` shows `.playwright-mcp/` as untracked, add one line `/<저장소 루트 기준 경로>/` (`/.playwright-mcp/` if it is at the root) to the file `git rev-parse --git-path info/exclude` points to (a git ignore list used only on this PC, not committed). It is a tool file created on every PC that uses Playwright MCP, so it is not an ignore line to commit. (The same kind of exception as the evidence exclusion line. Do not delete the directory.)
+   - Follow `커밋 방식` in the original work plan's header table. If there is no value or the original plan cannot be read, treat it as `확인`.
+     - `자동`: commit without asking, then notify with one line `커밋 <해시> <제목>`. Even if a file to stage had uncommitted changes before the run, do not ask; handle it per the recommendation of the question below. Commit those files (usecase plan, original work plan, roadmap README, dedicated ignore files) together. The notice line has the same format in all workflow commands: to `커밋 <해시> <제목>`, append `(실행 전 변경 포함: <파일>)` (user changes)·`(이전 실행분 포함: <파일>)` as applicable. (The categories of the staging line below.) (If the commit could not be made, `커밋 안 함 — <사유>`.) Also write it in the completion report. Only when the run continued despite a branch mismatch, or the work branch is a default branch, write that reason on the first line of the question text (`작업 브랜치가 기본 브랜치(<이름>)라 커밋마다 확인합니다`) and ask with the same question·options·record as `확인` below. If the work branch is `해당 없음 (detached HEAD)` (a plan with no settled branch to commit to), ask at every commit point as for a default branch, and write `작업 브랜치가 detached HEAD로 기록돼 있어 커밋마다 확인합니다 (현재 브랜치: <이름, 없으면 detached HEAD>)` on the first line of the question text.
+     - `확인`·`끝에 한꺼번에`: ask with AskUserQuestion.
+   - Question: the options show the commit message draft and are 커밋 / 커밋하지 않음. Normally put 커밋 first with `(Recommended)`.
+     - If the run continued despite a branch mismatch, write in the question text that the current branch differs from the work branch, and put `커밋하지 않음` first with `(Recommended)`.
+     - If a file to stage had uncommitted changes before the run, write in the question text that file and that those changes will be committed too. (Because staging is per file.) Do not change the options or the recommendation. (On a branch mismatch, `커밋하지 않음` is recommended per the line above.)
+     - Record the answer in the original work plan's `2. 결정 사항` as `usecase-do · 커밋`, then commit. (That row goes into the same commit.) Even when committing after asking, notify after the commit with the same notice line as `자동`. (If `커밋하지 않음`, `커밋 안 함 — 사용자 선택`.)
+   - Stage only the following: among the usecase plan, the original work plan edited in this run, the roadmap README edited in item 7, and the dedicated ignore files (`ai-work/usecase-env/.gitignore`, `ai-work/usecases/.gitignore`), the ones created or appended to in this run, and the ones that are untracked or modified even though not edited this time. (The latter are ignore lines a previous run left without committing. If left as is, `check-ignore` passes on the working-tree file and no command would ever commit them.) If a file had uncommitted changes in Preparation step 1, put it in the notice line. Dedicated ignore files·the usecase plan that are untracked or only newly added (`??`·`A `) were created by an earlier run that could not commit them, so put them in `(이전 실행분 포함: <파일>)`; for the original work plan, if the diff is only records left by workflow commands (`8. 작업 이력` rows, decision rows whose 단계 is a workflow command, and the places fixed by their answers), put it in `(이전 실행분 포함: …)`, and if there are other changes, in `(실행 전 변경 포함: <파일>)`. If both apply, attach both marks. Changes that a row left by an earlier run to record user changes (`리뷰 전 미커밋 변경 있음 — …`, etc.) wrote down as `사용자 변경` are user changes. (Same method as Preparation step 2 of `workflow-do`. This keeps the fact that user changes were committed together from being buried in the previous-run portion.) (Do not use `git add -A`.) Do not include the evidence directory, application source, `environment.local.yaml`, or `accounts.yaml`.
+   - Message: for the title, follow the commit format of the project rules (CLAUDE.md, etc.) if there is one; otherwise write `docs(usecase): usecase 실행 결과 (통과 N, 실패 N, 미실행 N)`. If the project format has a category slot such as type·module, use the value that project uses for document changes (`docs`, `[docs]`, etc.; `docs` if none is set), and use the description part of the default title above as the description. Append the body's last line `Plan: <원본 작업계획서 경로>` even with a project format. (Omit it only when the project rules define a body format that rules it out.)
+     - If the header table's `이슈` has keys, put a `Refs: <키>` line right before the `Plan:` line at the end of the body. (With several keys, `Refs: #12, #13`. Include it even when following a project commit format.) Issue keys are used only to link commits; do not query the issue tracker (including MCP tools) unless the user asks.
+   - If the commit fails (hook failure, etc.), do not bypass it with `--no-verify`; report the cause. Unstage the files staged this time with `git restore --staged -- <경로...>`. (The working tree stays as is.) If `자동` and the work branch is not a default branch, fix problems that can be fixed in the documents (formatting pointed out by the hook, etc.) and commit once more; if it fails again, do not commit, and write in the completion report the cause and the command to commit manually after fixing it (`git add -- <파일...> && git commit -m "<제목>" -- <파일...>`).
+   - Do not push.
 
-## 완료 보고
-- 실행한 usecase 계획서 경로와 실행 대상
-- 실행 방법 (`usecase-runner` agent / 직접 실행). agent가 `실행 불가`여서 직접 실행으로 바꿨으면 그 사유
-- UC별 결과 (통과/실패/미실행). 되돌리기 어려운 단계를 승인받지 못해 시작하지 않은 UC가 있으면 그 UC와, 대화형으로 다시 실행해 승인하면 검증된다는 것. 앞선 실행이 테스트 데이터를 남겼으면(`1. 사전 조건`의 테스트 데이터) 정리 UC를 먼저 실행하라는 것
-- 전체진행률과 작업상태
-- 실패 항목 요약과 추정 원인, 증적 경로
-- 실행 중 계획서 내용을 고친 것(대상 요소 이름 등)이 있으면 그 목록
-- 전용 무시 파일에 증적 제외 줄·개인 설정 파일 줄을, `.git/info/exclude`에 `.playwright-mcp/` 줄을 추가했으면 그 사실
-- 사용한 환경(새 형식이면 환경 이름, 예전 형식이면 Base URL), `accounts.yaml` 뼈대를 만들었으면 그 사실
-- 직접 기동한 서버가 있으면 서비스 이름, PID, 처리 결과(끔 / 켜 둠). 켜 두었으면 끄는 명령(`taskkill /PID <PID> /T /F` 또는 `kill <PID>`)
-- 커밋 여부 (커밋했으면 커밋한 파일, 하지 않았으면 미커밋으로 남은 문서)
-- 로드맵 README를 `완료`로 갱신했으면 그 업무 번호와 `/workflow:workflow-roadmap @<README>`로 다음 업무를 확인하라는 안내
-- **PR 본문 초안**: 7번 반영으로 원본 계획서의 작업상태가 `완료`가 됐으면, `workflow-do` 완료 보고의 `PR 본문 초안` 형식(`${CLAUDE_PLUGIN_ROOT}/commands/workflow-do.md`의 `## 완료 보고`에서 그 항목만 Read 한다)으로 초안을 코드 블록 하나로 다시 보여 준다. `## 검증`의 `usecase` 줄은 이 usecase 경로와 이번 `4. 실행 결과` 행의 통과/실패로, `완료 기준`은 원본 계획서의 지금 값(`확인 N/M`, 남은 기준 없음)으로 채운다. 나머지는 원본 계획서에서 채운다. (`workflow-do`가 낸 초안은 완료 기준이 남은 상태라 그대로 쓸 수 없다) 파일로 쓰거나 PR을 만들지 않는다. 그 형식의 로드맵 업무·`이슈`·민감정보 규칙도 같이 따른다.
-- 원본 계획서에 반영한 항목, 회귀(이미 `[V]`인 항목의 UC 실패), 매핑 ID가 취소·병합·미결이라 반영하지 못한 항목 (있으면 `/workflow:workflow-usecase-plan`으로 기존 문서 갱신을 권한다)
-- 실패가 있으면 원인별로 수정 방법을 안내한다. 원인은 실패마다 `6. 실패 상세`의 추정 원인으로 정한다. 실제 화면이 원본 계획서의 `### 화면 변경`·`### API 변경` 정의와 다르면 코드 쪽, 정의와 같은데 usecase 단계(대상 이름, 빠진 단계, 전제)가 맞지 않으면 usecase 문서 쪽이다. (2단계 `확인 필요`의 추천을 정하는 기준과 같다)
-  - 코드 쪽: `/workflow:workflow-do @<원본 계획서> <수정 지시>`로 고친 뒤(계획에 없는 수정이면 새 작업항목으로 추가된다) `/workflow:workflow-usecase-do @<usecase 경로> UC-xx`로 실패한 UC만 재실행한다.
-  - usecase 문서 쪽: `/workflow:workflow-usecase-plan @<원본 계획서>`로 기존 문서를 갱신한 뒤 그 UC를 재실행한다. 소스는 고치지 않는다.
-  - 이때 함께 알린다.
-  - 그 UC에 `선행:`이 있으면 선행 UC도 함께 실행해야 할 수 있다. (재실행 때 묻는다) `1. 사전 조건`의 테스트 데이터에 적힌 대로 다시 실행하기 전 상태를 먼저 맞춘다.
-  - 그 UC를 선행으로 쓰는 정리 UC가 있으면 함께 실행해야 테스트 데이터가 남지 않는다. (재실행 때 묻는다) 이번 실행에서 정리 UC를 실행하지 않아 데이터가 남았으면 그 정리 UC만 먼저 실행(`UC-xx`)해 지울 수 있다.
-  - 소스를 고치면 이전 실행에서 통과한 UC의 결과만으로는 원본 계획서 항목 반영을 추천하지 않는다. 여러 UC가 검증하는 항목은 그 UC들을 함께 재실행한다.
-- **마지막 줄**: 완료 보고는 `` 다음: `<커맨드>` `` 한 줄로 끝낸다. 위에서부터 처음 해당하는 것 하나다.
-  - 원인이 코드 쪽인 실패한 UC가 있다: `/workflow:workflow-do @<원본 계획서> <수정 지시>`. 수정 지시는 실패한 UC와 추정 원인을 한 문장으로 쓴다. (예: `UC-02 잠금 해제 후 로그인 실패 — 해제 API가 실패 횟수를 초기화하지 않음 수정`)
-  - 원인이 usecase 문서 쪽인 실패한 UC만 있다: `/workflow:workflow-usecase-plan @<원본 계획서>` (기존 문서 갱신. usecase 문서 경로가 아니라 원본 계획서를 넣는다)
-  - `[ ]`·`[~]` 단계가 남았다: `/workflow:workflow-usecase-do @<usecase 경로>`
-  - 모든 단계가 통과했는데 매핑된 완료 기준 중 원본 계획서에서 지금 `(확인: usecase)`인 것(표시 없는 예전 기준 포함)이 반영되지 않고 남았다(반영 질문을 하지 못했다. 확인 방법이 다른 방법으로 바뀐 매핑 기준은 세지 않고 아래 `workflow-do` 분기로 보낸다): `/workflow:workflow-usecase-do @<usecase 경로>` (대화형으로 다시 실행하면 반영을 묻는다)
-  - 원본 계획서에 `(확인: usecase)` 완료 기준이 남았는데 이 usecase 문서의 `2. 작업계획서 매핑`에 없다: `/workflow:workflow-usecase-plan @<원본 계획서>` (기존 문서 갱신으로 그 기준의 UC를 더한다)
-  - 원본 계획서에 작업항목이나 그 밖의 완료 기준(확인 방법이 `usecase`에서 바뀐 매핑 기준 포함)이 남았다: `/workflow:workflow-do @<원본 계획서>`
-  - 로드맵 README를 `완료`로 갱신했다: `/workflow:workflow-roadmap @<README>`
-  - 모두 완료했다: 이 줄을 쓰지 않는다.
-  - 커맨드는 하나만 쓰고, 실제 경로를 넣어 그대로 실행할 수 있게 쓴다. 뒤에 설명을 붙이지 않고, 이 줄 뒤에는 아무것도 쓰지 않는다. (Claude Code의 prompt suggestion이 이 줄을 다음 프롬프트로 제안하게 한다. 보장되지는 않는다)
+## Completion report
+- The path of the usecase plan that was run, and the run target
+- Execution method (`usecase-runner` agent / 직접 실행). If it switched to direct execution because the agent returned `실행 불가`, the reason
+- Results per UC (통과/실패/미실행). If a UC was not started because its hard-to-undo steps were not approved, that UC, and that rerunning interactively and approving will verify it. If an earlier run left test data (the test data in `1. 사전 조건`), say to run the cleanup UC first
+- Overall progress and 작업상태
+- Summary of failed items with presumed causes, and the evidence path
+- If plan content was fixed during the run (target element names, etc.), the list
+- If the evidence exclusion line·personal settings file lines were added to the dedicated ignore files, or the `.playwright-mcp/` line to `.git/info/exclude`, that fact
+- The environment used (environment name for the new format, Base URL for the old format), and whether an `accounts.yaml` skeleton was created
+- If servers were started directly, the service name, PID, and outcome (끔 / 켜 둠). If left running, the command to stop it (`taskkill /PID <PID> /T /F` or `kill <PID>`)
+- Whether committed (if committed, the committed files; if not, the documents left uncommitted)
+- If the roadmap README was updated to `완료`, that task number and a pointer to check the next task with `/workflow:workflow-roadmap @<README>`
+- **PR body draft** (`PR 본문 초안`): if the reflection in item 7 made the original plan's 작업상태 `완료`, show the draft again as one code block in the **PR body draft** format of `workflow-do`'s completion report (Read only that item from `## Completion report` of `${CLAUDE_PLUGIN_ROOT}/commands/workflow-do.md`). Fill the `usecase` line of `## 검증` with this usecase path and the pass/fail of this run's `4. 실행 결과` row, and `완료 기준` with the original plan's current values (`확인 N/M`, no remaining criteria). Fill the rest from the original plan. (The draft `workflow-do` produced had criteria remaining, so it cannot be used as is.) Do not write it to a file or create a PR. Also follow that format's rules for roadmap tasks·`이슈`·sensitive information.
+- Items reflected into the original plan, regressions (UC failures for items already `[V]`), and items not reflected because the mapped ID was cancelled·merged·undecided (if any, recommend Updating an existing document with `/workflow:workflow-usecase-plan`)
+- If there are failures, give fix steps per cause. Decide each failure's cause from its presumed cause in `6. 실패 상세`. If the actual screen differs from the `### 화면 변경`·`### API 변경` definitions of the original plan, it is on the code side; if it matches the definitions but the usecase steps (target names, missing steps, assumptions) do not fit, it is on the usecase document side. (Same standard as deciding the recommendation for `확인 필요` in step 2.)
+  - Code side: fix it with `/workflow:workflow-do @<원본 계획서> <수정 지시>` (a fix not in the plan is added as a new work item), then rerun only the failed UCs with `/workflow:workflow-usecase-do @<usecase 경로> UC-xx`.
+  - Usecase document side: update the existing document with `/workflow:workflow-usecase-plan @<원본 계획서>`, then rerun that UC. Do not fix the source.
+  - Also mention the following at that point.
+  - If that UC has `선행:`, the prerequisite UCs may need to run with it. (Asked at rerun.) First restore the pre-run state as written in the test data of `1. 사전 조건`.
+  - If a cleanup UC uses that UC as a prerequisite, it must run with it so no test data is left behind. (Asked at rerun.) If data was left because the cleanup UC was not run in this run, you can run only that cleanup UC first (`UC-xx`) to delete it.
+  - If the source is fixed, do not recommend reflecting original plan items based only on the results of UCs that passed in previous runs. For an item verified by several UCs, rerun those UCs together.
+- **Last line**: end the completion report with one line `` 다음: `<커맨드>` ``. Use the first one that applies, from the top.
+  - There is a failed UC whose cause is on the code side: `/workflow:workflow-do @<원본 계획서> <수정 지시>`. Write the fix instruction as one sentence with the failed UC and its presumed cause. (E.g. `UC-02 잠금 해제 후 로그인 실패 — 해제 API가 실패 횟수를 초기화하지 않음 수정`)
+  - There are only failed UCs whose cause is on the usecase document side: `/workflow:workflow-usecase-plan @<원본 계획서>` (Updating an existing document. Pass the original plan, not the usecase document path.)
+  - `[ ]`·`[~]` steps remain: `/workflow:workflow-usecase-do @<usecase 경로>`
+  - All steps passed, but among the mapped completion criteria, ones that are currently `(확인: usecase)` in the original plan (including old criteria with no mark) remain unreflected (the reflection question could not be asked; mapped criteria whose check method changed to another method are not counted and go to the `workflow-do` branch below): `/workflow:workflow-usecase-do @<usecase 경로>` (rerunning interactively asks about reflection)
+  - The original plan has a `(확인: usecase)` completion criterion left that is not in this usecase document's `2. 작업계획서 매핑`: `/workflow:workflow-usecase-plan @<원본 계획서>` (Updating an existing document adds a UC for that criterion)
+  - The original plan has work items or other completion criteria left (including mapped criteria whose check method changed from `usecase`): `/workflow:workflow-do @<원본 계획서>`
+  - The roadmap README was updated to `완료`: `/workflow:workflow-roadmap @<README>`
+  - Everything is done: do not write this line.
+  - Write only one command, with real paths, so it can be run as is. Do not add an explanation after it, and write nothing after this line. (So that Claude Code's prompt suggestion offers this line as the next prompt. This is not guaranteed.)

@@ -6,149 +6,154 @@ disable-model-invocation: true
 
 # workflow-init
 
-여러 프로젝트의 코드 규칙을 **같은 문장**으로 통일한다. 플러그인의 규칙 템플릿을 프로젝트에 그대로 복사하고, `workflow-plan`·`workflow-do`가 읽는 CLAUDE.md의 `## 명령`·`## git` 섹션을 갖춘다.
+Unifies the code rules of multiple projects into **the same sentences**. Copies the plugin's rule templates into the project as-is, and sets up the CLAUDE.md `## 명령`·`## git` sections that `workflow-plan`·`workflow-do` read.
 
-요구사항: 플러그인 저장소의 `ai-work/requirements/workflow-init-mvp.md` (M-번호), `ai-work/requirements/workflow-init-react.md` (FE-번호)
+Requirements: `ai-work/requirements/workflow-init-mvp.md` (M- numbers) and `ai-work/requirements/workflow-init-react.md` (FE- numbers) in the plugin repository
 
-## 입력
+## Language
+
+- These instructions are in English, but **everything shown to the user is Korean**, in the polite 합니다체 style: questions (AskUserQuestion question text and options), notices, and the completion report. Results of called skills (`/simplify`, `/code-review`, etc.) and agents that come back in English or another style are rewritten in Korean 합니다체 when relayed.
+- **Everything written into CLAUDE.md (the `## 명령`·`## git` sections), the record file `.claude/workflow-init.yaml` and commit messages is Korean** too, following the formats below. Rule files under `.claude/rules/workflow/` are copied from the templates unchanged. Code, code comments and identifiers follow the project's own conventions.
+- Strings in backticks below that contain Korean (section titles, field names, status values, markers, option labels, record and notice formats) are literal. Search for them and write them exactly as given; never translate them.
+
+## Input
 
 ```
 $ARGUMENTS
 ```
 
-- 인자를 받지 않는다. 인자가 있으면 무시하지 말고 `이 버전의 workflow-init은 인자를 받지 않는다`고 알린 뒤 AskUserQuestion으로 `인자 없이 진행 (Recommended)` / `중단`을 묻는다. (M-02)
+- Takes no arguments. If there are arguments, do not ignore them: say `이 버전의 workflow-init은 인자를 받지 않는다`, then ask with AskUserQuestion: `인자 없이 진행 (Recommended)` / `중단`. (M-02)
 
-## 절대 규칙
+## Absolute rules
 
-- **보고 말투**: 사용자에게 하는 질문(AskUserQuestion의 질문·선택지 포함)과 완료 보고는 한국어 합니다체로 쓴다. 불러 쓴 skill(`/simplify`, `/code-review` 등)·agent의 결과가 영어이거나 말투가 달라도 옮길 때 바꿔 쓴다.
-- **규칙 파일은 셸 복사로만 쓴다.** `.claude/rules/workflow/` 아래 파일은 템플릿을 Bash `cp` 또는 PowerShell `Copy-Item`으로 복사해서만 만든다. Write·Edit 도구로 규칙 내용을 쓰거나 고치지 않는다. (같은 버전이면 어느 프로젝트에서나 같은 파일이어야 한다)
-- **파일 단위 소유.** `.claude/rules/workflow/`는 이 커맨드 소유다. 그 밖의 `.claude/rules/` 파일(사람이 만든 것)은 읽기만 하고 고치지 않는다.
-- **CLAUDE.md는 `## 명령`·`## git` 두 섹션만 더한다.** 기존 내용은 지우거나 고치지 않는다. 같은 제목이 이미 있으면 그 섹션도 고치지 않는다.
-- 쓰기 전에 미리보기로 확인받는다. 바꿀 파일이 하나도 없으면 묻지 않고 `변경 없음`으로 끝낸다.
-- 비밀 값(비밀번호, 토큰, 접속 문자열의 계정)은 CLAUDE.md, 기록 파일, 커밋 메시지, 보고에 쓰지 않는다. 감지한 명령에 들어 있으면 그 부분을 `<비밀 값>`으로 바꿔 쓰고 완료 보고에 알린다. (M-16)
-- push는 하지 않는다.
-- 질문은 AskUserQuestion으로 한다. 한 번에 최대 4개, 추천안은 첫 번째 옵션에 `(Recommended)`를 붙인다. 서로 기대지 않는 질문은 한 번에 묶는다.
+- **Write rule files only by shell copy.** Files under `.claude/rules/workflow/` are created only by copying the templates with Bash `cp` or PowerShell `Copy-Item`. Do not write or change rule content with the Write·Edit tools. (With the same version, the file must be identical in every project.)
+- **Per-file ownership.** `.claude/rules/workflow/` is owned by this command. Other `.claude/rules/` files (made by people) are only read, never changed.
+- **In CLAUDE.md, add only the two sections `## 명령`·`## git`.** Do not delete or change existing content. If a section with the same heading already exists, do not change that section either.
+- Get confirmation with a preview before writing. If there is no file to change at all, do not ask; end with `변경 없음`.
+- Do not write secret values (passwords, tokens, the account in connection strings) into CLAUDE.md, the record file, commit messages or reports. If a detected command contains one, replace that part with `<비밀 값>` and mention it in the completion report. (M-16)
+- Do not push.
+- Ask questions with AskUserQuestion. At most 4 at a time; add `(Recommended)` to the first option for the recommended choice. Bundle questions that do not depend on each other into one call.
 
-## 경로
+## Paths
 
-| 이름 | 경로 |
+| Name | Path |
 |------|------|
-| 템플릿 | `${CLAUDE_PLUGIN_ROOT}/templates/init/rules/<이름>.md` |
-| 설치 위치 | `<저장소 루트>/.claude/rules/workflow/<이름>.md` |
-| 기록 파일 | `<저장소 루트>/.claude/workflow-init.yaml` |
-| 대상 CLAUDE.md | 루트 `CLAUDE.md`. 없고 `.claude/CLAUDE.md`가 있으면 그 파일. 둘 다 있으면 루트 파일을 쓰고 완료 보고에 알린다. 둘 다 없으면 루트에 새로 만든다 (M-03) |
+| Template | `${CLAUDE_PLUGIN_ROOT}/templates/init/rules/<이름>.md` |
+| Install location | `<저장소 루트>/.claude/rules/workflow/<이름>.md` |
+| Record file | `<저장소 루트>/.claude/workflow-init.yaml` |
+| Target CLAUDE.md | Root `CLAUDE.md`. If it does not exist and `.claude/CLAUDE.md` does, that file. If both exist, use the root file and mention it in the completion report. If neither exists, create a new one at the root (M-03) |
 
-- 이름(스택 토큰): `common`, `git`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`, `react`, `typescript`. `common`(공통 코드 규칙)과 `git`(커밋 규칙)은 스택과 상관없이 항상 깐다. (FE-06)
-- 템플릿의 규칙 한 개는 `- **<ID>** <규칙 문장>`으로 시작하는 목록 줄이다. ID는 `COMMON-001`, `GIT-001`, `JAVA-001`, `MYBATIS-001`, `JSP-001`, `EGOV3-001`, `EGOV4-001`, `REACT-001`, `TYPESCRIPT-001` 형식이다. 규칙 수는 `grep -cE '^- \*\*[A-Z0-9]+-[0-9]{3}\*\*'`로 센다.
-- 템플릿 파일의 표시 줄: `<!-- workflow-init: <이름> tv=<숫자> -->`. frontmatter(`paths`) 바로 다음 줄(frontmatter가 없는 `common.md`·`git.md`는 첫 줄)에 있다. `tv`는 템플릿 내용을 바꿀 때마다 오른다. 설치된 파일의 `tv`는 같은 줄에서 읽는다. (`grep -m1 -o 'workflow-init: [a-z0-9]* tv=[0-9]*'`)
+- Names (stack tokens): `common`, `git`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`, `react`, `typescript`. `common` (common code rules) and `git` (commit rules) are always installed, regardless of stack. (FE-06)
+- One rule in a template is a list line starting with `- **<ID>** <규칙 문장>`. IDs have the form `COMMON-001`, `GIT-001`, `JAVA-001`, `MYBATIS-001`, `JSP-001`, `EGOV3-001`, `EGOV4-001`, `REACT-001`, `TYPESCRIPT-001`. Count rules with `grep -cE '^- \*\*[A-Z0-9]+-[0-9]{3}\*\*'`.
+- The marker line of a template file: `<!-- workflow-init: <이름> tv=<숫자> -->`. It is on the line right after the frontmatter (`paths`) (on the first line for `common.md`·`git.md`, which have no frontmatter). `tv` goes up every time the template content changes. Read the `tv` of an installed file from the same line. (`grep -m1 -o 'workflow-init: [a-z0-9]* tv=[0-9]*'`)
 
-## 처리 절차
+## Procedure
 
-### 1. 준비
-1. git 저장소가 아니면(`git rev-parse --show-toplevel` 실패) 중단한다. 복사 비교와 커밋에 git을 쓴다고 알린다. (M-04) 이후 경로는 모두 저장소 루트 기준이다.
-2. 현재 브랜치(`git branch --show-current`), 기본 브랜치(`git symbolic-ref --short refs/remotes/origin/HEAD`에서 `origin/`을 뗀 것. 없으면 로컬 브랜치 중 `main` → `master` → `develop` 순서로 처음 있는 것. `develop`이 있으면 그것도 기본 브랜치다. 다른 workflow 커맨드와 같은 기준), 대상 파일(CLAUDE.md, `.claude/rules/workflow/`, 기록 파일)의 미커밋 변경(`git status --short -- <경로...>`)을 확인해 둔다.
-3. 기록 파일이 있으면 읽는다. `stacks.off`에 있는 스택은 이번에 감지돼도 묻지 않는다. (M-19) 기록 파일의 `version`이 지금 플러그인 버전(`${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`의 `version`)보다 높으면 아무 파일도 고치지 않고 `플러그인 업데이트 필요 — /plugin marketplace update workspace-workflow`를 알리고 끝낸다.
+### 1. Preparation
+1. If this is not a git repository (`git rev-parse --show-toplevel` fails), stop. Say that git is used for copy comparison and commits. (M-04) All later paths are relative to the repository root.
+2. Note the current branch (`git branch --show-current`), the default branch (`git symbolic-ref --short refs/remotes/origin/HEAD` with `origin/` removed; if that is missing, the first that exists among local branches in the order `main` → `master` → `develop`; if `develop` exists, it is also a default branch; the same criterion as the other workflow commands), and the uncommitted changes of the target files (CLAUDE.md, `.claude/rules/workflow/`, the record file) (`git status --short -- <경로...>`).
+3. If the record file exists, read it. Stacks in `stacks.off` are not asked about even if detected this time. (M-19) If the record file's `version` is higher than the current plugin version (`version` in `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`), change no files, report `플러그인 업데이트 필요 — /plugin marketplace update workspace-workflow`, and end.
 
-### 2. 감지
-감지는 아래 규칙으로만 한다. 같은 저장소에서 두 번 실행하면 같은 결과가 나와야 한다. 근거마다 `path:line`을 남겨 미리보기에 쓴다.
+### 2. Detection
+Detect only by the rules below. Running twice in the same repository must give the same result. Keep a `path:line` for each piece of evidence, for use in the preview.
 
-**스택** (M-12, FE-05)
+**Stacks** (M-12, FE-05)
 
-| 스택 | 근거 (하나라도 있으면 감지) |
+| Stack | Evidence (detected if any one exists) |
 |------|-----------------------------|
-| `java` | 루트나 하위의 `pom.xml`·`build.gradle`·`build.gradle.kts`, 또는 `**/*.java` |
-| `mybatis` | 빌드 파일의 `org.mybatis` groupId 의존성(`mybatis`, `mybatis-spring`, `mybatis-spring-boot-starter`), 또는 `mybatis-3-mapper.dtd`를 선언한 XML |
-| `jsp` | `**/*.jsp`, 또는 `tomcat-embed-jasper`·`jstl` 의존성 |
-| `egov3` | eGovFrame 실행환경 의존성 groupId `egovframework.rte`이고 버전이 `3.`으로 시작, 또는 (의존성 버전을 알 수 없을 때) 소스의 `import egovframework.rte.` |
-| `egov4` | eGovFrame 실행환경 의존성 groupId `org.egovframe.rte`, artifactId가 점 표기(`org.egovframe.rte.ptl.mvc` 등)이고 버전이 `4.`으로 시작, 또는 (의존성 버전을 알 수 없을 때) 소스의 `import org.egovframe.rte.` |
-| `react` | 루트나 하위 `package.json`의 `dependencies`·`devDependencies`·`peerDependencies`에 키가 정확히 `react`인 의존성 (`react-dom`, `@types/react` 등 다른 이름은 근거가 아니다) |
-| `typescript` | `tsconfig.json`(또는 `tsconfig.*.json`)이 있는 디렉토리 아래에 앱 소스 `*.ts`·`*.tsx`가 하나라도 있음. 앱 소스는 `*.d.ts`와 빌드 설정 파일 `*.config.ts`·`*.config.mts`·`*.config.cts`(`vite.config.ts` 등)를 뺀 것이다. 이 둘만 있으면 감지하지 않는다. 근거는 tsconfig 파일과 앱 소스 파일 하나 |
+| `java` | `pom.xml`·`build.gradle`·`build.gradle.kts` at the root or below, or `**/*.java` |
+| `mybatis` | A dependency with groupId `org.mybatis` in a build file (`mybatis`, `mybatis-spring`, `mybatis-spring-boot-starter`), or an XML that declares `mybatis-3-mapper.dtd` |
+| `jsp` | `**/*.jsp`, or a `tomcat-embed-jasper`·`jstl` dependency |
+| `egov3` | An eGovFrame runtime dependency with groupId `egovframework.rte` and a version starting with `3.`, or (when the dependency version cannot be known) `import egovframework.rte.` in source |
+| `egov4` | An eGovFrame runtime dependency with groupId `org.egovframe.rte`, a dotted artifactId (`org.egovframe.rte.ptl.mvc`, etc.) and a version starting with `4.`, or (when the dependency version cannot be known) `import org.egovframe.rte.` in source |
+| `react` | A dependency whose key is exactly `react` in `dependencies`·`devDependencies`·`peerDependencies` of a `package.json` at the root or below (other names such as `react-dom`, `@types/react` are not evidence) |
+| `typescript` | At least one app source file `*.ts`·`*.tsx` under a directory that has `tsconfig.json` (or `tsconfig.*.json`). App source excludes `*.d.ts` and the build config files `*.config.ts`·`*.config.mts`·`*.config.cts` (`vite.config.ts`, etc.). If only these two kinds exist, do not detect. Evidence is the tsconfig file and one app source file |
 
-- 탐색에서 `.git/`, `node_modules/`, `target/`, `build/`, `out/`, `.gradle/`, `.idea/`는 뺀다.
-- 의존성 버전이 프로퍼티면(4.x 공식 샘플은 `${org.egovframe.rte.version}`, 3.x는 흔히 `${egovframework.rte.version}`) 같은 빌드 파일(부모 POM이 저장소 안에 있으면 그것도)에서 값을 찾는다.
-- 빌드 도구 없이 jar를 두는 프로젝트는 `**/WEB-INF/lib/*.jar` 파일 이름(`egovframework.rte.fdl.cmmn-3.10.0.jar`, `org.egovframe.rte.fdl.cmmn-4.3.0.jar`, `egovframe-rte-fdl-cmmn-5.1.0.jar` 등)을 의존성 근거로 보고 이름의 버전을 쓴다.
-- 의존성으로 버전을 알 수 없고 import만 근거면: `import egovframework.rte.`는 `egov3`로 본다. (2.x도 같은 패키지지만 2.x 프로젝트가 드물어 3.x로 추천하고, 선택지 설명에 `버전 확인 못함`을 적는다) `import org.egovframe.rte.`는 4.x·5.x를 가를 수 없으므로 `egov4` 선택지 설명에 `버전 확인 못함 — 5.x면 고르지 않는다`를 적고 추천 목록에서 뺀다.
-- 프로젝트 자신의 패키지가 `egovframework.`으로 시작하는 것(예: `egovframework.example.sample`)은 eGovFrame 근거가 아니다. 버전과 상관없이 그 관례를 쓴다. 실행환경(`rte`) import와 의존성만 근거다.
-- **eGovFrame 2.x 이하**: groupId `egovframework.rte`이고 버전이 `2.` 이하이면 `egov3`·`egov4`를 감지하지 않고 `eGovFrame 2.x는 다루지 않는다`를 알림에 넣는다.
-- **eGovFrame 5.x 이상**: groupId `org.egovframe.rte`이고 버전이 `5.` 이상이거나 artifactId가 하이픈 표기(`egovframe-rte-*`)이면 `egov4`를 감지하지 않고 `eGovFrame 5.x 전용 규칙은 아직 없다 (4.x와 패키지는 같지만 Java 17·jakarta 기반)`를 알림에 넣는다.
-- **3.x·4.x가 함께 보이면**(이관 중) 3단계에서 어느 쪽인지 묻는다. 추천은 빌드 파일(또는 `WEB-INF/lib` jar)의 실행환경 의존성 버전 쪽이다. 둘 다 빌드 파일 근거면(멀티모듈 등) 4.x를 추천한다. (이관 대상) 하나만 깐다.
-- **Next.js**: 어느 `package.json`이든 `react`와 같은 세 의존성 절에 키가 `next`인 의존성이 있으면 `Next.js·Server Components 전용 규칙은 없다 (<package.json path:line>)`를 알림에 넣는다. `react` 감지와 질문은 그대로다. React 질문에서 `깔지 않음`을 골라도 감지 사실이라 알린다. (eGovFrame 5.x 알림과 같은 방식, FE-05)
-- **iBATIS**: `ibatis` 의존성이나 `sql-map-2.dtd`·`sqlMap` XML만 있고 MyBatis 근거가 없으면 `mybatis`를 감지하지 않고 `iBATIS 규칙 템플릿은 없다`를 알림에 넣는다.
-- **모노레포·멀티모듈**: 루트가 아닌 하위 디렉토리 두 곳 이상에 빌드 파일(`pom.xml`, `build.gradle(.kts)`, `package.json`)이 있으면 3단계에서 `루트 기준으로 진행 (Recommended)` / `중단`을 묻는다. 질문 본문에 빌드 파일 위치를 적는다. 루트 `pom.xml`의 `<modules>`나 `settings.gradle`의 `include`로 묶인 하위 모듈도 같다. 기록 파일이 이미 있으면(앞서 루트 기준으로 진행함) 묻지 않고 알림에만 넣는다. (M-05) 루트 빌드 파일(`pom.xml`·`build.gradle(.kts)`)과 하위 `package.json` 하나(예: Spring Boot + `frontend/`)뿐인 구조는 하위 한 곳이라 이 질문에 걸리지 않는다. (FE-05)
+- Exclude `.git/`, `node_modules/`, `target/`, `build/`, `out/`, `.gradle/`, `.idea/` from the search.
+- If a dependency version is a property (the official 4.x sample uses `${org.egovframe.rte.version}`, 3.x commonly `${egovframework.rte.version}`), find its value in the same build file (and in the parent POM too, if it is in the repository).
+- For projects that keep jars without a build tool, treat the file names of `**/WEB-INF/lib/*.jar` (`egovframework.rte.fdl.cmmn-3.10.0.jar`, `org.egovframe.rte.fdl.cmmn-4.3.0.jar`, `egovframe-rte-fdl-cmmn-5.1.0.jar`, etc.) as dependency evidence and use the version in the name.
+- If the version cannot be known from dependencies and imports are the only evidence: treat `import egovframework.rte.` as `egov3`. (2.x uses the same package, but 2.x projects are rare, so recommend 3.x and write `버전 확인 못함` in the option description.) `import org.egovframe.rte.` cannot tell 4.x from 5.x, so write `버전 확인 못함 — 5.x면 고르지 않는다` in the `egov4` option description and leave it out of the recommended set.
+- A project's own package starting with `egovframework.` (e.g. `egovframework.example.sample`) is not eGovFrame evidence. That convention is used regardless of version. Only runtime (`rte`) imports and dependencies are evidence.
+- **eGovFrame 2.x and below**: if the groupId is `egovframework.rte` and the version is `2.` or lower, detect neither `egov3` nor `egov4`, and put `eGovFrame 2.x는 다루지 않는다` in the notices.
+- **eGovFrame 5.x and above**: if the groupId is `org.egovframe.rte` and the version is `5.` or higher, or the artifactId is hyphenated (`egovframe-rte-*`), do not detect `egov4`, and put `eGovFrame 5.x 전용 규칙은 아직 없다 (4.x와 패키지는 같지만 Java 17·jakarta 기반)` in the notices.
+- **If both 3.x and 4.x appear** (mid-migration), ask which one in step 3. Recommend the side of the runtime dependency version in the build file (or the `WEB-INF/lib` jars). If both are build-file evidence (multi-module, etc.), recommend 4.x. (the migration target) Install only one.
+- **Next.js**: if any `package.json` has a dependency with key `next` in the same three dependency sections as `react`, put `Next.js·Server Components 전용 규칙은 없다 (<package.json path:line>)` in the notices. `react` detection and its question stay as they are. Even if `깔지 않음` is chosen in the React question, report it, since it is a detected fact. (Same way as the eGovFrame 5.x notice, FE-05)
+- **iBATIS**: if there is only an `ibatis` dependency or `sql-map-2.dtd`·`sqlMap` XML and no MyBatis evidence, do not detect `mybatis`, and put `iBATIS 규칙 템플릿은 없다` in the notices.
+- **Monorepo·multi-module**: if two or more non-root subdirectories have build files (`pom.xml`, `build.gradle(.kts)`, `package.json`), ask `루트 기준으로 진행 (Recommended)` / `중단` in step 3. Write the build file locations in the question text. Submodules grouped by `<modules>` of the root `pom.xml` or by `include` of `settings.gradle` count the same. If the record file already exists (an earlier run proceeded from the root), do not ask; only put it in the notices. (M-05) A structure with only root build files (`pom.xml`·`build.gradle(.kts)`) and one sub-`package.json` (e.g. Spring Boot + `frontend/`) has only one subdirectory, so it does not trigger this question. (FE-05)
 
-**명령** (M-14) — 값은 아래 표에서만 정한다. 해당 없거나 찾지 못하면 `(미정)`이다.
+**Commands** (M-14) — values are decided only from the table below. If not applicable or not found, the value is `(미정)`.
 
-| 항목 | Maven (`pom.xml`) | Gradle (`build.gradle(.kts)`) |
+| Item | Maven (`pom.xml`) | Gradle (`build.gradle(.kts)`) |
 |------|-------------------|-------------------------------|
-| 실행 파일 | `mvnw`가 있으면 `./mvnw`, 없으면 `mvn` | `gradlew`가 있으면 `./gradlew`, 없으면 `gradle` |
-| 빌드 | `<실행 파일> package` | `<실행 파일> build` |
-| 테스트 | `<실행 파일> test` | `<실행 파일> test` |
-| 단일 테스트 | `<실행 파일> -Dtest=<클래스>#<메서드> test` | `<실행 파일> test --tests <클래스>.<메서드>` |
-| lint | 플러그인이 있으면 그것: `maven-checkstyle-plugin` → `checkstyle:check`, `spotless-maven-plugin` → `spotless:check`, `maven-pmd-plugin` → `pmd:check` (여럿이면 한 줄에 공백으로 이어 쓴다) | `checkstyle` → `checkstyleMain`, `com.diffplug.spotless` → `spotlessCheck`, `pmd` → `pmdMain` |
-| 로컬 실행 | `spring-boot-maven-plugin` → `spring-boot:run`, `tomcat7-maven-plugin` → `tomcat7:run`, `jetty-maven-plugin` → `jetty:run` | `org.springframework.boot` → `bootRun`, `org.gretty` → `appRun` |
+| Executable | `./mvnw` if `mvnw` exists, otherwise `mvn` | `./gradlew` if `gradlew` exists, otherwise `gradle` |
+| `빌드` (build) | `<실행 파일> package` | `<실행 파일> build` |
+| `테스트` (test) | `<실행 파일> test` | `<실행 파일> test` |
+| `단일 테스트` (single test) | `<실행 파일> -Dtest=<클래스>#<메서드> test` | `<실행 파일> test --tests <클래스>.<메서드>` |
+| lint | The plugin, if present: `maven-checkstyle-plugin` → `checkstyle:check`, `spotless-maven-plugin` → `spotless:check`, `maven-pmd-plugin` → `pmd:check` (if several, join them on one line with spaces) | `checkstyle` → `checkstyleMain`, `com.diffplug.spotless` → `spotlessCheck`, `pmd` → `pmdMain` |
+| `로컬 실행` (local run) | `spring-boot-maven-plugin` → `spring-boot:run`, `tomcat7-maven-plugin` → `tomcat7:run`, `jetty-maven-plugin` → `jetty:run` | `org.springframework.boot` → `bootRun`, `org.gretty` → `appRun` |
 
-- 루트에 `package.json`이 있으면 `scripts`의 `build`·`test`·`lint`·`start`(없으면 `dev`) 키만 읽어 `프론트 빌드`·`프론트 테스트`·`프론트 lint`·`프론트 실행` 줄로 더한다. 키가 없는 `프론트 …` 줄은 쓰지 않는다. (`(미정)`으로 쓰지 않는다) 실행 도구는 lock 파일로 정한다. (`pnpm-lock.yaml` → `pnpm`, `yarn.lock` → `yarn`, 그 밖 → `npm run`) Java 빌드 파일이 없으면 `프론트` 없이 `빌드`·`테스트`·`단일 테스트`·`lint`·`로컬 실행` 다섯 줄로 쓰고, 키가 없는 줄과 `단일 테스트`는 `(미정)`이다.
-- 루트가 아닌 `package.json`(`frontend/package.json` 등)의 명령은 읽지 않는다. 그 파일의 `scripts`에 `build`·`test`·`lint`·`typecheck` 중 하나라도 있으면 파일마다 `<경로>/package.json의 프론트 명령(<있는 키>)은 CLAUDE.md에 넣지 않았다 — 하위 디렉토리 명령 감지는 다음 릴리스에서 다룬다`를 알림에 넣는다. (`start`·`dev`만 있으면 알리지 않는다. FE-05, 요구사항 문서 2장 J)
-- 외부 WAS에 배포하는 프로젝트(로컬 실행 플러그인이 없음)는 `로컬 실행: (미정)`이다. 추측해 쓰지 않는다.
+- If there is a `package.json` at the root, read only the `build`·`test`·`lint`·`start` (`dev` if absent) keys of `scripts`, and add them as `프론트 빌드`·`프론트 테스트`·`프론트 lint`·`프론트 실행` lines. Do not write a `프론트 …` line whose key is missing. (Do not write it as `(미정)`.) The runner is decided by the lock file. (`pnpm-lock.yaml` → `pnpm`, `yarn.lock` → `yarn`, otherwise → `npm run`) If there is no Java build file, write the five lines `빌드`·`테스트`·`단일 테스트`·`lint`·`로컬 실행` without `프론트`; lines whose key is missing, and `단일 테스트`, are `(미정)`.
+- Do not read the commands of a non-root `package.json` (`frontend/package.json`, etc.). If that file's `scripts` has any of `build`·`test`·`lint`·`typecheck`, put `<경로>/package.json의 프론트 명령(<있는 키>)은 CLAUDE.md에 넣지 않았다 — 하위 디렉토리 명령 감지는 다음 릴리스에서 다룬다` in the notices, once per such file. (Do not report it if it has only `start`·`dev`. FE-05, chapter 2 J of the requirements document)
+- A project deployed to an external WAS (no local-run plugin) gets `로컬 실행: (미정)`. Do not guess.
 
-**git 형식** (M-15)
-- 커밋: `git log --no-merges --format=%s -30`의 제목 중 70% 이상이 Conventional Commits(`^[a-z]+(\([^)]+\))?!?: `)면 `conventional`이다. 70% 이상이 다른 한 가지 모양(`[<값>] `, `<KEY-번호> `, `#<번호> ` 등으로 시작)이면 `project`이고, 그 모양을 형식 문자열로 정리한다. 모든 제목에서 같은 글자는 그대로 두고, 바뀌는 숫자는 `<번호>`, 바뀌는 분류 값은 `<모듈>`, 나머지 글은 `<설명>`으로 쓴다. (예: `[<모듈>] <설명>`, `PROJ-<번호> <설명>`, `#<번호> <설명>`) 브랜치 형식도 같은 방법으로 쓰고 이름 부분은 `<이름>`이다. (예: `feature/PROJ-<번호>-<이름>`) 커밋이 10개 미만이거나 어느 쪽도 아니면 `conventional`이다.
-- 브랜치: `git for-each-ref --format='%(refname:short)' refs/heads refs/remotes`에서 기본 브랜치·`HEAD`를 뺀 이름(`origin/` 같은 원격 이름은 떼고 같은 이름은 하나로 센다)을 아래 순서로 본다. 브랜치가 5개 미만이면 `default`다.
-  1. 70% 이상이 같은 접두어 뒤에 같은 키 모양(`<KEY-번호>-`, `#<번호>-`, `<번호>-`)으로 시작하면 `project`다. (예: `feature/<KEY-번호>-<이름>`) 접두어가 아래 목록 안이어도 `project`다.
-  2. 아니고 70% 이상이 `<접두어>/<이름>`이고 접두어가 `feature`·`fix`·`hotfix`·`refactor`·`docs`·`chore`·`release` 중 하나면 `default`다.
-  3. 아니고 70% 이상이 다른 한 가지 모양이면 `project`, 어느 쪽도 아니면 `default`다.
-- `project`로 짐작한 것만 3단계에서 묻는다. (추천: 짐작한 형식 / 다른 선택지: 기본 형식)
+**git format** (M-15)
+- Commits: if 70% or more of the subjects of `git log --no-merges --format=%s -30` are Conventional Commits (`^[a-z]+(\([^)]+\))?!?: `), it is `conventional`. If 70% or more have one other shape (starting with `[<값>] `, `<KEY-번호> `, `#<번호> `, etc.), it is `project`; turn that shape into a format string. Keep characters that are the same in all subjects as they are, write changing numbers as `<번호>`, changing category values as `<모듈>`, and the remaining text as `<설명>`. (E.g. `[<모듈>] <설명>`, `PROJ-<번호> <설명>`, `#<번호> <설명>`) Write the branch format the same way, with the name part as `<이름>`. (E.g. `feature/PROJ-<번호>-<이름>`) If there are fewer than 10 commits, or it is neither, it is `conventional`.
+- Branches: take the names from `git for-each-ref --format='%(refname:short)' refs/heads refs/remotes` excluding the default branch·`HEAD` (strip remote names like `origin/` and count identical names once), and check them in the order below. If there are fewer than 5 branches, it is `default`.
+  1. If 70% or more start with the same key shape (`<KEY-번호>-`, `#<번호>-`, `<번호>-`) after the same prefix, it is `project`. (E.g. `feature/<KEY-번호>-<이름>`) It is `project` even if the prefix is in the list below.
+  2. Otherwise, if 70% or more are `<접두어>/<이름>` and the prefix is one of `feature`·`fix`·`hotfix`·`refactor`·`docs`·`chore`·`release`, it is `default`.
+  3. Otherwise, if 70% or more have one other shape, it is `project`; if neither, `default`.
+- Ask in step 3 only about what was guessed as `project`. (Recommended: the guessed format / other option: the default format)
 
 **CLAUDE.md** (M-20, M-21)
-- 대상 CLAUDE.md에서 `## 명령`·`## git` 제목을 찾는다. 있으면 그 섹션은 더하지 않는다.
-- 제목은 다르지만 같은 내용을 다루는 섹션(`## Commands`, `## Build`, `## 빌드`, `## Git`, `## 커밋` 등 — 제목이나 첫 몇 줄에 빌드·테스트 명령이나 커밋 형식이 있는 것)이 있으면 그 섹션도 더하지 않고 알림에 `CLAUDE.md의 <제목>이 같은 내용을 다룬다 — 섹션을 더하지 않음`을 넣는다.
-- CLAUDE.md가 없고 루트에 `AGENTS.md`가 있으면 3단계에서 `@AGENTS.md` import를 넣을지 묻는다.
+- Look for the `## 명령`·`## git` headings in the target CLAUDE.md. If one is present, do not add that section.
+- If there is a section with a different heading that covers the same content (`## Commands`, `## Build`, `## 빌드`, `## Git`, `## 커밋`, etc. — one whose heading or first few lines have build·test commands or a commit format), do not add that section either, and put `CLAUDE.md의 <제목>이 같은 내용을 다룬다 — 섹션을 더하지 않음` in the notices.
+- If there is no CLAUDE.md and the root has `AGENTS.md`, ask in step 3 whether to add an `@AGENTS.md` import.
 
-### 3. 확인 질문
-아래 중 해당하는 것만 한 번에 묻는다. (4개를 넘으면 위에서부터 4개씩 나눠 묻는다)
+### 3. Confirmation questions
+Ask only the applicable ones below, all at once. (If there are more than 4, split them into groups of 4 from the top.)
 
-1. **모노레포** (2단계에서 해당하면): `루트 기준으로 진행 (Recommended)` / `중단`
-2. **스택** (M-13, FE-07): `common`·`git`은 묻지 않고 항상 깐다. 감지된 스택 중 `stacks.off`에 없는 것만 묻는다. 물을 스택을 **백엔드 질문**(`java`·`mybatis`·`jsp`·`egov3`/`egov4`)과 **프론트엔드 질문**(`react`·`typescript`) 둘로 나눈다. (질문당 선택지가 4개까지라 감지 스택이 최대 6개면 한 질문에 담을 수 없다)
-   - 질문마다 같은 규칙으로 묻는다. 2개 이상이면 multiSelect. 선택지는 스택마다 `<표시 이름> 규칙` (설명에 근거 `path:line` 한두 개). 질문 본문에 `모두 고르는 것을 추천합니다`를 적는다. 표시 이름: `java` Java, `mybatis` MyBatis, `jsp` JSP, `egov3` eGovFrame 3.x, `egov4` eGovFrame 4.x, `react` React, `typescript` TypeScript.
-   - 1개면 `<표시 이름> 규칙 깔기 (Recommended)` / `깔지 않음`.
-   - `stacks.on`에 있거나 이미 파일이 깔린 스택은 이번에도 감지되면 묻지 않고 켠다. 감지되지 않게 된 것은 켜지 않고 4단계 `꺼진 스택`이 다룬다. 다만 `stacks.keep`에 있는 스택(앞서 `꺼진 스택`에서 `유지`를 고름)은 감지되지 않아도 묻지 않고 켠다.
-   - 물을 스택이 없는 질문은 뺀다. 두 질문 모두 물을 스택이 없으면 묻지 않는다.
-   - **켠 스택** = `common` + `git` + 스택 질문들(아래 eGovFrame 버전 질문 포함)에서 고른 것 + 위에서 묻지 않고 켠 것(`stacks.keep` 포함) + 4단계 `꺼진 스택`에서 `유지`를 고른 것.
-   - 3.x·4.x가 함께 보이면 **eGovFrame 버전 질문**을 따로 묻는다: `eGovFrame <빌드 파일 버전> (Recommended)` / `eGovFrame <다른 버전>` / `eGovFrame 규칙 깔지 않음`. 질문 본문에 두 근거를 적는다. 이 질문이 백엔드 질문의 eGovFrame 선택지를 대신한다. 백엔드 질문은 남은 백엔드 스택(`java`·`mybatis`·`jsp` 중 물을 것)으로 위 규칙대로 묻고, 프론트엔드 질문은 그대로 묻는다.
-   - 스택 질문들(eGovFrame 버전·백엔드·프론트엔드, 많아야 3개)은 한 번의 AskUserQuestion 호출에 함께 넣는다. 위 순서로 4개씩 나눠도 첫 호출은 모노레포 1개 + 스택 질문 많아야 3개라 스택 질문이 다른 호출로 갈라지지 않는다.
-3. **git 형식** (`project`로 짐작한 것만): 커밋·브랜치 각각 `이 저장소 형식: <형식> (Recommended)` / `기본 형식: <Conventional Commits | <type>/<summary>>`. 질문 본문에 근거로 최근 제목·브랜치 3개를 적는다.
-4. **AGENTS.md**: `CLAUDE.md를 만들면 Claude Code가 AGENTS.md를 더 이상 읽지 않습니다`를 본문에 적고 `CLAUDE.md 맨 위에 @AGENTS.md 넣기 (Recommended)` / `넣지 않음`.
+1. **Monorepo** (if applicable in step 2): `루트 기준으로 진행 (Recommended)` / `중단`
+2. **Stacks** (M-13, FE-07): `common`·`git` are not asked about; they are always installed. Ask only about detected stacks that are not in `stacks.off`. Split the stacks to ask about into two: the **backend question** (`java`·`mybatis`·`jsp`·`egov3`/`egov4`) and the **frontend question** (`react`·`typescript`). (A question holds at most 4 options, and up to 6 stacks may be detected, so one question cannot hold them all.)
+   - Ask each question by the same rule. If there are 2 or more stacks, use multiSelect. One option per stack: `<표시 이름> 규칙` (one or two evidence `path:line` in the description). Write `모두 고르는 것을 추천합니다` in the question text. Display names: `java` Java, `mybatis` MyBatis, `jsp` JSP, `egov3` eGovFrame 3.x, `egov4` eGovFrame 4.x, `react` React, `typescript` TypeScript.
+   - If there is 1: `<표시 이름> 규칙 깔기 (Recommended)` / `깔지 않음`.
+   - Stacks in `stacks.on` or already installed are turned on without asking if detected again this time. Ones no longer detected are not turned on; `Disabled stacks` in step 4 handles them. However, stacks in `stacks.keep` (`유지` was chosen earlier in `Disabled stacks`) are turned on without asking even if not detected.
+   - Drop a question that has no stacks to ask about. If neither question has any, do not ask.
+   - **Enabled stacks** (`켠 스택`) = `common` + `git` + those chosen in the stack questions (including the eGovFrame version question below) + those turned on above without asking (including `stacks.keep`) + those for which `유지` was chosen in `Disabled stacks` in step 4.
+   - If both 3.x and 4.x appear, ask a separate **eGovFrame version question**: `eGovFrame <빌드 파일 버전> (Recommended)` / `eGovFrame <다른 버전>` / `eGovFrame 규칙 깔지 않음`. Write both pieces of evidence in the question text. This question replaces the eGovFrame option of the backend question. Ask the backend question with the remaining backend stacks (those of `java`·`mybatis`·`jsp` to ask about) by the rules above, and ask the frontend question unchanged.
+   - Put the stack questions (eGovFrame version·backend·frontend, at most 3) together in one AskUserQuestion call. Even when splitting into groups of 4 in the order above, the first call is the monorepo question + at most 3 stack questions, so the stack questions are never split across calls.
+3. **git format** (only what was guessed as `project`): for commits and branches each, `이 저장소 형식: <형식> (Recommended)` / `기본 형식: <Conventional Commits | <type>/<summary>>`. Write the 3 most recent subjects·branches in the question text as evidence.
+4. **AGENTS.md**: write `CLAUDE.md를 만들면 Claude Code가 AGENTS.md를 더 이상 읽지 않습니다` in the question text, with `CLAUDE.md 맨 위에 @AGENTS.md 넣기 (Recommended)` / `넣지 않음`.
 
-- 스택 질문들에서 고르지 않은 감지 스택은 `stacks.off`에 넣는다. (다음 실행에서 다시 묻지 않는다)
-- 백엔드·프론트엔드 질문에서 "Other"로 감지되지 않은 스택을 넣어 달라고 하면 그 스택도 켠다. 근거는 `사용자 지정`이다.
+- Detected stacks not chosen in the stack questions go into `stacks.off`. (They are not asked about again on the next run.)
+- If "Other" in the backend·frontend questions asks for a stack that was not detected, turn that stack on too. Its evidence is `사용자 지정`.
 
-### 4. 바꿀 것 정하기
-켠 스택마다(`common`·`git` 포함) 템플릿과 설치된 파일을 비교한다. (M-17)
+### 4. Decide what to change
+For each enabled stack (including `common`·`git`), compare the template with the installed file. (M-17)
 
-- 비교: 설치된 파일이 없으면 `없음`. 있으면 `git diff --no-index --ignore-cr-at-eol --quiet <템플릿> <설치된 파일>`의 종료 코드로 본다. 0이면 같음, 1이면 다름이다. (줄바꿈만 다른 것은 같음이다)
-- 다르면 두 파일의 표시 줄 `tv`를 비교한다.
+- Comparison: if there is no installed file, `없음`. If there is, judge by the exit code of `git diff --no-index --ignore-cr-at-eol --quiet <템플릿> <설치된 파일>`. 0 means `같음` (same), 1 means different. (Files that differ only in line endings are `같음`.)
+- If they differ, compare the `tv` of the two files' marker lines.
 
-| 설치된 파일 | 정할 것 |
+| Installed file | Decision |
 |-------------|---------|
-| 없음 | `복사` |
-| 같음 | 없음 (`그대로`) |
-| 설치된 `tv` < 템플릿 `tv` (플러그인이 규칙을 고침) | 묻는다: `업데이트 (Recommended)` / `그대로 둠` |
-| `tv`가 같은데 내용이 다름 (사람이 고침) | 묻는다: `템플릿으로 되돌림 (Recommended)` / `그대로 둠`. 질문 본문에 `프로젝트만의 규칙·예외는 .claude/rules/project.md 같은 다른 파일에 규칙 ID를 들어 씁니다`를 적는다 |
-| 설치된 `tv` > 템플릿 `tv` | 고치지 않는다. 알림: `<이름>.md는 더 새 플러그인으로 깔렸다 — 플러그인 업데이트 필요` |
-| 표시 줄이 없음 | 사람이 만든 파일로 보고 고치지 않는다. 알림: `<이름>.md는 workflow-init이 만든 파일이 아니다 — 고치지 않음` |
+| None | `복사` |
+| Same | none (`그대로`) |
+| Installed `tv` < template `tv` (the plugin changed the rules) | Ask: `업데이트 (Recommended)` / `그대로 둠` |
+| Same `tv` but different content (a person edited it) | Ask: `템플릿으로 되돌림 (Recommended)` / `그대로 둠`. Write `프로젝트만의 규칙·예외는 .claude/rules/project.md 같은 다른 파일에 규칙 ID를 들어 씁니다` in the question text |
+| Installed `tv` > template `tv` | Do not change it. Notice: `<이름>.md는 더 새 플러그인으로 깔렸다 — 플러그인 업데이트 필요` |
+| No marker line | Treat it as a file made by a person and do not change it. Notice: `<이름>.md는 workflow-init이 만든 파일이 아니다 — 고치지 않음` |
 
-- 묻는 파일마다 질문 본문에 `git diff --no-index <설치된 파일> <템플릿>`의 바뀐 줄(길면 앞 30줄과 줄 수)을 적는다. 파일이 여럿이면 한 번에 묶어 묻는다.
-- **꺼진 스택** (M-18): `.claude/rules/workflow/`에 켠 스택이 아닌 `<이름>.md`(위 이름 목록 안의 것)가 있으면 묻는다. (감지되지 않게 된 스택, 3단계에서 고르지 않은 스택) 선택지: `유지 (Recommended)` / `삭제`. 다만 `egov3`·`egov4` 중 하나가 켠 스택이면 다른 쪽 파일은 `삭제 (Recommended)` / `유지`다. (두 파일이 함께 있으면 같은 번호의 규칙이 다른 클래스를 가리킨다. 켠 쪽 파일을 이번에 새로 까는지와 상관없다) `유지`를 고른 스택은 `stacks.on`과 `stacks.keep`에 넣어 다음 실행에서 다시 묻지 않는다. `삭제`를 고른 스택은 `stacks.off`에 넣는다.
-- 이름 목록 밖의 파일이 `.claude/rules/workflow/`에 있으면 고치지 않고 알린다.
-- **CLAUDE.md**: 2단계에서 더하기로 한 섹션을 정한다. 내용은 아래 `CLAUDE.md 섹션 형식`이다.
-- **기록 파일**: 아래 `기록 파일 형식`으로 새로 쓸 내용을 만들어 지금 파일과 비교한다. 같으면 쓰지 않는다.
-- **커밋되지 않은 대상 파일**: `.claude/rules/workflow/`의 이름 목록 파일과 기록 파일 중 git이 추적하지 않거나 미커밋 변경이 있는 것(`git status --short -- .claude/rules/workflow .claude/workflow-init.yaml`)은 `그대로`여도 이번 커밋에 넣는다. 앞선 실행이 커밋하지 못했거나 사람이 깔아 두고 커밋하지 않은 것이라, 빼면 규칙이 다른 사람에게 가지 않는다. 미리보기에 `커밋되지 않은 대상 파일 포함: <파일>`로 적는다. CLAUDE.md는 사람이 쓰는 파일이라 이번에 섹션을 더했거나, git이 추적하지 않는 파일(`??`)이면서 `## 명령`이나 `## git` 제목이 있을 때만 넣는다. (앞선 실행이 만들고 커밋하지 못한 경우. 추적 중인 CLAUDE.md의 미커밋 변경은 넣지 않는다)
-- 위에서 바꿀 것(`복사`, 업데이트, 되돌림, 삭제, CLAUDE.md 섹션, 기록 파일)과 커밋되지 않은 대상 파일이 하나도 없으면 `변경 없음`을 알리고 끝낸다. 질문·커밋을 하지 않는다. (완료 보고의 `마지막 줄`은 쓴다) 바꿀 것은 없고 커밋되지 않은 대상 파일만 있으면 5단계 선택지를 `커밋 (Recommended)` / `커밋하지 않음`으로 바꿔 묻는다.
+- For each file asked about, write the changed lines of `git diff --no-index <설치된 파일> <템플릿>` in the question text (if long, the first 30 lines and the line count). If there are several files, ask about them together.
+- **Disabled stacks** (`꺼진 스택`) (M-18): if `.claude/rules/workflow/` has a `<이름>.md` (one in the name list above) that is not an enabled stack, ask. (Stacks no longer detected, stacks not chosen in step 3) Options: `유지 (Recommended)` / `삭제`. However, if one of `egov3`·`egov4` is an enabled stack, the other one's file gets `삭제 (Recommended)` / `유지`. (If both files exist, rules with the same number point to different classes. This holds whether or not the enabled side's file is newly installed this time.) Stacks for which `유지` is chosen go into `stacks.on` and `stacks.keep`, so they are not asked about again on the next run. Stacks for which `삭제` is chosen go into `stacks.off`.
+- If `.claude/rules/workflow/` has files outside the name list, do not change them; report them.
+- **CLAUDE.md**: settle the sections that step 2 decided to add. The content follows `CLAUDE.md section format` below.
+- **Record file**: build the new content per `Record file format` below and compare it with the current file. If it is the same, do not write it.
+- **Uncommitted target files** (`커밋되지 않은 대상 파일`): among the name-list files in `.claude/rules/workflow/` and the record file, those untracked by git or with uncommitted changes (`git status --short -- .claude/rules/workflow .claude/workflow-init.yaml`) go into this commit even if they are `그대로`. They were left by an earlier run that could not commit, or installed by a person and not committed; leaving them out means the rules never reach other people. Write `커밋되지 않은 대상 파일 포함: <파일>` in the preview. CLAUDE.md is a file people write, so include it only if sections were added this time, or if it is untracked by git (`??`) and has a `## 명령` or `## git` heading. (The case where an earlier run created it and could not commit. Uncommitted changes of a tracked CLAUDE.md are not included.)
+- If there is nothing to change above (`복사`, update, revert, delete, CLAUDE.md sections, record file) and no uncommitted target files, report `변경 없음` and end. Ask no questions and make no commit. (Still write the completion report's `Last line`.) If there is nothing to change but there are uncommitted target files, change the step 5 options to `커밋 (Recommended)` / `커밋하지 않음` and ask.
 
-### 5. 미리보기와 확인 (M-22)
-AskUserQuestion 한 번으로 확인받는다. 현재 브랜치가 기본 브랜치이면 같은 호출에 **브랜치** 질문을 함께 넣는다: `새 브랜치 <이름>에서 진행 (Recommended)` / `현재 브랜치(<이름>)에서 진행`. 이름은 정한 브랜치 형식으로 짓는다. (기본 형식이면 `chore/workflow-init`) 미리보기의 `브랜치:` 줄에는 `<새 브랜치 이름> (아래 브랜치 질문에 따름)`을 쓴다.
+### 5. Preview and confirmation (M-22)
+Get confirmation with one AskUserQuestion call. If the current branch is a default branch, put a **Branch** question in the same call: `새 브랜치 <이름>에서 진행 (Recommended)` / `현재 브랜치(<이름>)에서 진행`. Name the new branch by the decided branch format. (`chore/workflow-init` for the default format) On the preview's `브랜치:` line, write `<새 브랜치 이름> (아래 브랜치 질문에 따름)`.
 
-적용 질문 본문:
+Apply question text:
 
 ```
 workflow-init 적용 미리보기
@@ -172,46 +177,45 @@ CLAUDE.md (<경로>, 새로 만듦 | 섹션 추가)
 알림: <있으면>
 ```
 
-- 규칙 수는 `경로`의 방법으로 템플릿에서 센다.
-- 대상 파일에 실행 전부터 미커밋 변경이 있었으면 `실행 전 변경 포함: <파일>`을 적는다. (함께 커밋한다)
-- `.claude/`가 git에서 무시되면(`git check-ignore -q .claude/rules/workflow/common.md`) 무시되는 대상 파일(규칙 파일, 기록 파일)은 커밋에서 뺀다. 미리보기에 `규칙 파일은 커밋할 수 없음 — .claude/가 무시됨`을 적는다.
-- `커밋 제목: <7단계 제목>` 줄을 적는다.
-- 선택지: `적용하고 커밋 (Recommended)` / `적용만 (커밋하지 않음)` / `중단`. 무시되는 파일을 빼고 나면 커밋할 파일이 없으면 첫 번째를 빼고 `적용 (Recommended)` / `중단`이다. CLAUDE.md만 커밋할 수 있으면 첫 번째를 `적용하고 CLAUDE.md만 커밋 (Recommended)`로 쓴다.
-- 질문 본문 끝에 `적용하면 .claude/ 쓰기 명령의 승인 창이 한 번 뜰 수 있습니다`를 적는다. (6단계 2번)
+- Count the rules from the templates by the method in `Paths`.
+- If a target file had uncommitted changes from before the run, write `실행 전 변경 포함: <파일>`. (They are committed together.)
+- If `.claude/` is ignored by git (`git check-ignore -q .claude/rules/workflow/common.md`), leave the ignored target files (rule files, record file) out of the commit. Write `규칙 파일은 커밋할 수 없음 — .claude/가 무시됨` in the preview.
+- Write a `커밋 제목: <7단계 제목>` line.
+- Options: `적용하고 커밋 (Recommended)` / `적용만 (커밋하지 않음)` / `중단`. If no files are left to commit after leaving out the ignored files, drop the first and use `적용 (Recommended)` / `중단`. If only CLAUDE.md can be committed, write the first as `적용하고 CLAUDE.md만 커밋 (Recommended)`.
+- At the end of the question text, write `적용하면 .claude/ 쓰기 명령의 승인 창이 한 번 뜰 수 있습니다`. (sub-step 2 of step 6)
 
-### 6. 쓰기
-1. 5단계에서 새 브랜치를 골랐으면 `git switch -c <이름>`으로 만든다. (미커밋 변경은 따라온다)
-2. **`.claude/` 아래 쓰기는 셸 명령 하나로 한다.** 권한 설정에 따라 셸 명령마다 승인을 묻는데, 명령을 나누면 승인 창이 파일 수만큼 뜬다. 폴더 만들기, 복사, 삭제, 기록 파일 쓰기를 한 명령에 묶어 승인을 많아야 한 번만 받는다. (중간에 거부돼 일부만 쓰이는 일도 막는다) 승인을 받지 못하면(거부, 비대화형 실행) 다른 명령으로 우회하지 않고 아무것도 쓰지 않은 채 멈추고, 완료 보고에 `.claude/ 쓰기 승인을 받지 못해 적용하지 않음 — 대화형 세션에서 다시 실행`을 적는다. CLAUDE.md(3번)도 쓰지 않는다. (절반만 적용되지 않게)
-   - Bash (`<P>`는 `${CLAUDE_PLUGIN_ROOT}/templates/init/rules`):
+### 6. Write
+1. If a new branch was chosen in step 5, create it with `git switch -c <이름>`. (Uncommitted changes come along.)
+2. **Write under `.claude/` with a single shell command.** Depending on permission settings, each shell command asks for approval, so splitting the commands opens as many approval prompts as there are files. Bundle folder creation, copying, deletion and record-file writing into one command so approval is asked at most once. (This also prevents a partial write when it is rejected midway.) If approval is not obtained (rejected, non-interactive run), do not work around it with another command; stop without writing anything, and write `.claude/ 쓰기 승인을 받지 못해 적용하지 않음 — 대화형 세션에서 다시 실행` in the completion report. Do not write CLAUDE.md (sub-step 3) either. (So nothing is half-applied)
+   - Bash (`<P>` is `${CLAUDE_PLUGIN_ROOT}/templates/init/rules`):
      ```bash
      mkdir -p .claude/rules/workflow \
        && cp "<P>/common.md" "<P>/git.md" "<P>/java.md" .claude/rules/workflow/ \
        && rm -f .claude/rules/workflow/egov3.md \
        && printf '%s\n' '# workflow-init이 쓴다. …' 'version: "<플러그인 버전>"' 'stacks:' '  on: [common, git, java]' '  off: []' > .claude/workflow-init.yaml
      ```
-   - PowerShell (`CLAUDE_PLUGIN_ROOT`가 환경 변수로 없으면 이 커맨드 파일이 있는 플러그인 경로를 쓴다):
+   - PowerShell (if `CLAUDE_PLUGIN_ROOT` is not available as an environment variable, use the plugin path containing this command file):
      ```powershell
      $p = "$env:CLAUDE_PLUGIN_ROOT/templates/init/rules"; New-Item -ItemType Directory -Force .claude/rules/workflow | Out-Null; 'common','git','java' | ForEach-Object { Copy-Item -LiteralPath "$p/$_.md" -Destination ".claude/rules/workflow/$_.md" -Force }; Remove-Item -Force -ErrorAction SilentlyContinue .claude/rules/workflow/egov3.md; Set-Content -Encoding utf8NoBOM .claude/workflow-init.yaml -Value @('# workflow-init이 쓴다. …','version: "<플러그인 버전>"','stacks:','  on: [common, git, java]','  off: []')
      ```
-     (Windows PowerShell 5.1은 `utf8NoBOM`이 없으므로 `[IO.File]::WriteAllLines((Resolve-Path .claude).Path + '\workflow-init.yaml', $lines)`로 BOM 없이 쓴다)
-   - 복사·삭제·기록 파일 쓰기 중 해당하는 것만 넣는다. (예: 기록 파일이 그대로면 `printf` 부분을 뺀다)
-   - 명령이 끝나면 4단계 비교를 다시 해서 복사한 파일이 모두 `같음`인지 확인한다. 아니면 중단하고 알린다.
-3. CLAUDE.md: 없으면 만든다. (AGENTS.md import를 고르면 첫 줄에 `@AGENTS.md`와 빈 줄) 있으면 파일 끝에 빈 줄 하나를 두고 섹션을 덧붙인다. 기존 줄바꿈(CRLF/LF)을 따른다. 루트 `CLAUDE.md`는 Edit·Write 도구로 쓴다. (규칙 파일이 아니다)
-   - 대상이 `.claude/CLAUDE.md`면 Edit·Write 도구로 쓰지 않고 2번의 셸 명령 끝에 덧붙이기를 넣는다. (`.claude/` 아래라 따로 쓰면 승인을 한 번 더 받아야 하고, 거부되면 규칙 파일만 적용된다) Bash는 `&& cat >> .claude/CLAUDE.md <<'EOF' … EOF`(CRLF 파일이면 `| sed 's/$/
-/'`를 거쳐), PowerShell은 `[IO.File]::AppendAllText(<경로>, <내용>, (New-Object Text.UTF8Encoding $false))`로 BOM 없이 붙인다. 쓴 뒤 두 제목이 파일에 있는지 확인한다.
-   - CLAUDE.md를 쓰지 못하면(거부, 실패) 커밋하지 않는다. 완료 보고에 `CLAUDE.md를 쓰지 못함 — 규칙 파일만 적용됨, 커밋하지 않음`과 더하려던 섹션을 적는다.
+     (Windows PowerShell 5.1 has no `utf8NoBOM`, so write without a BOM with `[IO.File]::WriteAllLines((Resolve-Path .claude).Path + '\workflow-init.yaml', $lines)`)
+   - Include only the applicable parts among copying·deletion·record-file writing. (E.g. if the record file is unchanged, drop the `printf` part.)
+   - When the command finishes, run the step 4 comparison again and check that all copied files are `같음`. If not, stop and report it.
+3. CLAUDE.md: if it does not exist, create it. (If the AGENTS.md import was chosen, `@AGENTS.md` on the first line, then a blank line) If it exists, leave one blank line at the end of the file and append the sections. Follow the existing line endings (CRLF/LF). Write the root `CLAUDE.md` with the Edit·Write tools. (It is not a rule file.)
+   - If the target is `.claude/CLAUDE.md`, do not write it with the Edit·Write tools; add an append at the end of the shell command of sub-step 2. (It is under `.claude/`, so writing it separately needs one more approval, and if that is rejected only the rule files are applied.) Bash: `&& cat >> .claude/CLAUDE.md <<'EOF' … EOF` (for a CRLF file, passed through `| sed 's/$/\r/'`); PowerShell: append without a BOM with `[IO.File]::AppendAllText(<경로>, <내용>, (New-Object Text.UTF8Encoding $false))`. After writing, check that both headings are in the file.
+   - If CLAUDE.md cannot be written (rejected, failed), do not commit. Write `CLAUDE.md를 쓰지 못함 — 규칙 파일만 적용됨, 커밋하지 않음` and the sections that were to be added in the completion report.
 
-### 7. 커밋 (M-23~M-26)
-`적용하고 커밋`을 골랐을 때만 한다.
+### 7. Commit (M-23~M-26)
+Only when `적용하고 커밋` was chosen.
 
-- 이번에 만들거나 고치거나 지운 파일(규칙 파일, CLAUDE.md, 기록 파일)과 4단계의 커밋되지 않은 대상 파일만 `git add -A -- <경로...>`(지운 파일도 반영되게 경로를 지정한다) 후 `git commit -- <경로...>`로 커밋한다. 경로 없는 `git add -A`·`git add .`는 쓰지 않는다.
-- 제목은 정한 `git` 형식을 따른다. 분류 자리는 문서 변경 값(정해진 값이 없으면 `docs`), 설명은 처음이면 `workflow-init 규칙 적용`, 이미 깔린 것을 바꾸면 `workflow-init 규칙 갱신`이다. (예: `docs: workflow-init 규칙 적용`, `[docs] workflow-init 규칙 갱신`) 본문은 쓰지 않는다. 계획서가 없으므로 `Plan:` 줄도 없다.
-  - 형식의 자리가 분류가 아니라 이슈 키(`<KEY-번호>`, `#<번호>`)면 현재 브랜치 이름에서 같은 모양의 키를 찾아 쓴다. (예: 브랜치 `feature/PROJ-106-rules` → `PROJ-106 workflow-init 규칙 적용`) 브랜치에 키가 없으면 5단계 적용 질문에 `커밋 이슈 키` 질문을 함께 넣는다: `키 없이 'workflow-init 규칙 적용' (Recommended)` / `커밋하지 않음` (키는 Other로 입력받는다). 최근 커밋의 키를 짐작해 쓰지 않는다.
-- 커밋하면 `커밋 <해시> <제목>` 한 줄로 알린다. 실행 전 변경이 함께 들어갔으면 `(실행 전 변경 포함: <파일>)`을 붙인다. (다른 workflow 커맨드와 같은 알리는 줄)
-- 훅이 실패하면 `--no-verify`로 우회하지 않는다. 규칙 파일은 고치지 않는다. `git restore --staged -- <경로...>`로 스테이징을 되돌리고, 완료 보고에 원인과 직접 커밋하는 명령(`git add -A -- <경로...> && git commit -m "<제목>" -- <경로...>`)을 적는다.
-- 커밋한 뒤 규칙 파일을 템플릿과 다시 비교한다. (4단계 비교) 훅(포매터 등)이 바꿨으면 완료 보고에 `커밋 훅이 <파일>을 바꿨다 — .claude/rules/workflow/를 포매터 제외 목록(.prettierignore, lint-staged 설정 등)에 넣으세요`를 적는다.
+- Commit only the files created, changed or deleted this time (rule files, CLAUDE.md, record file) and the uncommitted target files of step 4, with `git add -A -- <경로...>` (give the paths so deleted files are included too) followed by `git commit -- <경로...>`. Do not use `git add -A`·`git add .` without paths.
+- The subject follows the decided `git` format. The category slot takes the documentation-change value (`docs` if no value is defined); the description is `workflow-init 규칙 적용` the first time, and `workflow-init 규칙 갱신` when changing what is already installed. (E.g. `docs: workflow-init 규칙 적용`, `[docs] workflow-init 규칙 갱신`) Write no body. There is no plan, so there is no `Plan:` line either.
+  - If the format's slot is an issue key (`<KEY-번호>`, `#<번호>`) rather than a category, find a key of the same shape in the current branch name and use it. (E.g. branch `feature/PROJ-106-rules` → `PROJ-106 workflow-init 규칙 적용`) If the branch has no key, put a `커밋 이슈 키` question into the step 5 apply question: `키 없이 'workflow-init 규칙 적용' (Recommended)` / `커밋하지 않음` (the key is entered via Other). Do not guess the key from recent commits.
+- After committing, report it in one line: `커밋 <해시> <제목>`. If pre-run changes were included, append `(실행 전 변경 포함: <파일>)`. (The same notice line as the other workflow commands)
+- If a hook fails, do not bypass it with `--no-verify`. Do not change the rule files. Undo the staging with `git restore --staged -- <경로...>`, and write the cause and the command to commit directly (`git add -A -- <경로...> && git commit -m "<제목>" -- <경로...>`) in the completion report.
+- After committing, compare the rule files with the templates again. (the step 4 comparison) If a hook (formatter, etc.) changed them, write `커밋 훅이 <파일>을 바꿨다 — .claude/rules/workflow/를 포매터 제외 목록(.prettierignore, lint-staged 설정 등)에 넣으세요` in the completion report.
 
-## CLAUDE.md 섹션 형식
+## CLAUDE.md section format
 
 ```markdown
 ## 명령
@@ -228,12 +232,12 @@ CLAUDE.md (<경로>, 새로 만듦 | 섹션 추가)
 - 커밋 메시지: Conventional Commits `<type>(<scope>): <설명>` — type은 feat, fix, refactor, docs, test, chore 중 하나. scope는 생략할 수 있고 설명은 한국어로 써도 된다
 ```
 
-- 찾지 못한 명령은 백틱 없이 `(미정)`으로 쓴다. `workflow-do`는 `(미정)`을 찾지 못한 것으로 보고 다시 찾거나 묻는다.
-- `package.json` 줄은 2단계 규칙대로 `프론트 …` 줄로 더한다.
-- `project` 형식이면 해당 줄을 `- 커밋 메시지: \`<형식>\` (이 저장소의 관례. 예: \`<최근 제목 하나>\`)`, `- 브랜치: \`<형식>\` (이 저장소의 관례. 예: \`<최근 브랜치 하나>\`)`로 쓴다. 예는 커밋이 `git log --no-merges --format=%s -1`의 제목(형식에 맞지 않으면 형식에 맞는 가장 최근 제목), 브랜치가 현재 브랜치(형식에 맞지 않으면 형식에 맞는 이름 중 사전순 첫 번째)다. (실행마다 같은 예가 나오게)
-- 이 두 섹션은 사람이 고쳐도 된다. 다시 실행해도 같은 제목이 있으면 고치지 않는다.
+- Write commands that were not found as `(미정)`, without backticks. `workflow-do` treats `(미정)` as not found and searches again or asks.
+- Add the `package.json` lines as `프론트 …` lines per the step 2 rules.
+- For a `project` format, write the corresponding lines as `- 커밋 메시지: \`<형식>\` (이 저장소의 관례. 예: \`<최근 제목 하나>\`)` and `- 브랜치: \`<형식>\` (이 저장소의 관례. 예: \`<최근 브랜치 하나>\`)`. The example is, for commits, the subject of `git log --no-merges --format=%s -1` (if it does not fit the format, the most recent subject that does), and for branches, the current branch (if it does not fit the format, the lexicographically first name that does). (So every run gives the same example)
+- People may edit these two sections. On a re-run, if the same heading exists, do not change it.
 
-## 기록 파일 형식
+## Record file format
 
 ```yaml
 # workflow-init이 쓴다. 끈 스택을 다시 켜려면 off에서 지운 뒤 /workflow:workflow-init을 실행한다.
@@ -243,18 +247,18 @@ stacks:
   off: [jsp]
 ```
 
-- `on`·`off`·`keep`은 위 이름 목록 순서(`common`, `git`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`, `react`, `typescript`)로 쓴다. 비었으면 `[]`이다. `common`·`git`은 늘 `on`에 있다. (`git`이 없는 1.11.x 이하 기록 파일은 다음 실행에서 `git`을 더해 다시 쓴다)
-- `keep`은 감지되지 않지만 `꺼진 스택`에서 `유지`를 고른 스택이다. 있으면 `off` 다음 줄에 `  keep: [egov3]`처럼 쓰고, 비었으면 줄을 쓰지 않는다. (줄이 없으면 비어 있는 것으로 읽는다) 다시 감지되면 `keep`에서 뺀다. (`on`에는 남는다)
-- `version`은 다른 값이 바뀌어 파일을 쓸 때만 지금 플러그인 버전으로 바꾼다. (버전만 다르면 파일을 쓰지 않는다)
-- 이 밖의 값(명령, git 형식)은 남기지 않는다. 그 값은 CLAUDE.md에 있다.
+- Write `on`·`off`·`keep` in the order of the name list above (`common`, `git`, `java`, `mybatis`, `jsp`, `egov3`, `egov4`, `react`, `typescript`). Empty is `[]`. `common`·`git` are always in `on`. (A record file from 1.11.x or below without `git` gets `git` added and is rewritten on the next run.)
+- `keep` holds stacks that are not detected but for which `유지` was chosen in `Disabled stacks`. If there are any, write it on the line after `off`, like `  keep: [egov3]`; if empty, do not write the line. (A missing line is read as empty.) If a stack is detected again, remove it from `keep`. (It stays in `on`.)
+- Change `version` to the current plugin version only when the file is written because another value changed. (If only the version differs, do not write the file.)
+- Keep no other values (commands, git format). Those are in CLAUDE.md.
 
-## 완료 보고 (M-27)
+## Completion report (M-27)
 
-- 규칙 파일: 파일마다 `복사` / `업데이트 tv a → b` / `되돌림` / `그대로` / `삭제` / `그대로 둠 (사용자 선택)`과 규칙 수
-- CLAUDE.md: 경로, 더한 섹션(없으면 `더하지 않음 — <이유>`), `(미정)`으로 둔 명령
-- 켠 스택 / 끈 스택
-- 알림: 모노레포 루트 기준, eGovFrame 2.x 이하·5.x 이상·버전 확인 못함, Next.js 감지, 하위 package.json 프론트 명령, iBATIS만 사용, 사람이 고친 파일을 그대로 둠, 사람이 만든 같은 이름 파일, 더 새 플러그인으로 깔린 파일, 같은 내용의 다른 제목 섹션, CLAUDE.md가 두 곳, 비밀 값 가림, `.claude/` 무시, 포매터 변경 중 해당하는 것
-- 커밋 결과 (커밋 줄 / `커밋 안 함 — <사유>` / 훅 실패 안내). push는 하지 않았다는 것.
-- **init 브랜치 합치기**: 5단계에서 새 브랜치를 골라 그 브랜치에 커밋했으면 `init 결과는 <브랜치 이름> 브랜치에 있습니다. 기본 브랜치(<이름>)에 합친 뒤 plan을 시작합니다. (합치지 않고 plan을 시작해도 됩니다. 그때는 plan이 이 브랜치에서 작업 브랜치를 갈라 만들어 규칙 파일과 CLAUDE.md 섹션이 따라가고, init 커밋이 그 작업의 PR에 함께 들어갑니다)`를 적는다. 현재 브랜치에서 진행했거나 커밋하지 않았으면 적지 않는다.
-- 한 줄: `프로젝트만의 규칙이나 기준 규칙의 예외는 .claude/rules/project.md 같은 파일에 규칙 ID를 들어 씁니다. (예: - JAVA-005는 legacy/** 아래 파일에 적용하지 않는다 — 이유) .claude/rules/workflow/ 파일은 고치지 않습니다.`
-- **마지막 줄**: 완료 보고는 `` 다음: `/workflow:workflow-plan <요구사항>` `` 한 줄로 끝낸다. 커밋하지 않았을 때, 4단계에서 `변경 없음`으로 끝냈을 때, `.claude/` 쓰기 승인을 받지 못했을 때도 같은 줄이다. (`<요구사항>`은 그대로 두고 사용자가 요구사항 문서 경로나 문장으로 바꿔 쓴다) 뒤에 설명을 붙이지 않고, 이 줄 뒤에는 아무것도 쓰지 않는다. (다른 workflow 커맨드의 마지막 줄 규칙과 같다. Claude Code의 prompt suggestion이 이 줄을 다음 프롬프트로 제안하게 한다)
+- Rule files: per file, `복사` / `업데이트 tv a → b` / `되돌림` / `그대로` / `삭제` / `그대로 둠 (사용자 선택)` and the rule count
+- CLAUDE.md: path, sections added (if none, `더하지 않음 — <이유>`), commands left as `(미정)`
+- Enabled stacks / disabled stacks
+- Notices: whichever apply of: monorepo root basis, eGovFrame 2.x or below·5.x or above·version unknown, Next.js detected, front commands of a sub-package.json, iBATIS only, a person-edited file left as is, a same-named file made by a person, a file installed by a newer plugin, a differently titled section with the same content, CLAUDE.md in two places, secret values masked, `.claude/` ignored, formatter changes
+- Commit result (commit line / `커밋 안 함 — <사유>` / hook-failure guidance). State that nothing was pushed.
+- **Merging the init branch**: if a new branch was chosen in step 5 and the commit was made on it, write `init 결과는 <브랜치 이름> 브랜치에 있습니다. 기본 브랜치(<이름>)에 합친 뒤 plan을 시작합니다. (합치지 않고 plan을 시작해도 됩니다. 그때는 plan이 이 브랜치에서 작업 브랜치를 갈라 만들어 규칙 파일과 CLAUDE.md 섹션이 따라가고, init 커밋이 그 작업의 PR에 함께 들어갑니다)`. If it proceeded on the current branch or did not commit, do not write it.
+- One line: `프로젝트만의 규칙이나 기준 규칙의 예외는 .claude/rules/project.md 같은 파일에 규칙 ID를 들어 씁니다. (예: - JAVA-005는 legacy/** 아래 파일에 적용하지 않는다 — 이유) .claude/rules/workflow/ 파일은 고치지 않습니다.`
+- **Last line**: end the completion report with the single line `` 다음: `/workflow:workflow-plan <요구사항>` ``. It is the same line when nothing was committed, when the run ended with `변경 없음` in step 4, and when `.claude/` write approval was not obtained. (Leave `<요구사항>` as is; the user replaces it with a requirements document path or sentence.) Add no explanation to it, and write nothing after this line. (Same as the last-line rule of the other workflow commands. It lets Claude Code's prompt suggestion offer this line as the next prompt.)

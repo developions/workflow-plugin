@@ -46,6 +46,17 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
    ```
    - marketplace 업데이트 결과에 `1 plugin bumped`가 나오면 새 버전을 받은 것이다. 나오지 않으면 `/plugin update workflow@workspace-workflow`를 실행한다.
 4. 새 버전이 설치됐는지 확인하려면 `~/.claude/plugins/cache/workspace-workflow/workflow/` 아래에 새 버전 폴더가 생겼는지 본다. `~/.claude/plugins/marketplaces/workspace-workflow/`는 marketplace 저장소의 사본일 뿐, 실제로 실행되는 설치본이 아니다.
+
+## 문서 언어 (커맨드·skill·agent를 고칠 때)
+
+커맨드·skill·agent 문서의 지시문은 영어로 쓰고, 출력은 한국어로 낸다. 같은 규칙을 한국어로 쓸 때보다 커맨드를 읽는 데 드는 토큰이 적다. (1.20.0 시험: `workflow-do` 한 번 읽기에 약 1.6만 토큰, 14% 감소)
+
+- 각 문서 앞의 `## Language` 절이 출력 언어를 정한다. 사용자에게 하는 질문·보고는 한국어 합니다체, 계획서·로드맵·usecase 문서·CLAUDE.md·커밋 메시지는 한국어다.
+- **백틱 안의 한글은 계약 문자열이다.** 섹션 제목(`5. 작업 항목`), 상태 값(`대기`·`진행`·`완료`), 표시(`(미결)`, `(단독 커밋)`), 결정 단계·이력 구분 값, 선택지, 알림 줄 형식은 계획서에 그대로 쓰이고 `plan-progress.sh`와 다른 커맨드가 그 글자로 찾는다. 번역하지 않는다.
+- 파일에 쓰는 형식(계획서·usecase·로드맵 템플릿, skill의 `4. 결과 형식`, 실패 상세·기록 파일·PR 본문 초안 형식)과 `templates/` 아래 파일은 한국어 그대로 둔다.
+- 다른 문서가 한글 제목을 정규식으로 찾는 곳은 제목을 한글로 시작한다. (예: skill의 `## 3. 점검 모드 (Check mode)`, `## 4. 결과 형식 (Result format)` — `workflow-do`가 `sed -n '/^## 3\. 점검 모드/,/^## 4\./p'`로 읽는다)
+- 다른 문서가 이름으로 가리키는 장·이름표는 정의한 곳에 한글 이름을 괄호로 함께 둔다. (예: `**Editing the plan** (\`계획서 고치기\`)`) 다른 문서의 이름표를 가리킬 때는 그 문서에 있는 이름을 그대로 쓴다.
+- frontmatter의 `description`·`argument-hint`는 `/` 메뉴에 보이므로 한국어로 둔다.
 - `workflow-usecase-do`는 Playwright MCP가 설치되어 있어야 한다.
 - 파일·브랜치·git 상태를 바꾸는 커맨드는 `/`로 직접 입력했을 때만 실행된다. (`disable-model-invocation: true` — Claude가 대화 맥락만 보고 스스로 실행하지 않는다) 예외는 두 가지다.
   - `workflow-status`: 읽기 전용이라 Claude가 부를 수 있게 열어 두었다. "어디까지 했지?", "다음에 뭐 하면 돼?"처럼 진행 상황을 말로 물으면 Claude가 이 커맨드로 답한다.

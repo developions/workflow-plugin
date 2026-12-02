@@ -5,101 +5,105 @@ argument-hint: "[@ai-work/plans/YYMMDD/HHMISS_xxx.md | all]"
 
 # workflow-status
 
-로드맵, 작업계획서, usecase 계획서의 **진행 현황**을 보여 주고, 계획서마다 다음에 실행할 커맨드를 안내한다.
+Shows the **progress** of roadmaps, work plans (작업계획서) and usecase plans, and tells the next command to run for each plan.
 
-## 입력
+## Language
+
+- These instructions are in English, but **everything shown to the user is Korean**, in the polite 합니다체 style: tables, notices, the report, and any question. Translate results of called skills·agents that come back in English or another style.
+- Strings in backticks below that contain Korean (status values, column names, section titles, markers, notice texts) are literal. Search for them and print them exactly as written; never translate them.
+
+## Input
 
 ```
 $ARGUMENTS
 ```
 
-- 비어 있으면: 완료되지 않은 로드맵·계획서(작업상태가 `완료`가 아님)와 현재 브랜치의 계획서를 보여 준다. 작업상태가 `완료`여도 `회귀`(아래 2번)인 계획서와, 그런 업무가 있는 로드맵은 보여 준다.
-- `all`: 완료된 로드맵·계획서까지 모두 보여 준다.
-- `@경로` 또는 경로: 그 계획서 하나를 자세히 보여 준다. (아래 `상세 보기`) `@`를 뗀 경로의 파일을 직접 읽는다.
-  - 로드맵 README(`ai-work/roadmaps/*/README.md`)면 그 로드맵의 업무 행 전체(번호, 업무, 선행, 상태, 계획서와 그 진행률), 남은 `(미결)`, `5. 작업 이력` 마지막 3행, 다음 커맨드를 보여 준다.
+- Empty: show roadmaps·plans that are not finished (작업상태 is not `완료`), and, whatever their 작업상태, the plans whose work branch is the current branch. (A current-branch plan goes in the table even if `완료`; its next cell is `없음 (완료)`.) Also show plans whose 작업상태 is `완료` but are `회귀` (step 2 below), and roadmaps that have such a task.
+- `all`: show everything, including finished roadmaps·plans.
+- `@path` or a path: show that one plan in detail (see `Detail view` below). Read the file at the path without the `@` directly.
+  - If it is a roadmap README (`ai-work/roadmaps/*/README.md`), show all task rows of that roadmap (number, task, prerequisites, status, plan and its progress), the remaining `(미결)`, the last 3 rows of `5. 작업 이력`, and the next command.
 
-## 절대 규칙
+## Absolute rules
 
-- **보고 말투**: 사용자에게 하는 질문(AskUserQuestion의 질문·선택지 포함)과 완료 보고는 한국어 합니다체로 쓴다. 불러 쓴 skill(`/simplify`, `/code-review` 등)·agent의 결과가 영어이거나 말투가 달라도 옮길 때 바꿔 쓴다.
-- **읽기 전용이다.** 파일을 만들거나 고치지 않는다. 브랜치를 바꾸지 않고, 커밋·stash 등 git 상태를 바꾸는 명령을 쓰지 않는다. 진행 표시가 틀린 계획서를 찾아도 고치지 않고 알리기만 한다.
-- 다른 브랜치의 계획서는 작업 트리에 없다. (`workflow-plan`은 작업 브랜치에서 계획서를 만들고 커밋한다) 브랜치를 바꾸지 말고 `git grep`·`git show <브랜치>:<경로>`로 읽는다.
-- 계획서 전체를 읽지 않는다. 아래 명령으로 필요한 줄만 뽑는다. (`상세 보기`는 예외)
-- 사용자에게 묻지 않는다. 그래서 결정 사항을 기록하지 않는다.
+- **Read-only.** Do not create or edit files. Do not switch branches and do not run commands that change git state (commit, stash, etc.). If a plan's progress display is wrong, report it; do not fix it.
+- Plans of other branches are not in the working tree (`workflow-plan` creates and commits a plan on the work branch). Do not switch branches; read them with `git grep` and `git show <branch>:<path>`.
+- Do not read whole plans. Extract only the lines you need with the commands below. (`Detail view` is the exception.)
+- Do not ask the user anything, and therefore record no decisions.
 
-## 처리 절차
+## Procedure
 
-### 1. 계획서 찾기
-- git 저장소가 아니면 작업 트리의 `ai-work/plans/**/*.md`, `ai-work/usecases/**/*.md`만 본다. (`*_evidence/` 아래는 제외)
-- git 저장소이면 현재 브랜치(`git branch --show-current`)와 브랜치 목록(`git for-each-ref --format='%(refname:short)' refs/heads refs/remotes`)을 구한다. 원격 추적 브랜치는 같은 이름의 로컬 브랜치가 없는 것과, 같은 이름의 로컬 브랜치보다 앞서 있는 것(`git rev-list --count <로컬>..<원격>/<로컬>`이 0보다 크다. 다른 사람이 push한 계획서가 원격에만 있을 수 있다)을 남긴다. 그 밖에는 로컬 브랜치와 그 원격 추적 브랜치를 하나로 세고 로컬 쪽을 읽는다. `<원격>/HEAD`(short 이름이 `origin`처럼 원격 이름만 나오는 ref)는 다른 브랜치를 가리키는 별칭이라 뺀다. 다른 커맨드가 계획서를 찾는 범위(로컬·원격 브랜치)와 같다.
-- 그 브랜치 전체에서 상단 표의 필요한 줄만 한 번에 뽑는다. 출력은 `<브랜치>:<경로>:<줄번호>:<내용>`이다.
+### 1. Find plans
+- Not a git repository: look only at `ai-work/plans/**/*.md` and `ai-work/usecases/**/*.md` in the working tree (excluding anything under `*_evidence/`).
+- A git repository: get the current branch (`git branch --show-current`) and the branch list (`git for-each-ref --format='%(refname:short)' refs/heads refs/remotes`). Keep a remote-tracking branch only if no local branch has the same name, or if it is ahead of the same-named local branch (`git rev-list --count <local>..<remote>/<local>` is greater than 0 — a plan pushed by someone else may exist only on the remote). Otherwise count a local branch and its remote-tracking branch as one and read the local one. Drop `<remote>/HEAD` (a ref whose short name is just the remote name, like `origin`); it is an alias for another branch. This is the same search scope (local·remote branches) the other commands use to find plans.
+- Extract only the needed header-table lines from all of those branches in one go. Output is `<branch>:<path>:<line>:<content>`.
   ```bash
-  git -c core.quotepath=false grep -n --no-color -e '^# ' -e '^| 작업 브랜치 |' -e '^| 작업상태 |' -e '^| 전체진행률 |' -e '^| 최종 갱신 |' -e '^| 원본 작업계획서 |' -e '^| [0-9-]* [0-9:]* | 계획 |' -e '^| [0-9-]* [0-9:]* | 리뷰 |' -e '^### Phase [0-9]*\. 코드 정리 및 리뷰' <브랜치...> -- 'ai-work/plans/**.md' 'ai-work/usecases/**.md'
+  git -c core.quotepath=false grep -n --no-color -e '^# ' -e '^| 작업 브랜치 |' -e '^| 작업상태 |' -e '^| 전체진행률 |' -e '^| 최종 갱신 |' -e '^| 원본 작업계획서 |' -e '^| [0-9-]* [0-9:]* | 계획 |' -e '^| [0-9-]* [0-9:]* | 리뷰 |' -e '^### Phase [0-9]*\. 코드 정리 및 리뷰' <branches...> -- 'ai-work/plans/**.md' 'ai-work/usecases/**.md'
   ```
-  - 미커밋 변경은 작업 트리에만 있다. 현재 브랜치의 계획서는 같은 명령을 브랜치 이름 없이 `--untracked`를 붙여 실행해 작업 트리 기준으로 다시 읽는다. (`--untracked`가 없으면 커밋하지 않은 새 계획서를 놓친다)
-  - 제목은 줄번호 1의 `# ` 줄만 쓴다. (본문의 `# ` 줄도 걸린다)
-- 같은 경로의 계획서가 여러 브랜치에 있으면(분기 전 계획서를 이어받은 경우), 계획서의 `작업 브랜치` 값과 같은 브랜치의 사본을 기준으로 한다. 같은 브랜치가 없으면 가장 최근 커밋의 사본을 쓰고 `(사본)`이라고 적는다.
-- 로컬 브랜치와 그보다 앞선 원격 추적 브랜치에 같은 경로의 계획서가 있으면 하나로 합친다. 로컬 사본을 읽고 작업 브랜치 칸에 `(원격이 앞섬)`을 붙인다. (원격 사본의 진행이 더 새로울 수 있다)
-- 원격 추적 브랜치에서만 찾은 계획서는 작업 브랜치 칸에 `(원격)`을 붙인다. 원격 추적 브랜치는 마지막 `git fetch` 때의 내용이고, 이 커맨드는 fetch하지 않는다. (읽기 전용) 원격 계획서가 있으면 표 아래에 `원격 브랜치는 마지막 fetch 기준`이라고 한 줄 적는다.
-- **로드맵**(`/workflow:workflow-roadmap`이 만든 `ai-work/roadmaps/*/README.md`)도 같은 방법으로 찾는다. 위 명령과 같은 `-e` 패턴에 `-e '^## '`와 `-e '^| [0-9]'`를 더하되, pathspec은 `'ai-work/roadmaps/*/README.md'`만 주어 따로 실행한다. (같은 명령에 섞으면 `^| [0-9]`가 계획서의 결정·정의 표 행까지 뽑는다)
-  - 업무 행은 `## 2. 업무 목록` 섹션(그 제목부터 다음 `## ` 제목 전까지)의 표 행이다. 다른 섹션의 `| 1 |` 같은 결정 사항 행은 쓰지 않는다.
-  - 업무 행의 칸: `# | 업무 | 파일 | 선행 | 상태 | 계획서`
-- **init 미병합 알림**: git 저장소이고 `workflow-init` 기록 파일 `.claude/workflow-init.yaml`이 현재 브랜치에 없는데(작업 트리에도 없고 `git cat-file -e HEAD:.claude/workflow-init.yaml`도 실패) 다른 로컬 브랜치에는 있으면(`git cat-file -e <브랜치>:.claude/workflow-init.yaml`, `refs/heads`의 브랜치만) 출력의 표 아래에 한 줄 적는다: `workflow-init 결과가 <브랜치>에만 있습니다 — 기본 브랜치에 합친 뒤 plan을 시작하세요.` (그런 브랜치가 여럿이면 최근 커밋 순으로 3개까지) init 브랜치를 일부러 버린 경우에도 나오는 알림이라 다음 커맨드 판정에는 쓰지 않는다.
-  - 같은 로드맵이 여러 브랜치에 있으면 README `작업 브랜치`와 같은 브랜치의 사본을 기준으로 한다. (계획서와 같은 규칙)
+  - Uncommitted changes exist only in the working tree. Re-read the current branch's plans from the working tree by running the same command without branch names and with `--untracked`. (Without `--untracked` you miss new plans that are not committed yet.)
+  - For the title use only the `# ` line at line 1. (Body `# ` lines also match.)
+- If a plan with the same path exists on several branches (a plan inherited from before a branch split), use the copy on the branch equal to the plan's `작업 브랜치` value. If there is no such branch, use the copy with the most recent commit and mark it `(사본)`.
+- If a local branch and a remote-tracking branch ahead of it have a plan with the same path, merge them into one: read the local copy and append `(원격이 앞섬)` to the work-branch cell. (The remote copy may have newer progress.)
+- A plan found only on a remote-tracking branch gets `(원격)` in the work-branch cell. Remote-tracking branches reflect the last `git fetch`, and this command does not fetch (read-only). If there are remote plans, add one line under the table: `원격 브랜치는 마지막 fetch 기준`.
+- **Roadmaps** (`ai-work/roadmaps/*/README.md`, created by `/workflow:workflow-roadmap`) are found the same way. Use the same `-e` patterns as the command above plus `-e '^## '` and `-e '^| [0-9]'`, but run it separately with only the pathspec `'ai-work/roadmaps/*/README.md'`. (Mixed into the same command, `^| [0-9]` would also pull decision·definition table rows from plans.)
+  - Task rows are the table rows in the `## 2. 업무 목록` section (from that heading up to the next `## ` heading). Do not use rows like `| 1 |` from other sections (decision rows).
+  - Task row cells: `# | 업무 | 파일 | 선행 | 상태 | 계획서`
+  - If the same roadmap exists on several branches, use the copy on the branch equal to the README's `작업 브랜치`. (Same rule as plans.)
+- **Unmerged-init notice**: in a git repository, if the `workflow-init` record file `.claude/workflow-init.yaml` is not on the current branch (not in the working tree, and `git cat-file -e HEAD:.claude/workflow-init.yaml` fails) but exists on another local branch (`git cat-file -e <branch>:.claude/workflow-init.yaml`, only branches in `refs/heads`), add one line under the output tables: `workflow-init 결과가 <브랜치>에만 있습니다 — 기본 브랜치에 합친 뒤 plan을 시작하세요.` (If several branches qualify, list up to 3 in order of most recent commit.) The notice also appears when an init branch was abandoned on purpose, so do not use it to decide the next command.
 
-### 2. 계획서마다 상태 모으기
-- **진행 표시**: 작업 트리에 있는 파일은 Bash 도구로 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" "<경로>"`를 실행해 실제 개수와 진행률을 쓴다. Bash 도구가 없으면 PowerShell로 `[Console]::OutputEncoding = [Text.Encoding]::UTF8; powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" "<경로>"`를 실행한다. (PowerShell에서 `bash`를 바로 부르지 않는다. WSL bash가 잡힐 수 있다. 앞의 `[Console]::OutputEncoding` 설정은 래퍼의 UTF-8 출력(한글)을 바깥 PowerShell이 cp949로 읽어 깨뜨리지 않게 한다. 경로가 치환되지 않은 변수 그대로면 `$env:CLAUDE_PLUGIN_ROOT`, 그것도 비어 있으면 이 문서가 있는 플러그인 경로를 쓴다) 래퍼가 127(`bash 없음`)로 끝나거나 래퍼를 실행하지 못하면(실행 정책 차단 등. 출력에 `run-bash.ps1 실행 불가 — <오류 요지>`로 적는다) 스크립트를 실행할 수 없는 것으로 본다. 스크립트가 불일치를 내면 `진행 표시 불일치`라고 표시만 하고 고치지 않는다. 다른 브랜치의 계획서는 상단 표에 적힌 값을 쓰고 `(적힌 값)`을 붙인다. 스크립트를 실행할 수 없으면 적힌 값을 쓴다.
-- **진행중 항목**: `[~]` 줄 (`git grep -n -e '^\s*- \[~\]'`, usecase는 `-e '^| \[~\] |'`)
-- **미결**: 미결 사항 수. `workflow-do` 준비 3번의 `찾는 대상`과 같은 표현·섹션으로 센다. (한쪽을 고치면 다른 쪽도 고친다) `workflow-do`가 시작할 때 묻는다. 후보 줄은 한 번에 뽑는다: `git grep -n -E '(' -e '미결|미정|TBD|확인 필요|결정 필요|추후 결정|보류' -e '^## ' -e '^### ' -e '^- 선택:' -e '^\| [0-9]' ')' --and --not -e '^[[:space:]]*>' --and --not -e '~~'`. (`--and`가 `-e` 사이의 `--or`보다 먼저 묶이므로 괄호로 감싼다. 괄호는 따옴표로 감싸 bash·PowerShell 모두에서 그대로 git에 넘긴다. `\(`는 PowerShell에서 오류가 난다) 인용 블록(상단 규칙 블록의 설명 문구, `1. 요구사항` 원문)과 취소선 줄은 세지 않는다. (규칙 블록에 `(미결)` 설명이 있어 그대로 세면 모든 계획서가 미결 1건이 된다) 섹션 범위는 `## `·`### ` 제목 줄의 줄 번호로 정한다. (그 제목부터 다음 같은 수준 제목 전까지) 섹션마다 세는 것:
-  - `(미결)`·`(미결: 결정 #n)`: 아래 섹션 규칙에서 빼지 않은 모든 곳. (`### 요구사항 문서` 항목 줄의 반영 표시에 붙은 것 포함) 백틱 안에 쓴 것(`` `(미결)` ``)은 표시가 아니라 낱말을 언급한 것이라 세지 않는다. 다른 표현도 같다.
-  - `미정`·`TBD`·`확인 필요`·`결정 필요`·`추후 결정`: `## 3. 작업 범위`·`## 4. 영향 범위`·`## 5. 작업 항목`·`## 6. 완료 기준`·`## 7. 리스크 및 고려사항` 안의 줄만. (`## 1. 요구사항`의 설명 문구 등 다른 섹션의 같은 낱말은 세지 않는다)
-  - `## 2. 결정 사항`의 결정 행: 아래 결정 행 규칙. `### 설계안 비교`의 `- 선택:` 줄은 선택한 안이 비어 있거나 `미정`이면 센다.
-  - `## 9. 리뷰 결과`: 지적 행의 `조치`(마지막 칸)가 `미결`·`보류`·`추후 결정`으로 시작하면 센다. 단, `2. 결정 사항`에서 `비고`에 `리뷰 N차 #n`(그 회차·번호)이 든 행이 확정된 것이면(그 행의 `선택`이 확정된 값이거나, 아래 결정 행 규칙으로 뒤 행이 확정했다) 세지 않는다. 조치 칸 밖의 문구는 세지 않는다.
-  - `## 8. 작업 이력`의 줄은 세지 않는다. (이력 문구에 `(미결)`이 인용돼도 미결이 아니다)
-  - 같은 사항은 한 건으로 센다. `(미결: 결정 #n)`과 결정 행 `#n`은 번호로 묶고, 번호 없는 `(미결)`은 줄마다 한 건이다. (한 결정이 정의·작업항목·리스크 여러 곳에 붙어도 `미결 1`이다)
-  - `## 2. 결정 사항` 섹션 안의 표 행은 결정 행이라 따로 판정한다. `선택` 칸(6번째 칸)이 비어 있거나, `(미결)`이 붙었거나, `미정`·`보류`·`추후 결정`·`TBD`일 때만 센다. (`질문`·`비고` 칸에 인용된 낱말은 세지 않는다. 빈 `선택` 칸은 미결 표현에 걸리지 않으므로 위 명령의 `-e '^\| [0-9]'`로 결정 섹션의 행을 함께 뽑는다) 결정 행은 고치지 않고 새 행으로 확정하므로, 그 행의 번호 `n`을 가리키는 `#n 확정`·`#n 변경`·`#n 정정` 행이 같은 섹션에 있으면 세지 않는다. 다만 마지막으로 가리키는 행의 `선택`이 여전히 미정이면 센다. `비고`에 `#n 보류`가 있는 행(같은 사항을 다시 미룬 행)은 `#n` 행과 한 건으로 묶는다. 따로 세지 않고, `#n`이 확정됐으면 그 행도 세지 않는다. (`workflow-do` 준비 3번의 미결 판정과 같다)
-  - 세지 않으면 확정된 결정이 계속 미결로 남아, 아래 다음 커맨드가 `workflow-do`로 잘못 나온다.
-- **실패**: usecase 계획서의 `[X]` 단계 수 (`git grep -c -e '^| \[X\] |'`)
-- **회귀**: 작업상태가 `완료`인 작업계획서에 연결된 usecase(아래 `usecase 연결`)에 `[X]` 단계가 있으면 `회귀`다. 완료한 뒤 다시 실행한 usecase가 실패한 것이다. (`workflow-usecase-do`는 이미 `[V]`인 항목을 되돌리지 않고 이력에 `회귀: <항목 ID>`만 남긴다) 상태 칸에 `완료 · 회귀`로 쓴다. 같은 UC가 다시 통과하면 `[X]`가 없어져 저절로 풀린다.
-  - `[X]` 단계의 UC(단계 ID `02-03`이면 `UC-02`)마다 그 UC의 마지막 실행(`4. 실행 결과`에서 `대상`이 `전체`이거나 그 UC를 포함한 마지막 행. `git grep -n -e '^| [0-9-]* [0-9:]* |' -- <usecase>`. usecase 파일마다 한 번 읽어 UC별로 고른다)의 비고에 `브랜치 불일치`가 있으면 그 UC의 `[X]`는 세지 않는다. (작업 브랜치가 아닌 코드로 얻은 결과다. `workflow-usecase-do`도 그 결과로 반영하지 않는다)
-- **마지막 이력**: 작업계획서 `8. 작업 이력` 표의 마지막 행. 상세 보기에서만 읽는다.
-- **usecase 연결**: usecase 계획서의 `원본 작업계획서` 값으로 작업계획서와 짝을 짓는다. 단, 다른 usecase 문서의 `5. 작업 이력`에 `이전 문서: <경로>`로 가리켜진 문서(`workflow-usecase-plan`에서 `새로 작성`으로 교체된 문서)는 연결에서 뺀다. 회귀와 아래 다음 커맨드 판정 모두에서 보지 않는다. (`git grep -h -o -E -e '이전 문서: [^ |)]+' <브랜치> -- 'ai-work/usecases/**.md'`)
+### 2. Collect the state of each plan
+- **Progress display**: for files in the working tree, run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" "<path>"` with the Bash tool and use the real counts and progress. Without the Bash tool, run `[Console]::OutputEncoding = [Text.Encoding]::UTF8; powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" "<path>"` in PowerShell. (Do not call `bash` directly from PowerShell; WSL bash may be picked up. The `[Console]::OutputEncoding` prefix keeps the outer PowerShell from reading the wrapper's UTF-8 output (Korean) as cp949 and garbling it. If the path is left as an unexpanded variable, use `$env:CLAUDE_PLUGIN_ROOT`; if that is empty too, use the plugin path containing this document.) If the wrapper exits with 127 (`bash 없음`) or cannot be run (execution policy blocked, etc.; write `run-bash.ps1 실행 불가 — <오류 요지>` in the output), treat the script as unavailable. If the script reports a mismatch, only mark `진행 표시 불일치`; do not fix it. For plans of other branches, use the values written in the header table and append `(적힌 값)`. If the script is unavailable, use the written values.
+- **In-progress items**: `[~]` lines (`git grep -n -e '^\s*- \[~\]'`; for usecases `-e '^| \[~\] |'`)
+- **Undecided (미결)**: the number of undecided matters. Count with the same expressions·sections as `찾는 대상` in step 3 of `workflow-do` preparation. (If you change one, change the other.) `workflow-do` asks about them when it starts. Extract candidate lines in one go: `git grep -n -E '(' -e '미결|미정|TBD|확인 필요|결정 필요|추후 결정|보류' -e '^## ' -e '^### ' -e '^- 선택:' -e '^\| [0-9]' ')' --and --not -e '^[[:space:]]*>' --and --not -e '~~'`. (`--and` binds tighter than the implicit `--or` between `-e`, so wrap them in parentheses. The parentheses are quoted so they pass to git unchanged in both bash and PowerShell; `\(` errors in PowerShell.) Do not count quote blocks (the explanation text of the top rule block, the original text of `1. 요구사항`) or strikethrough lines. (The rule block explains `(미결)`, so counting it would give every plan 1 undecided.) Section ranges come from the line numbers of `## `·`### ` heading lines (from that heading to the next heading of the same level). Per section, count:
+  - `(미결)`·`(미결: 결정 #n)`: everywhere not excluded by the section rules below (including ones attached to the reflection marker of item lines in `### 요구사항 문서`). Ones written inside backticks (`` `(미결)` ``) mention the word rather than mark something, so do not count them. Same for the other expressions.
+  - `미정`·`TBD`·`확인 필요`·`결정 필요`·`추후 결정`: only lines inside `## 3. 작업 범위`·`## 4. 영향 범위`·`## 5. 작업 항목`·`## 6. 완료 기준`·`## 7. 리스크 및 고려사항`. (Do not count the same words in other sections, such as the explanation text of `## 1. 요구사항`.)
+  - Decision rows of `## 2. 결정 사항`: see the decision-row rule below. In `### 설계안 비교`, count a `- 선택:` line if the chosen option is empty or `미정`.
+  - `## 9. 리뷰 결과`: count a finding row if its `조치` (last cell) starts with `미결`·`보류`·`추후 결정`. However, do not count it if the row in `2. 결정 사항` whose `비고` contains `리뷰 N차 #n` (that round·number) is settled (that row's `선택` is a settled value, or a later row settled it per the decision-row rule below). Do not count wording outside the action cell.
+  - Do not count lines of `## 8. 작업 이력`. (A history line quoting `(미결)` is not undecided.)
+  - Count the same matter once. Group `(미결: 결정 #n)` with decision row `#n` by number; each unnumbered `(미결)` is one per line. (One decision attached to a definition, work items and risks is still `미결 1`.)
+  - Table rows inside the `## 2. 결정 사항` section are decision rows, judged separately. Count one only if its `선택` cell (6th cell) is empty, has `(미결)`, or is `미정`·`보류`·`추후 결정`·`TBD`. (Do not count words quoted in the `질문`·`비고` cells. An empty `선택` cell does not match the undecided expressions, so the `-e '^\| [0-9]'` in the command above pulls the decision section's rows too.) Decision rows are not edited but settled by new rows, so if the same section has a `#n 확정`·`#n 변경`·`#n 정정` row pointing at that row's number `n`, do not count it. But if the `선택` of the last row pointing at it is still undecided, count it. A row with `#n 보류` in `비고` (the same matter deferred again) is grouped with row `#n` as one; do not count it separately, and if `#n` is settled, do not count it either. (Same as the undecided judgment in step 3 of `workflow-do` preparation.)
+  - Without this, settled decisions stay undecided forever and the next command below wrongly becomes `workflow-do`.
+- **Failures**: the number of `[X]` steps in a usecase plan (`git grep -c -e '^| \[X\] |'`)
+- **Regression (회귀)**: a work plan whose 작업상태 is `완료` is `회귀` if a linked usecase (see `usecase link` below) has `[X]` steps. A usecase re-run after completion has failed. (`workflow-usecase-do` does not revert items already `[V]`; it only leaves `회귀: <항목 ID>` in the history.) Write `완료 · 회귀` in the status cell. When the same UC passes again, the `[X]` goes away and the regression clears by itself.
+  - For each UC of an `[X]` step (step ID `02-03` → `UC-02`), if the `비고` of that UC's last run (the last row in `4. 실행 결과` whose `대상` is `전체` or includes that UC; `git grep -n -e '^| [0-9-]* [0-9:]* |' -- <usecase>`; read each usecase file once and pick per UC) contains `브랜치 불일치`, do not count that UC's `[X]`. (It is a result obtained with code other than the work branch; `workflow-usecase-do` does not apply it either.)
+- **Last history**: the last row of the work plan's `8. 작업 이력` table. Read only in the detail view.
+- **usecase link**: pair usecase plans with work plans by the usecase plan's `원본 작업계획서` value. But exclude a document pointed to by `이전 문서: <경로>` in another usecase document's `5. 작업 이력` (a document replaced via `새로 작성` in `workflow-usecase-plan`). Ignore it for both regression and the next-command decision below. (`git grep -h -o -E -e '이전 문서: [^ |)]+' <branch> -- 'ai-work/usecases/**.md'`)
 
-### 3. 다음 커맨드 정하기
-위에서부터 처음 해당하는 것 하나를 쓴다.
+### 3. Decide the next command
+Use the first row that applies, from the top.
 
-| 상태 | 다음 커맨드 |
-|------|-------------|
-| 작업계획서에 `[~]` 항목이 있다 (중단된 작업) | `/workflow:workflow-do @<계획서>` (이어서 진행) |
-| `(미결)`이 있거나 `[ ]` 작업항목이 남았다 | `/workflow:workflow-do @<계획서>` |
-| 작업항목은 모두 `[V]`인데 `(확인: usecase)` 완료 기준이 남았고, 연결된 usecase가 없거나 연결된 usecase의 `2. 작업계획서 매핑`에 그 기준이 없다 | `/workflow:workflow-usecase-plan @<계획서>` (없으면 새로 작성, 있으면 기존 문서 갱신) |
-| 연결된 usecase에 `[X]`·`[ ]`·`[~]` 단계가 있다 | `/workflow:workflow-usecase-do @<usecase>` (실패가 있으면 먼저 원인에 따라 `/workflow:workflow-do @<계획서> <수정 지시>`(코드 쪽) 또는 `/workflow:workflow-usecase-plan @<계획서>`(usecase 문서 쪽)) |
-| 연결된 usecase의 단계는 모두 `[V]`인데, 매핑된 완료 기준 중 원본 계획서에서 지금 `(확인: usecase)`인 것(확인 방법 표시가 없는 예전 기준 포함)이 `[V]`가 아니다 (반영 질문을 하지 못함) | `/workflow:workflow-usecase-do @<usecase>` (대화형으로 다시 실행하면 반영을 묻는다) |
-| 작업항목은 모두 `[V]`인데 그 밖의 완료 기준(`테스트`·`명령`·`사용자`. 매핑돼 있어도 확인 방법이 `usecase`에서 바뀐 기준 포함)이 남았다 | `/workflow:workflow-do @<계획서>` (완료 기준 확인) |
-| 모든 항목이 `[V]` | 없음 (완료) |
+| State | Next command |
+|-------|--------------|
+| The work plan has a `[~]` item (interrupted work) | `/workflow:workflow-do @<계획서>` (continue) |
+| There is `(미결)` or `[ ]` work items remain | `/workflow:workflow-do @<계획서>` |
+| All work items are `[V]` but `(확인: usecase)` completion criteria remain, and there is no linked usecase or the linked usecase's `2. 작업계획서 매핑` lacks that criterion | `/workflow:workflow-usecase-plan @<계획서>` (create one if none, otherwise update the existing document) |
+| The linked usecase has `[X]`·`[ ]`·`[~]` steps | `/workflow:workflow-usecase-do @<usecase>` (if there are failures, first, depending on the cause, `/workflow:workflow-do @<계획서> <수정 지시>` (code side) or `/workflow:workflow-usecase-plan @<계획서>` (usecase document side)) |
+| All steps of the linked usecase are `[V]`, but a mapped completion criterion that is currently `(확인: usecase)` in the source plan (including older criteria without a verification-method marker) is not `[V]` (the reflection question could not be asked) | `/workflow:workflow-usecase-do @<usecase>` (re-running interactively asks about reflecting it) |
+| All work items are `[V]` but other completion criteria (`테스트`·`명령`·`사용자`, including mapped ones whose verification method changed from `usecase`) remain | `/workflow:workflow-do @<계획서>` (check completion criteria) |
+| All items are `[V]` | 없음 (완료) |
 
-- `회귀` 계획서는 위 표의 `연결된 usecase에 [X]` 행에 걸린다. 다음 칸은 그 행의 것을 그대로 쓰고 앞에 `회귀 — `만 붙인다.
+- A `회귀` plan falls on the `linked usecase has [X]` row above. Use that row's next cell as is, prefixed only with `회귀 — `.
 
-- 계획서의 작업 브랜치가 현재 브랜치와 다르면 다음 커맨드 앞에 `git switch <작업 브랜치>` 후 실행하라고 적는다. (커맨드도 시작할 때 브랜치 전환을 묻는다) 원격에서만 찾은 계획서는 같은 이름의 로컬 브랜치가 없으면 `git switch --track <원격>/<작업 브랜치>` 후 실행하라고 적는다. 같은 이름의 로컬 브랜치가 있으면(원격이 앞서 있어 찾은 경우) `--track`은 실패하므로 `git switch <작업 브랜치>` 후 `git merge --ff-only <원격>/<작업 브랜치>`로 원격을 합친 뒤 실행하라고 적는다. 로컬에만 있는 커밋도 있으면(`git rev-list --count <원격>/<작업 브랜치>..<작업 브랜치>`가 0보다 크다) fast-forward로 합칠 수 없으므로 `로컬과 원격이 갈라짐 (로컬 <n>커밋, 원격 <m>커밋) — 합치는 방법을 정한 뒤 실행`이라고 적는다. 현재 브랜치가 그 작업 브랜치면 `git switch`는 빼고 합치는 명령만 적는다.
-- 작업상태가 `대기`이고 리뷰를 권장하는 계획서면 `/workflow:workflow-plan-review`도 함께 권한다. 다음 칸의 커맨드 앞에 `` `/workflow:workflow-plan-review @<계획서>` 권장 → ``을 붙인다. (커맨드만 코드로 쓴다. 예: `` `/workflow:workflow-plan-review @ai-work/plans/261129/170212_x.md` 권장 → `/workflow:workflow-do @ai-work/plans/261129/170212_x.md` ``) (리뷰 이력(`리뷰` 행)이 이미 있으면 권하지 않는다)
-  - 리뷰 권장은 `8. 작업 이력` 첫 행의 `리뷰 권장:` 표시로 정한다. `workflow-plan`이 계획서를 만들 때 완료 보고의 리뷰 권장 조건(Phase 3개 이상, 작업항목 10개 이상, DB·API·화면 변경 모두 있음, 전제 불일치로 요구사항 줄임)으로 판정해 남긴다. `없음`이면 권하지 않는다. (전제 불일치는 계획서만 보고 다시 판정할 수 없어 표시를 읽는다)
-  - 표시가 없는 계획서(1.8.0 전에 만든 것)는 첫 행의 수로 Phase 3개 이상 또는 작업항목 10개 이상인지 본다. `### Phase N. 코드 정리 및 리뷰` 제목이 있으면 첫 행의 수에서 Phase 1개와 작업항목 2개(템플릿의 그 Phase 항목)를 빼고 센다. (`workflow-plan`의 리뷰 권장 조건과 같은 기준)
-  - 첫 행과 `리뷰` 행, 코드 정리 Phase 제목은 1번의 `git grep`이 함께 뽑는다. (`계획`·`리뷰`·`### Phase` 패턴) (다른 브랜치의 계획서도 이 명령으로만 읽는다. 첫 칸을 시각 모양으로 좁혀 다른 표의 `계획`·`리뷰` 칸을 잡지 않는다) `계획` 행이 여럿이면 첫 행만 쓴다.
+- If the plan's work branch differs from the current branch, say to run the next command after `git switch <작업 브랜치>`. (The commands also ask about switching branches when they start.) For a plan found only on a remote, if there is no same-named local branch, say to run it after `git switch --track <원격>/<작업 브랜치>`. If a same-named local branch exists (found because the remote is ahead), `--track` fails, so say to run it after `git switch <작업 브랜치>` and merging the remote with `git merge --ff-only <원격>/<작업 브랜치>`. If there are also local-only commits (`git rev-list --count <원격>/<작업 브랜치>..<작업 브랜치>` is greater than 0), a fast-forward is impossible, so write `로컬과 원격이 갈라짐 (로컬 <n>커밋, 원격 <m>커밋) — 합치는 방법을 정한 뒤 실행`. If the current branch is that work branch, omit `git switch` and give only the merge command.
+- If the 작업상태 is `대기` and the plan is one where review is recommended, also recommend `/workflow:workflow-plan-review`: prefix the next cell's command with `` `/workflow:workflow-plan-review @<계획서>` 권장 → ``. (Only the commands are in code. E.g. `` `/workflow:workflow-plan-review @ai-work/plans/261129/170212_x.md` 권장 → `/workflow:workflow-do @ai-work/plans/261129/170212_x.md` ``) (If a review history row (`리뷰` row) already exists, do not recommend it.)
+  - Review recommendation is decided by the `리뷰 권장:` marker in the first row of `8. 작업 이력`. `workflow-plan` judges it when creating the plan, using the review-recommendation conditions of its report (3+ Phases, 10+ work items, DB·API·화면 changes all present, requirements reduced due to a premise mismatch) and records it. If it is `없음`, do not recommend. (A premise mismatch cannot be re-judged from the plan alone, so read the marker.)
+  - For plans without the marker (made before 1.8.0), check from the counts in the first row whether there are 3+ Phases or 10+ work items. If there is a `### Phase N. 코드 정리 및 리뷰` heading, subtract 1 Phase and 2 work items (the template items of that Phase) from the first row's counts. (Same criteria as `workflow-plan`'s review recommendation.)
+  - The first row, `리뷰` rows and the code-cleanup Phase heading are pulled together by the `git grep` in step 1 (`계획`·`리뷰`·`### Phase` patterns). (Plans of other branches are read only via this command. The first cell is narrowed to a timestamp shape so `계획`·`리뷰` cells of other tables are not caught.) If there are several `계획` rows, use only the first.
 
-### 4. 로드맵마다 상태 모으기
-- **업무 상태**: 업무 행의 `상태`를 쓴다. `계획서` 칸의 계획서를 2번에서 읽었으면 그 작업상태와 비교해, 계획서가 `완료`인데 업무가 `진행`이거나 그 반대면 `상태 불일치`로 표시만 한다. 계획서 `대기`·`진행`은 업무 `진행`과 맞는 것이다. (`/workflow:workflow-roadmap @<README>`가 바로잡는다) 업무가 `완료`인데 그 계획서가 `회귀`(2번)면 `완료 · 회귀`로 표시한다. 업무 행의 상태는 그대로 두므로 뒤 업무의 선행 판정은 바뀌지 않는다. 그래서 표 아래에 `업무 <번호> 회귀 — 이 업무를 선행으로 둔 업무(<번호>, …)도 영향을 받을 수 있다`를 한 줄 적는다.
-- **반영 필요**: 작업 트리에 있는 로드맵이면, `진행`·`완료` 업무의 계획서 `### 요구사항 문서` 제목 아래 `커밋 <해시>`를 읽어 `git log --oneline <해시>..HEAD -- <업무 파일>`이 비어 있지 않을 때 `반영 필요`로 표시한다. (`workflow-roadmap` 현황 모드와 같은 판정. 다른 브랜치의 로드맵이거나 커밋 표기가 없으면 판정하지 않는다) 이 업무의 다음은 `/workflow:workflow-roadmap @<README>`가 안내하는 반영 커맨드다.
-- **진행률**: README 상단 표의 `전체진행률`을 쓴다. 업무 행으로 센 값(`완료` 수 ÷ `취소`를 뺀 수)과 다르면 센 값을 쓰고 `진행 표시 불일치`를 표시한다.
-- **다음**: 위에서부터 처음 해당하는 것 하나다.
-  - `반영 필요` 업무가 있다: `업무 <번호> 반영 필요 — /workflow:workflow-roadmap @<README>` (현황 모드가 반영 커맨드를 만든다)
-  - `완료 · 회귀` 업무가 있다: 행 순서로 첫 업무의 `업무 <번호> 회귀 — 아래 계획서 표`. (완료된 업무가 깨진 채로 다음 업무를 쌓지 않게 먼저 둔다)
-  - `진행` 업무 중 `선행`이 모두 `완료`인 것(`선행`이 `-`인 것 포함)이 있다: 행 순서로 첫 업무의 `업무 <번호> — 아래 계획서 표`. (그 계획서의 다음 커맨드는 계획서 표에 있다. `진행` 업무가 여럿이면 선행이 끝난 것을 먼저 고른다. `workflow-roadmap` 현황 모드와 같은 순서다)
-  - `대기` 업무 중 `선행`이 모두 `완료`인 것이 있다: 행 순서로 첫 업무의 `/workflow:workflow-plan @<업무 파일 경로>` (업무 파일 경로는 README 디렉토리 + `파일` 칸)
-  - `진행`·`대기` 업무가 남았는데 모두 선행이 끝나지 않았다: `선행 <번호> 대기 중`
-  - 모두 `완료`·`취소`: 없음 (완료)
-- 로드맵 `작업 브랜치`가 현재 브랜치와 다르면 다음 커맨드 앞에 `git switch <작업 브랜치>` 후 실행하라고 적는다.
-- 계획서 표에서 로드맵 업무의 계획서(업무 행 `계획서` 칸에 있는 계획서)는 계획서 칸 제목 뒤에 `· 로드맵 <번호>`를 붙인다.
+### 4. Collect the state of each roadmap
+- **Task status**: use the task row's `상태`. If the plan in the `계획서` cell was read in step 2, compare with its 작업상태: if the plan is `완료` while the task is `진행`, or vice versa, only mark `상태 불일치`. Plan `대기`·`진행` matches task `진행`. (`/workflow:workflow-roadmap @<README>` fixes it.) If the task is `완료` but its plan is `회귀` (step 2), show `완료 · 회귀`. The task row's status stays as is, so prerequisite judgments for later tasks do not change; therefore add one line under the table: `업무 <번호> 회귀 — 이 업무를 선행으로 둔 업무(<번호>, …)도 영향을 받을 수 있다`.
+- **Needs reflection (반영 필요)**: for a roadmap in the working tree, for `진행`·`완료` tasks, read `커밋 <해시>` under the `### 요구사항 문서` heading of the task's plan, and mark `반영 필요` when `git log --oneline <해시>..HEAD -- <업무 파일>` is not empty. (Same judgment as the status mode of `workflow-roadmap`. Do not judge for roadmaps on other branches or without a commit marker.) The next step for this task is the reflection command given by `/workflow:workflow-roadmap @<README>`.
+- **Progress**: use the README header table's `전체진행률`. If it differs from the value counted from task rows (`완료` count ÷ count excluding `취소`), use the counted value and mark `진행 표시 불일치`.
+- **Next**: the first that applies, from the top.
+  - A `반영 필요` task exists: `업무 <번호> 반영 필요 — /workflow:workflow-roadmap @<README>` (the status mode builds the reflection command)
+  - A `완료 · 회귀` task exists: for the first such task in row order, `업무 <번호> 회귀 — 아래 계획서 표`. (Placed first so new tasks are not stacked on a broken finished task.)
+  - A `진행` task whose `선행` are all `완료` (including `선행` = `-`) exists: for the first in row order, `업무 <번호> — 아래 계획서 표`. (That plan's next command is in the plan table. If several tasks are `진행`, pick one whose prerequisites are done first. Same order as `workflow-roadmap` status mode.)
+  - A `대기` task whose `선행` are all `완료` exists: for the first in row order, `/workflow:workflow-plan @<업무 파일 경로>` (task file path = README directory + `파일` cell)
+  - `진행`·`대기` tasks remain but none has finished prerequisites: `선행 <번호> 대기 중`
+  - All `완료`·`취소`: 없음 (완료)
+- If the roadmap's `작업 브랜치` differs from the current branch, say to run the next command after `git switch <작업 브랜치>`.
+- In the plan table, a roadmap task's plan (the plan in a task row's `계획서` cell) gets `· 로드맵 <번호>` after the title in the plan cell.
 
-## 출력 형식
+## Output format
 
 ```markdown
 현재 브랜치: `feature/order-service-v1`
@@ -114,24 +118,24 @@ $ARGUMENTS
 | `261120/100000_fix_export` 엑셀 다운로드 오류 | `fix/export` | 대기 | 0% (0/6) (적힌 값) | - | 0 | 없음 | `git switch fix/export` 후 `/workflow:workflow-do @...` |
 ```
 
-- 로드맵이 없으면 로드맵 표는 쓰지 않는다. 로드맵 칸은 `ai-work/roadmaps/`를 뗀 디렉토리 이름과 제목을 쓴다.
-- 계획서 칸은 `ai-work/plans/`를 뗀 경로(확장자 제외)와 제목을 쓴다. 다음 칸에는 전체 경로를 쓴다.
-- 진행 표시 불일치, `(사본)`, `(원격이 앞섬)`, `회귀`, init 미병합 알림(1번)처럼 알릴 것이 있으면 표 아래에 한 줄씩 적는다. 보여 줄 계획서가 없어도 init 미병합 알림은 적는다. 회귀는 `회귀: <계획서> — 완료 뒤 usecase 실패 <N>단계 (<usecase 경로>)`로 쓴다.
-- 보여 줄 계획서가 없으면 `진행 중인 작업계획서 없음`과 `/workflow:workflow-plan <요구사항>`으로 시작한다는 안내만 쓴다. (진행 중인 로드맵이 있으면 로드맵 표와 그 다음 커맨드는 그대로 쓴다) 큰 작업이면 `/workflow:workflow-roadmap <요구사항>`으로 업무를 나눌 수 있다고 한 줄 덧붙인다.
-- 기본 보기에서 완료된 계획서를 뺐으면 표 아래에 `완료 N건은 /workflow:workflow-status all로 볼 수 있다`를 쓴다.
-- **마지막 줄**: 출력은 `` 다음: `<커맨드>` `` 한 줄로 끝낸다. 현재 브랜치가 작업 브랜치인 로드맵이 있으면 그 로드맵 행의 다음이다. (`workflow-roadmap` 현황 모드와 같은 결과가 되게 한다) `업무 <번호> — 아래 계획서 표`·`업무 <번호> 회귀 — 아래 계획서 표`면 그 업무 계획서의 다음 커맨드, `업무 <번호> 반영 필요 — <커맨드>`면 그 커맨드다. 로드맵이 없으면 현재 브랜치가 작업 브랜치인 계획서 중 다음 칸이 `없음`이 아닌 것 하나의 다음 커맨드다. 여럿이면 `완료 · 회귀`를 가장 먼저, 그다음 작업상태 `진행`을 `대기`보다 먼저, 같으면 경로가 뒤인 것(최근 계획서)을 고른다. `회귀 — `는 떼고 쓴다. `plan-review 권장 →`이 붙었으면 `/workflow:workflow-plan-review @<계획서>`만 쓴다. (표의 다음 칸에는 그대로 둔다)
-  - 커맨드는 하나만 쓰고, 실제 경로를 넣어 그대로 실행할 수 있게 쓴다. 뒤에 설명을 붙이지 않고, 이 줄 뒤에는 아무것도 쓰지 않는다. (Claude Code의 prompt suggestion이 이 줄을 다음 프롬프트로 제안하게 한다. 보장되지는 않는다)
-  - 현재 브랜치에 해당하는 것이 없거나(`git switch`가 먼저 필요하다) 다음 커맨드가 `없음`이거나 `<요구사항>`처럼 사용자가 채울 자리가 있으면 이 줄을 쓰지 않는다. 상세 보기도 같다.
+- Without roadmaps, omit the roadmap table. The roadmap cell holds the directory name without `ai-work/roadmaps/` and the title.
+- The plan cell holds the path without `ai-work/plans/` (no extension) and the title. The next cell holds the full path.
+- Anything to report — progress-display mismatch, `(사본)`, `(원격이 앞섬)`, `회귀`, the unmerged-init notice (step 1) — goes one line each under the table. Write the unmerged-init notice even when there is no plan to show. Write regression as `회귀: <계획서> — 완료 뒤 usecase 실패 <N>단계 (<usecase 경로>)`.
+- If there is no plan to show, write only `진행 중인 작업계획서 없음` and a pointer that work starts with `/workflow:workflow-plan <요구사항>`. (If a roadmap is in progress, still show the roadmap table and its next command.) Add one line that big work can be split into tasks with `/workflow:workflow-roadmap <요구사항>`.
+- If the default view left out finished plans, write `완료 N건은 /workflow:workflow-status all로 볼 수 있다` under the table.
+- **Last line**: end the output with the single line `` 다음: `<커맨드>` ``. If there is a roadmap whose work branch is the current branch, use that roadmap row's next. (So it matches the `workflow-roadmap` status mode.) For `업무 <번호> — 아래 계획서 표`·`업무 <번호> 회귀 — 아래 계획서 표`, use that task plan's next command; for `업무 <번호> 반영 필요 — <커맨드>`, use that command. Without a roadmap, use the next command of one plan whose work branch is the current branch and whose next cell is not `없음`. If several, pick `완료 · 회귀` first, then 작업상태 `진행` before `대기`, then the later path (the most recent plan). Drop `회귀 — `. If `plan-review 권장 →` is attached, write only `/workflow:workflow-plan-review @<계획서>`. (Leave the table's next cell as is.)
+  - Write only one command, with real paths, so it can be run as is. Add no explanation after it and write nothing after this line. (So Claude Code's prompt suggestion proposes this line as the next prompt. Not guaranteed.)
+  - If nothing applies to the current branch (`git switch` is needed first), the next command is `없음`, or it has a placeholder the user must fill like `<요구사항>`, do not write this line. Same for the detail view.
 
-## 상세 보기
+## Detail view
 
-경로를 지정했을 때만 한다. 그 계획서가 작업 트리에 없으면 1번의 방법으로 다른 브랜치에서 찾아 `git show <브랜치>:<경로>`로 읽는다. 그래도 없으면 `git log --all --format=%h -1 -- <경로>`와 `git branch -a --contains <커밋>`으로 있는 브랜치를 알린다.
+Only when a path is given. If the plan is not in the working tree, find it on other branches as in step 1 and read it with `git show <branch>:<path>`. If still not found, report the branches that have it via `git log --all --format=%h -1 -- <path>` and `git branch -a --contains <commit>`.
 
-- 위 표의 한 행
-- Phase별 상태/진행률 (Phase 제목 줄)
-- `[~]` 항목과 `[ ]` 항목 (항목 ID와 내용. 많으면 Phase마다 앞의 3개만)
-- 미결로 센 곳 (섹션과 내용. 위 `미결`과 같은 표현·섹션으로, 인용 블록과 취소선 줄은 뺀다)
-- 남은 완료 기준
-- `8. 작업 이력`의 마지막 3행
-- 연결된 usecase 계획서마다: 경로, 진행률, `[X]` 단계 ID, `4. 실행 결과`의 마지막 행
-- 다음 커맨드
+- The plan's row of the table above
+- Status/progress per Phase (Phase heading lines)
+- `[~]` items and `[ ]` items (item ID and content; if many, only the first 3 per Phase)
+- Where undecided items were counted (section and content; same expressions·sections as `미결` above, excluding quote blocks and strikethrough lines)
+- Remaining completion criteria
+- The last 3 rows of `8. 작업 이력`
+- For each linked usecase plan: path, progress, `[X]` step IDs, the last row of `4. 실행 결과`
+- Next command
