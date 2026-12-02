@@ -55,8 +55,8 @@ if [ "$fix" = 1 ]; then
 fi
 
 # 출력은 변수에 모았다가 파일을 고친 뒤에 낸다. 부른 쪽이 출력을 파이프로 잘라도(`| head` 등) 고친 내용이 남는다.
-msgs=$(awk -v BINMODE=3 -v kind="$kind" -v file="$file" -v fix="$fix" -v out="$tmp" '
-BEGIN { t = 0; v = 0; p = 0; x = 0; ng = 0; grp = 0; body = 0; nm = 0 }
+msgs=$(PP_FILE="$file" PP_OUT="$tmp" awk -v BINMODE=3 -v kind="$kind" -v fix="$fix" '
+BEGIN { file = ENVIRON["PP_FILE"]; out = ENVIRON["PP_OUT"]; t = 0; v = 0; p = 0; x = 0; ng = 0; grp = 0; body = 0; nm = 0 }
 function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
 function cell(line,   s) { s = line; sub(/^\|[^|]*\|/, "", s); sub(/\|[ \t]*$/, "", s); return trim(s) }
 function pct(v, t) { return t > 0 ? int(v * 100 / t) : 0 }
