@@ -1,6 +1,6 @@
 # workflow-do — parallel group execution
 
-Part of the `workflow-do` command (`commands/workflow-do.md`), split out because it is needed only when the run reaches the first item of a parallel group (items ending with the same mark, like `(병렬 A)`). Read it only at that point. The `## Language` rules, absolute rules and commit rules of `workflow-do.md` apply as is. Section names below (`Input`, `Preparation step N`, `Commit rules`, `Stop`, sub-step N of step 2, wrap-up item N, etc.) refer to `workflow-do.md` and to the other files in this folder.
+Part of the `workflow-do` command (`commands/workflow-do.md`), split out because it is needed only when the run reaches the first item of a parallel group (items ending with the same mark, like `(병렬 A)`). Read it only at that point. Paths written `${CLAUDE_PLUGIN_ROOT}/…` in this file are not expanded: use the plugin root that the paths in `workflow-do.md` expanded to (two folders above this file). The `## Language` rules, absolute rules and commit rules of `workflow-do.md` apply as is. Section names below (`Input`, `Preparation step N`, `Commit rules`, `Stop`, sub-step N of step 2, wrap-up item N, etc.) refer to `workflow-do.md` and to the other files in this folder.
 
 Items in the same Phase that end with the same mark, like `(병렬 A)`, are each handed to an `item-implementer` agent and implemented concurrently. Each item's code exploration·writing does not pile up in the main conversation, and the implementation runs concurrently. Verification and plan updates are done by the main conversation.
 

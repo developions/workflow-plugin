@@ -1,6 +1,6 @@
 # workflow-do — roadmap task plans
 
-Part of the `workflow-do` command (`commands/workflow-do.md`), split out because it is needed only for a roadmap task plan (the path under `### 요구사항 문서` is a task file under `ai-work/roadmaps/`). Read it only at that point. The `## Language` rules, absolute rules and commit rules of `workflow-do.md` apply as is. Section names below (`Input`, `Preparation step N`, `Commit rules`, `Stop`, sub-step N of step 2, wrap-up item N, etc.) refer to `workflow-do.md` and to the other files in this folder.
+Part of the `workflow-do` command (`commands/workflow-do.md`), split out because it is needed only for a roadmap task plan (the path under `### 요구사항 문서` is a task file under `ai-work/roadmaps/`). Read it only at that point. Paths written `${CLAUDE_PLUGIN_ROOT}/…` in this file are not expanded: use the plugin root that the paths in `workflow-do.md` expanded to (two folders above this file). The `## Language` rules, absolute rules and commit rules of `workflow-do.md` apply as is. Section names below (`Input`, `Preparation step N`, `Commit rules`, `Stop`, sub-step N of step 2, wrap-up item N, etc.) refer to `workflow-do.md` and to the other files in this folder.
 
 ## Roadmap prerequisite check (Preparation step 4)
 

@@ -14,15 +14,19 @@ for (const l of lines) {
   let j;
   try { j = JSON.parse(l); } catch { continue; }
   if (j.type === 'system' && j.subtype === 'init' && Array.isArray(j.tools) && !sessionTools) sessionTools = j.tools;
-  if (j.type === 'assistant' && !j.parent_tool_use_id) {
+  if (j.type === 'assistant') {
+    const sub = !!j.parent_tool_use_id; // agent(usecase-runner 등) 안의 호출. 진행 표시 스크립트 줄에만 센다
     for (const c of j.message.content) {
       if (c.type !== 'tool_use') continue;
+      const isShell = c.name === 'Bash' || c.name === 'PowerShell';
+      const cmd = isShell ? String(c.input.command) : '';
+      const mark = cmd.includes('plan-mark.sh');
+      const script = mark || cmd.includes('plan-progress.sh');
+      if (script) progress.push({ tool: c.name, wrapper: cmd.includes('run-bash.ps1'), mark });
+      if (sub) continue;
       let t = c.name.replace(/^mcp__plugin_playwright_playwright__/, 'pw:');
-      if (c.name === 'Bash' || c.name === 'PowerShell') {
-        const cmd = String(c.input.command);
-        const mark = cmd.includes('plan-mark.sh');
-        if (mark || cmd.includes('plan-progress.sh')) {
-          progress.push({ tool: c.name, wrapper: cmd.includes('run-bash.ps1'), mark });
+      if (isShell) {
+        if (script) {
           kind.script++;
         } else if (/^\s*(Get-Date|date)\b/.test(cmd)) kind.date++;
         else kind.other++;

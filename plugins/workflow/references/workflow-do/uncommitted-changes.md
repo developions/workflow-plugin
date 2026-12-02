@@ -1,6 +1,6 @@
 # workflow-do — uncommitted changes and the previous run's state
 
-Part of the `workflow-do` command (`commands/workflow-do.md`), split out because it is needed only when Preparation step 2 finds uncommitted changes, or items in the run scope are `[~]`. Read it only at that point. The `## Language` rules, absolute rules and commit rules of `workflow-do.md` apply as is. Section names below (`Input`, `Preparation step N`, `Commit rules`, `Stop`, sub-step N of step 2, wrap-up item N, etc.) refer to `workflow-do.md` and to the other files in this folder.
+Part of the `workflow-do` command (`commands/workflow-do.md`), split out because it is needed only when Preparation step 2 finds uncommitted changes, or items in the run scope are `[~]`. Read it only at that point. Paths written `${CLAUDE_PLUGIN_ROOT}/…` in this file are not expanded: use the plugin root that the paths in `workflow-do.md` expanded to (two folders above this file). The `## Language` rules, absolute rules and commit rules of `workflow-do.md` apply as is. Section names below (`Input`, `Preparation step N`, `Commit rules`, `Stop`, sub-step N of step 2, wrap-up item N, etc.) refer to `workflow-do.md` and to the other files in this folder.
 
 ## Preparation step 2 — classify the uncommitted changes
 
