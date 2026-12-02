@@ -8,6 +8,7 @@
 #   결과 줄 없이 FLOW_MAX_S초(기본 1800)가 지나면 `결과 없이 시간 초과`를 적고 멈춘다. (권한 대기·멈춘 도구)
 #   요약에는 claude 종료 코드와 stderr 크기를 적는다. (바로 실패한 실행이 정상 종료로 보이지 않게)
 #   Bash 도구는 뺀다. (--allowedTools에 넣지 않고 --disallowedTools Bash) Bash 도구가 없는 Windows 세션의 동작을 보기 위해서다.
+#   Playwright MCP는 허용한다. (없으면 workflow-usecase-do가 권한 거부로 멈춘다)
 #   claude -p에는 AskUserQuestion이 없어 커맨드는 비대화형 규칙대로 동작한다. (질문 목록을 내고 멈추면 cont로 답한다)
 #   결과: <기준 디렉토리>/out/s7-<n>.jsonl (stream-json), s7-<n>.txt (요약). 경로는 Windows 형식으로 알린다.
 #   요약에는 세션 도구 목록의 Bash 유무, 진행 표시 스크립트의 첫 시도, 브랜치별 init 산출물 유무를 적는다.
@@ -54,7 +55,7 @@ t0=$SECONDS
 claude -p "${sess[@]}" --plugin-dir "$root/plugins/workflow" \
   --settings '{"enabledPlugins":{"workflow@workspace-workflow":false}}' \
   --permission-mode acceptEdits \
-  --allowedTools "PowerShell Read Write Edit Glob Grep Skill Agent TodoWrite" \
+  --allowedTools "PowerShell Read Write Edit Glob Grep Skill Agent TodoWrite mcp__plugin_playwright_playwright" \
   --disallowedTools Bash \
   --output-format stream-json --verbose "$prompt" > "$out/$name.jsonl" 2> "$out/$name.err" &
 cp=$!
