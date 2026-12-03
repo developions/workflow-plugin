@@ -7,6 +7,7 @@
 #   --wait  결과 줄이 나온 뒤 claude가 스스로 끝나기를 기다리는 초(기본 60). 넘으면 `세션이 끝나지 않음`을 적고 멈춘다.
 #           결과 줄 뒤에 출력이 더 나오면(백그라운드 agent 알림으로 이어짐) 다시 센다.
 #   FLOW_PLUGIN_DIR: 시험할 플러그인 디렉토리 (기본 이 저장소의 plugins/workflow). 전후 비교에 쓴다.
+#   FLOW_DISABLE_PLUGINS: 이 실행에서 끌 설치 플러그인 ID (공백으로 구분, 예: engineering@anthropic-plugin-directory). 켜고 끈 비교에 쓴다.
 #   advisor 도구는 끈다. (CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1, 속도 측정 조건을 맞춤) FLOW_ADVISOR=1이면 켜 둔다.
 #   요약 끝에 세션 기록(~/.claude/projects)으로 낸 시간 분석(timing.js: 모델·도구·분류별 시간, 느린 구간)을 붙인다.
 #   결과 줄 없이 FLOW_MAX_S초(기본 1800)가 지나면 `결과 없이 시간 초과`를 적고 멈춘다. (권한 대기·멈춘 도구)
@@ -45,6 +46,9 @@ root=$(winpath "$(dirname "$0")/../..")
 # 시험할 플러그인 디렉토리. 기본은 이 저장소의 plugins/workflow, 전후 비교 때는 FLOW_PLUGIN_DIR로 다른 사본(git archive)을 준다
 plugin=${FLOW_PLUGIN_DIR:+$(winpath "$FLOW_PLUGIN_DIR")}; plugin=${plugin:-$root/plugins/workflow}
 d="$base/fixtures/s7-todo-init"
+# 설치본 workflow는 끄고(--plugin-dir 사본을 씀) FLOW_DISABLE_PLUGINS의 플러그인도 끈다
+enabled='"workflow@workspace-workflow":false'
+for p in ${FLOW_DISABLE_PLUGINS:-}; do enabled="$enabled,\"$p\":false"; done
 [ -f "$d/.wf-fixture" ] || { echo "샘플 없음: $d (init-fixture.sh로 먼저 만든다)" >&2; exit 1; }
 out="$base/out"; mkdir -p "$out"
 sidf="$out/s7.sid"
@@ -66,7 +70,7 @@ tf=$(tr_file); pre_lines=0; [ -n "$tf" ] && pre_lines=$(wc -l < "$tf")
 cd "$d"
 t0=$SECONDS
 claude -p "${sess[@]}" --plugin-dir "$plugin" \
-  --settings '{"enabledPlugins":{"workflow@workspace-workflow":false}}' \
+  --settings "{\"enabledPlugins\":{$enabled}}" \
   --permission-mode acceptEdits \
   --allowedTools "PowerShell Read Write Edit Glob Grep Skill Agent TodoWrite mcp__plugin_playwright_playwright" \
   --disallowedTools Bash \
@@ -88,6 +92,7 @@ wait "$cp" 2>/dev/null; rc=$?
 has() { git cat-file -e "$1:$2" 2>/dev/null && echo 있음 || echo 없음; }
 {
   echo "단계: $name ($mode) — $prompt"
+  [ -n "${FLOW_DISABLE_PLUGINS:-}" ] && echo "끈 플러그인: $FLOW_DISABLE_PLUGINS"
   node "$root/tools/flow-test/summarize.js" "$out/$name.jsonl"
   echo "---- 실행 뒤 ----"
   echo "걸린 시간: $((SECONDS - t0))초"
