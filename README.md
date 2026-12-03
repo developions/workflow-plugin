@@ -26,6 +26,39 @@
   }
   ```
 
+### 함께 쓰는 외부 플러그인·도구
+
+| 대상 | 필요한 곳 | 없으면 |
+|---|---|---|
+| Playwright 플러그인 (Playwright MCP) | `workflow-usecase-do` (usecase 실행) | usecase를 실행할 수 없다. 나머지 커맨드는 그대로 쓴다 |
+| engineering 플러그인 | `workflow-plan`의 설계안 비교·테스트 설계·롤백 기준 점검 | 그 점검 관점 없이 그대로 진행한다 |
+| Codex CLI | `workflow-plan-review`의 Codex 교차 리뷰 | 묻지 않고 건너뛴다 |
+
+**Playwright 플러그인** — Anthropic 공식 marketplace(`claude-plugins-official`)에 있다. 이 marketplace는 기본으로 등록되어 있다.
+
+```
+/plugin install playwright@claude-plugins-official
+```
+
+- 브라우저가 처음 필요할 때 Playwright MCP가 `npx`로 내려받으므로 Node.js가 있어야 한다. (`npx`는 Node.js를 쓰는 환경에서 패키지를 내려받아 실행하는 명령으로, Node.js를 설치하면 함께 설치된다)
+- 설치 후 idle timeout 권장 설정은 아래 `문서 언어` 절의 `workflow-usecase-do` 항목을 본다.
+
+**engineering 플러그인** — Anthropic `knowledge-work-plugins` marketplace에 있다.
+
+```
+/plugin marketplace add anthropics/knowledge-work-plugins
+/plugin install engineering@knowledge-work-plugins
+```
+
+**Codex CLI** — Claude Code 플러그인이 아니라 별도 명령이다. 설치하고 로그인해 두면 `workflow-plan-review`가 찾아 쓴다. (자세한 동작은 아래 `Codex 교차 리뷰` 참고)
+
+```
+npm install -g @openai/codex
+codex login
+```
+
+- 플러그인을 설치한 뒤에는 Claude Code를 재시작하거나 `/reload-plugins`를 실행한다. 팀 프로젝트에 함께 넣으려면 위 `.claude/settings.json` 예시처럼 `extraKnownMarketplaces`(`knowledge-work-plugins`: `anthropics/knowledge-work-plugins`)와 `enabledPlugins`(`playwright@claude-plugins-official`, `engineering@knowledge-work-plugins`)에 더한다.
+
 ## 버전 올리기 (GitHub로 배포할 때)
 
 GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspace-workflow/workflow/<버전>/`에 **버전별로 복사**된다. 버전 번호가 같으면 파일을 고쳐 push하고 marketplace를 업데이트해도 설치본이 바뀌지 않는다. (`/plugin update`가 `already at the latest version`이라고 나온다)
