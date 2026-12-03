@@ -50,8 +50,6 @@ codex login
 ```
 
 - 플러그인을 설치한 뒤에는 Claude Code를 재시작하거나 `/reload-plugins`를 실행한다. 팀 프로젝트에 함께 넣으려면 위 `.claude/settings.json` 예시의 `enabledPlugins`에 `"playwright@claude-plugins-official": true`를 더한다.
-- engineering 플러그인(`knowledge-work-plugins`)은 1.24.0부터 쓰지 않는다. 그 skill이 보태던 테스트·운영 점검 관점은 `workflow-plan`의 `테스트 설계 점검`·`운영 점검`에 들어 있다. (아래 `계획 작성 순서` 참고)
-
 ## 버전 올리기 (GitHub로 배포할 때)
 
 GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspace-workflow/workflow/<버전>/`에 **버전별로 복사**된다. 버전 번호가 같으면 파일을 고쳐 push하고 marketplace를 업데이트해도 설치본이 바뀌지 않는다. (`/plugin update`가 `already at the latest version`이라고 나온다)
@@ -386,8 +384,6 @@ URL·서버 기동·로그인 절차·계정은 usecase 문서에 쓰지 않고 
 - 기존 기능의 동작을 바꾸면 `1. 요구사항` 아래 `현재 동작 → 변경 후 동작` 표를 코드 근거와 함께 쓰고, 바뀌는 코드의 호출부와 옛 동작을 검증하는 기존 테스트를 찾아 영향 범위·작업항목·완료 기준에 넣는다. `workflow-plan-review`도 이것을 점검한다.
 - DB·API·화면이 바뀌면 `workflow:db-design`·`workflow:api-design`·`workflow:ui-design` skill로 정의를 만들어 `4. 영향 범위` 아래 `### DB 변경`·`### API 변경`·`### 화면 변경`에 쓴다. `workflow-plan-review`는 같은 skill의 점검 기준으로 이 정의를 점검하고, `workflow-do`는 구현 기준으로 삼아 구현 결과를 대조하며, `workflow-usecase-plan`은 API 정의를 `network` 검증 기준으로, 화면 정의를 단계의 대상·기대결과로 쓴다.
 - 4단계에서 작업 항목마다 `테스트 설계 점검`(입력의 누락·형식·타입·경계값, 오류 우선순위, 시간 기준, 실패 시 상태, 동시성·영속성, 바뀌지 않아야 할 동작, 이스케이프·권한, 상태를 공유하는 테스트의 격리)으로 해당하는 테스트 사례를 구체적인 값과 함께 넣는다. 운영 중인 서비스에 배포되며 저장 데이터·저장 방식·시작 과정·공개 계약이 바뀌면 `운영 점검`(롤백 판단 기준, 이전 버전이 새 데이터로 도는지, 배포 직후 스모크 확인, 지켜볼 로그·지표)을 `7. 리스크 및 고려사항`에 더한다. `workflow-plan-review`도 같은 관점으로 점검한다.
-  - 1.23.0까지는 engineering 플러그인이 설치되어 있으면 그 skill(`testing-strategy`·`architecture`·`deploy-checklist`·`system-design`)을 불렀다. 켬·끔 비교에서 효과는 테스트 설계에서만 났고 설계 결론은 바뀌지 않아, 그 관점을 커맨드 안에 넣고 호출을 없앴다. (`ai-work/tests/261203_plan_engineering_compare.md`)
-
 ## 설계안 비교
 
 - 구현 방법이 갈리는 계획이면 `workflow-plan`이 서로 다른 전제(최소 변경 / 구조 개선 / 다른 축)로 설계안 2~3개를 만든다. 범위가 넓으면 Plan agent를 동시에 실행해 만든다.
