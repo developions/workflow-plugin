@@ -41,7 +41,7 @@
 ```
 
 - 브라우저가 처음 필요할 때 Playwright MCP가 `npx`로 내려받으므로 Node.js가 있어야 한다. (`npx`는 Node.js를 쓰는 환경에서 패키지를 내려받아 실행하는 명령으로, Node.js를 설치하면 함께 설치된다)
-- 설치 후 idle timeout 권장 설정은 아래 `문서 언어` 절의 `workflow-usecase-do` 항목을 본다.
+- 권장: `~/.claude/settings.json`에 `"env": { "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": "120000" }`. Playwright MCP의 `browser_press_key`는 Enter가 아닌 키로 확인 창(alert·confirm)이 뜨면 응답하지 않는데, 기본 idle timeout(30분)이 지나야 Claude Code가 포기한다. (실측 1건: UC 하나가 33분) 모든 MCP 도구에 적용되므로 오래 조용히 도는 MCP 도구를 쓰면 값을 그보다 길게 잡는다.
 
 **engineering 플러그인** — Anthropic `knowledge-work-plugins` marketplace에 있다.
 
@@ -91,8 +91,6 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
 - 다른 문서가 이름으로 가리키는 장·이름표는 정의한 곳에 한글 이름을 괄호로 함께 둔다. (예: `**Editing the plan** (\`계획서 고치기\`)`) 다른 문서의 이름표를 가리킬 때는 그 문서에 있는 이름을 그대로 쓴다.
 - frontmatter의 `description`·`argument-hint`는 `/` 메뉴에 보이므로 한국어로 둔다.
 - 커맨드 문서는 실행하는 내내 모든 턴의 입력에 들어간다. 드물게만 쓰는 분기(다른 브랜치의 계획서 찾기, 예전 형식 올리기, 추가 지시 반영, 이전 실행 정리, 병렬 그룹, `코드 정리 및 리뷰` Phase, 로드맵 업무)는 `references/<커맨드>/`로 빼고, 본문에는 "언제 그 파일을 읽는지"만 남긴다. 빼낸 파일은 그 분기에 들어설 때만 Read로 읽는다. (1.22.0: `workflow-do` 124KB → 약 75KB. 첫 턴 지시문 적재 83.0K → 66.7K 토큰. 분리한 문서를 그 분기에서만 읽는 것을 E2E로 확인했다)
-- `workflow-usecase-do`는 Playwright MCP가 설치되어 있어야 한다.
-  - 권장: `~/.claude/settings.json`에 `"env": { "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": "120000" }`. Playwright MCP의 `browser_press_key`는 Enter가 아닌 키로 확인 창(alert·confirm)이 뜨면 응답하지 않는데, 기본 idle timeout(30분)이 지나야 Claude Code가 포기한다. (실측 1건: UC 하나가 33분) 모든 MCP 도구에 적용되므로 오래 조용히 도는 MCP 도구를 쓰면 값을 그보다 길게 잡는다.
 - 파일·브랜치·git 상태를 바꾸는 커맨드는 `/`로 직접 입력했을 때만 실행된다. (`disable-model-invocation: true` — Claude가 대화 맥락만 보고 스스로 실행하지 않는다) 예외는 두 가지다.
   - `workflow-status`: 읽기 전용이라 Claude가 부를 수 있게 열어 두었다. "어디까지 했지?", "다음에 뭐 하면 돼?"처럼 진행 상황을 말로 물으면 Claude가 이 커맨드로 답한다.
   - skill 네 개(`db-design`, `api-design`, `ui-design`, `codex-review`): 커맨드가 Skill 도구로 불러야 하므로 열어 두었다. (아래 `skill` 참고)
