@@ -31,7 +31,6 @@
 | 대상 | 필요한 곳 | 없으면 |
 |---|---|---|
 | Playwright 플러그인 (Playwright MCP) | `workflow-usecase-do` (usecase 실행) | usecase를 실행할 수 없다. 나머지 커맨드는 그대로 쓴다 |
-| engineering 플러그인 | `workflow-plan`의 설계안 비교·테스트 설계·롤백 기준 점검 | 그 점검 관점 없이 그대로 진행한다 |
 | Codex CLI | `workflow-plan-review`의 Codex 교차 리뷰 | 묻지 않고 건너뛴다 |
 
 **Playwright 플러그인** — Anthropic 공식 marketplace(`claude-plugins-official`)에 있다. 이 marketplace는 기본으로 등록되어 있다.
@@ -43,13 +42,6 @@
 - 브라우저가 처음 필요할 때 Playwright MCP가 `npx`로 내려받으므로 Node.js가 있어야 한다. (`npx`는 Node.js를 쓰는 환경에서 패키지를 내려받아 실행하는 명령으로, Node.js를 설치하면 함께 설치된다)
 - 권장: `~/.claude/settings.json`에 `"env": { "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": "120000" }`. Playwright MCP의 `browser_press_key`는 Enter가 아닌 키로 확인 창(alert·confirm)이 뜨면 응답하지 않는데, 기본 idle timeout(30분)이 지나야 Claude Code가 포기한다. (실측 1건: UC 하나가 33분) 모든 MCP 도구에 적용되므로 오래 조용히 도는 MCP 도구를 쓰면 값을 그보다 길게 잡는다.
 
-**engineering 플러그인** — Anthropic `knowledge-work-plugins` marketplace에 있다.
-
-```
-/plugin marketplace add anthropics/knowledge-work-plugins
-/plugin install engineering@knowledge-work-plugins
-```
-
 **Codex CLI** — Claude Code 플러그인이 아니라 별도 명령이다. 설치하고 로그인해 두면 `workflow-plan-review`가 찾아 쓴다. (자세한 동작은 아래 `Codex 교차 리뷰` 참고)
 
 ```
@@ -57,8 +49,7 @@ npm install -g @openai/codex
 codex login
 ```
 
-- 플러그인을 설치한 뒤에는 Claude Code를 재시작하거나 `/reload-plugins`를 실행한다. 팀 프로젝트에 함께 넣으려면 위 `.claude/settings.json` 예시처럼 `extraKnownMarketplaces`(`knowledge-work-plugins`: `anthropics/knowledge-work-plugins`)와 `enabledPlugins`(`playwright@claude-plugins-official`, `engineering@knowledge-work-plugins`)에 더한다.
-
+- 플러그인을 설치한 뒤에는 Claude Code를 재시작하거나 `/reload-plugins`를 실행한다. 팀 프로젝트에 함께 넣으려면 위 `.claude/settings.json` 예시의 `enabledPlugins`에 `"playwright@claude-plugins-official": true`를 더한다.
 ## 버전 올리기 (GitHub로 배포할 때)
 
 GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspace-workflow/workflow/<버전>/`에 **버전별로 복사**된다. 버전 번호가 같으면 파일을 고쳐 push하고 marketplace를 업데이트해도 설치본이 바뀌지 않는다. (`/plugin update`가 `already at the latest version`이라고 나온다)
@@ -392,8 +383,7 @@ URL·서버 기동·로그인 절차·계정은 usecase 문서에 쓰지 않고 
 - 설계안을 고른 뒤 그 안만 구체화하고, 그 과정에서 나온 질문을 계획서를 쓰기 전에 모두 확인한다.
 - 기존 기능의 동작을 바꾸면 `1. 요구사항` 아래 `현재 동작 → 변경 후 동작` 표를 코드 근거와 함께 쓰고, 바뀌는 코드의 호출부와 옛 동작을 검증하는 기존 테스트를 찾아 영향 범위·작업항목·완료 기준에 넣는다. `workflow-plan-review`도 이것을 점검한다.
 - DB·API·화면이 바뀌면 `workflow:db-design`·`workflow:api-design`·`workflow:ui-design` skill로 정의를 만들어 `4. 영향 범위` 아래 `### DB 변경`·`### API 변경`·`### 화면 변경`에 쓴다. `workflow-plan-review`는 같은 skill의 점검 기준으로 이 정의를 점검하고, `workflow-do`는 구현 기준으로 삼아 구현 결과를 대조하며, `workflow-usecase-plan`은 API 정의를 `network` 검증 기준으로, 화면 정의를 단계의 대상·기대결과로 쓴다.
-- engineering plugin이 설치되어 있으면 필요한 단계에서 `system-design`·`architecture`·`testing-strategy`·`deploy-checklist` skill의 점검 관점을 가져와 쓴다. 설치되어 있지 않으면 그대로 진행한다. DB·API 정의는 `db-design`·`api-design`이 맡고, engineering skill은 설계안 비교(`system-design`·`architecture`), 테스트 설계(`testing-strategy`), 배포·운영 관점의 롤백 기준(`deploy-checklist`)에만 쓴다. engineering skill은 두 skill 안에서 부르지 않는다.
-
+- 4단계에서 작업 항목마다 `테스트 설계 점검`(입력의 누락·형식·타입·경계값, 오류 우선순위, 시간 기준, 실패 시 상태, 동시성·영속성, 바뀌지 않아야 할 동작, 이스케이프·권한, 상태를 공유하는 테스트의 격리)으로 해당하는 테스트 사례를 구체적인 값과 함께 넣는다. 운영 중인 서비스에 배포되며 저장 데이터·저장 방식·시작 과정·공개 계약이 바뀌면 `운영 점검`(롤백 판단 기준, 이전 버전이 새 데이터로 도는지, 배포 직후 스모크 확인, 지켜볼 로그·지표)을 `7. 리스크 및 고려사항`에 더한다. `workflow-plan-review`도 같은 관점으로 점검한다.
 ## 설계안 비교
 
 - 구현 방법이 갈리는 계획이면 `workflow-plan`이 서로 다른 전제(최소 변경 / 구조 개선 / 다른 축)로 설계안 2~3개를 만든다. 범위가 넓으면 Plan agent를 동시에 실행해 만든다.
