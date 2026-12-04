@@ -65,7 +65,7 @@ fi
 # 세션 기록에서 이번 실행분만 시간 분석하려고 실행 전 줄 수를 남긴다
 sid=$(cat "$sidf")
 tr_file() { find "$HOME/.claude/projects" -maxdepth 2 -name "$sid.jsonl" 2>/dev/null | head -1; }
-tf=$(tr_file); pre_lines=0; [ -n "$tf" ] && pre_lines=$(wc -l < "$tf")
+tf=$(tr_file); pre_lines=0; [ -n "$tf" ] && pre_lines=$(wc -l < "$tf" | tr -d ' ')
 
 cd "$d"
 t0=$SECONDS
@@ -109,7 +109,7 @@ has() { git cat-file -e "$1:$2" 2>/dev/null && echo 있음 || echo 없음; }
   echo "미커밋 변경:"; git status --short
   echo "git log (모든 브랜치):"; git log --oneline --all --graph -12
   tf=$(tr_file)
-  if [ -n "$tf" ]; then echo "---- 시간 분석 (세션 기록 $pre_lines줄 뒤) ----"; node "$root/tools/flow-test/timing.js" "$(cygpath -w "$tf")" "$pre_lines"; fi
+  if [ -n "$tf" ]; then echo "---- 시간 분석 (세션 기록 ${pre_lines}줄 뒤) ----"; node "$root/tools/flow-test/timing.js" "$(cygpath -w "$tf")" "$pre_lines"; fi
 } > "$out/$name.txt" 2>&1
 
 echo "$name 끝 → $(cygpath -w "$out/$name.txt" 2>/dev/null || echo "$out/$name.txt")"

@@ -68,4 +68,4 @@ for s in "$@"; do
   if [ "$running" -ge "$jobs" ]; then wait -n || fail=$((fail + 1)); running=$((running - 1)); fi
 done
 while [ "$running" -gt 0 ]; do wait -n || fail=$((fail + 1)); running=$((running - 1)); done
-[ "$fail" -eq 0 ] || { echo "실패 $fail개 (out/의 출력 파일을 본다)" >&2; exit 1; }
+[ "$fail" -eq 0 ] || { echo "실패 ${fail}개 (out/의 출력 파일을 본다)" >&2; exit 1; }

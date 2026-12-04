@@ -288,4 +288,4 @@ c "docs: 마감일 요구사항"
 n=$(git rev-list --count HEAD)
 [ "$n" = 13 ] || { echo "커밋 수가 13이 아니다: $n" >&2; exit 1; }
 node --test > /dev/null 2>&1 || { echo "샘플 테스트 실패" >&2; node --test; exit 1; }
-echo "만듦: $d (커밋 $n개, 테스트 통과)"
+echo "만듦: $d (커밋 ${n}개, 테스트 통과)"

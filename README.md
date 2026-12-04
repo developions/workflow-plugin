@@ -193,8 +193,9 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
 - `run-bash.ps1`과 그 시험 `tools/run-bash-test/test.ps1`은 PowerShell 5.1이 한글을 읽도록 UTF-8 BOM으로 저장한다. 래퍼를 고치면 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-bash-test/test.ps1`로 확인한다. (정상 실행, 인자·종료 코드, 한글 출력·인자, PortableGit 배치, `System32`·`WindowsApps` 제외, 못 찾음)
 - `.sh` 파일은 `.gitattributes`로 LF로 고정한다. (CRLF로 받으면 bash에서 깨진다)
 - 스크립트는 macOS 기본 도구에서도 돌아야 한다. macOS의 `/bin/bash`는 3.2이고 awk·grep·sed는 BSD판이며 `timeout` 명령이 없다.
-  - bash: `mapfile`·`readarray`, 연관 배열(`declare -A`), `${var,,}`·`${var^^}`, `|&`를 쓰지 않는다. `set -u`에서 빈 배열을 `"${arr[@]}"`로 펼치면 3.2는 오류를 낸다.
+  - bash: `mapfile`·`readarray`, 연관 배열(`declare -A`), `${var,,}`·`${var^^}`, `|&`를 쓰지 않는다. `set -u`에서 빈 배열을 `"${arr[@]}"`로 펼치면 3.2는 오류를 낸다. 변수 바로 뒤에 한글을 붙일 때는 `${cnt}개`처럼 중괄호로 감싼다. (`$cnt개`는 UTF-8 환경의 macOS bash 3.2가 `cnt개`를 변수 이름으로 읽는다. `LC_ALL=C`를 둔 스크립트는 괜찮지만 감싸 두는 편이 안전하다)
   - awk: POSIX 문법만 쓴다. (`gensub`·`asort`·`IGNORECASE`, 정규식의 `\s`·`{n}` 같은 gawk 확장 금지. `-v BINMODE=3`은 다른 awk에서 그냥 변수라 괜찮다)
+  - 명령 출력: macOS `wc -l`은 숫자 앞에 공백을 붙이므로 문자열로 비교할 때는 `| tr -d ' '`를 붙인다.
   - 명령 옵션: `sed -i`(BSD는 `-i ''`), `date -d`, `readlink -f`, `grep -P`, `stat -c`를 쓰지 않는다. `timeout`은 있을 때만 쓰고 없으면 대신할 방법을 둔다. (codex-review `run.sh`의 bash 타이머)
 - **스크립트 CI** (`.github/workflows/scripts-test.yml`): 스크립트·템플릿·시험을 바꿔 push하면 Ubuntu·macOS·Windows에서 `plan-mark`·`plan-progress`·init 템플릿·codex-review 시험을 돌린다. (Windows는 `run-bash.ps1` 시험도) macOS는 Homebrew 도구가 있어도 `/bin/bash`와 `/usr/bin`의 awk·grep·sed를 PATH 앞에 두고 돌린다.
 - codex-review `run.sh`를 고치면 `bash tools/codex-test/test-run.sh`로 확인한다. (가짜 codex로 성공·형식 오류·인증 실패·사용량 한도·시간 초과·모델 재실행, `WORKFLOW_CODEX_TIMER=builtin`으로 bash 타이머)

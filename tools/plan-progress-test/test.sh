@@ -180,7 +180,7 @@ cmp -s "$tmp/rules.md" "$tmp/rules2.md" && ok "--rules: 표시 줄이 없으면 
 
 plan | awk '{ print } /^`\[/ { print ""; print "<!-- 규칙 블록 -->" }' | sed 's/$/\r/' > "$tmp/rules_crlf.md"
 bash "$pp" --rules "$tmp/rules_crlf.md" > /dev/null
-[ "$(grep -c $'\r$' "$tmp/rules_crlf.md")" = "$(wc -l < "$tmp/rules_crlf.md")" ] && ok "--rules: CRLF 파일은 넣은 줄도 CRLF" || bad "--rules: CRLF 파일에 LF 줄이 섞임"
+[ "$(grep -c $'\r$' "$tmp/rules_crlf.md")" = "$(wc -l < "$tmp/rules_crlf.md" | tr -d ' ')" ] && ok "--rules: CRLF 파일은 넣은 줄도 CRLF" || bad "--rules: CRLF 파일에 LF 줄이 섞임"
 
 printf '# 로드맵\n\n| 항목 | 내용 |\n|------|------|\n| 작업상태 | 대기 |\n\n<!-- 규칙 블록 -->\n\n## 1. 요구사항\n\n## 2. 업무 목록\n| # | 업무 |\n' > "$tmp/README.md"
 out=$(bash "$pp" --rules "$tmp/README.md"); rc=$?
