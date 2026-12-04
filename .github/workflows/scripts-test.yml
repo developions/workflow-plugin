@@ -1,0 +1,72 @@
+# 플러그인 스크립트(plan-progress.sh, plan-mark.sh, codex-review의 run.sh, init 템플릿)를 세 OS에서 시험한다.
+# macOS는 기본 도구(/bin/bash 3.2, BSD awk·grep·sed)를 PATH 앞에 둔다. 러너에 Homebrew bash·gawk가 있어도 쓰는 사람의 기본 환경으로 확인하기 위해서다.
+name: scripts-test
+
+on:
+  push:
+    paths:
+      - 'plugins/workflow/scripts/**'
+      - 'plugins/workflow/skills/codex-review/**'
+      - 'plugins/workflow/templates/**'
+      - 'tools/plan-mark-test/**'
+      - 'tools/plan-progress-test/**'
+      - 'tools/init-test/test-templates.sh'
+      - 'tools/codex-test/**'
+      - 'tools/run-bash-test/**'
+      - 'tools/ci-run.sh'
+      - '.github/workflows/scripts-test.yml'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: macOS 기본 도구를 PATH 앞에 둔다
+        if: runner.os == 'macOS'
+        run: |
+          d="$RUNNER_TEMP/macos-default"
+          mkdir -p "$d"
+          ln -s /bin/bash "$d/bash"
+          for c in awk grep sed; do ln -s "/usr/bin/$c" "$d/$c"; done
+          echo "$d" >> "$GITHUB_PATH"
+
+      - name: 도구 버전
+        run: |
+          command -v bash awk grep sed
+          bash -c 'echo "bash $BASH_VERSION"'
+          awk --version 2>/dev/null | head -1 || awk -W version 2>/dev/null | head -1 || true
+          grep --version | head -1
+          command -v timeout gtimeout || echo "timeout·gtimeout 없음 (codex-review는 bash 타이머를 쓴다)"
+
+      - name: plan-mark.sh
+        run: bash tools/ci-run.sh tools/plan-mark-test/test.sh
+
+      - name: plan-progress.sh
+        if: success() || failure()
+        run: bash tools/ci-run.sh tools/plan-progress-test/test.sh
+
+      - name: init 템플릿
+        if: success() || failure()
+        run: bash tools/ci-run.sh tools/init-test/test-templates.sh
+
+      - name: codex-review run.sh
+        if: success() || failure()
+        run: bash tools/ci-run.sh tools/codex-test/test-run.sh
+
+      - name: run-bash.ps1 (Windows)
+        if: runner.os == 'Windows' && (success() || failure())
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-bash-test/test.ps1

@@ -19,7 +19,7 @@ for n in $names; do
   f="$tpl/$n.md"
   [ -f "$f" ] || { bad "$n.md 없음"; continue; }
   lines=$(wc -l < "$f" | tr -d ' ')
-  [ "$lines" -le 100 ] && ok "$n.md 100줄 이내 ($lines)" || bad "$n.md $lines줄"
+  [ "$lines" -le 100 ] && ok "$n.md 100줄 이내 ($lines)" || bad "$n.md ${lines}줄"
   if grep -q $'\r' "$f"; then bad "$n.md에 CR이 있음 (LF로 둔다)"; else ok "$n.md LF"; fi
   # 표시 줄 위치: frontmatter가 있으면 닫는 --- 바로 다음, 없으면 첫 줄
   if [ "$(head -1 "$f")" = "---" ]; then
@@ -38,7 +38,7 @@ for n in $names; do
   prefix=$(echo "$n" | tr 'a-z' 'A-Z')
   cnt=$(grep -cE '^- \*\*[A-Z0-9]+-[0-9]{3}\*\*' "$f")
   own=$(grep -cE "^- \*\*$prefix-[0-9]{3}\*\*" "$f")
-  [ "$cnt" -gt 0 ] && [ "$cnt" = "$own" ] && ok "$n.md 규칙 $cnt개, ID 접두어 $prefix" || bad "$n.md 규칙 ID 접두어가 다름 (전체 $cnt, $prefix $own)"
+  [ "$cnt" -gt 0 ] && [ "$cnt" = "$own" ] && ok "$n.md 규칙 ${cnt}개, ID 접두어 $prefix" || bad "$n.md 규칙 ID 접두어가 다름 (전체 $cnt, $prefix $own)"
 done
 dups=$(cat "$tpl"/*.md | grep -oE '^- \*\*[A-Z0-9]+-[0-9]{3}\*\*' | sort | uniq -d)
 [ -z "$dups" ] && ok "규칙 ID 중복 없음" || bad "규칙 ID 중복: $dups"
