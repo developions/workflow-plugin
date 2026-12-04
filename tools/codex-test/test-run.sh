@@ -17,7 +17,8 @@ for a in "$@"; do
   [ "$prev" = "-m" ] && model=$a
   prev=$a
 done
-cat > /dev/null   # 표준 입력의 프롬프트를 읽어 버린다
+prompt=$(cat)   # 표준 입력의 프롬프트를 읽는다. 비었으면 실제 Codex처럼 실패한다 (타이머가 입력을 끊지 않는지 본다)
+[ -n "$prompt" ] || { echo "ERROR: empty prompt on stdin" >&2; exit 1; }
 # 실제 Codex처럼 머리에 제공자·모델을 찍는다. (-m이 없으면 설정의 기본 모델)
 printf -- '--------\nmodel: %s\nprovider: openai\n--------\n' "${model:-fake-default}"
 echo "user prompt echo: secret-file-content"   # 원래 출력에 파일 내용이 섞이는 상황
@@ -62,6 +63,13 @@ go autherr; check "인증 실패" 1 '^FAIL [0-9]+ codex 실행 실패\(종료 �
 go limit;   check "사용량 한도 → 짧은 사유" 1 '^FAIL [0-9]+ 사용량 한도 \(다시 가능: Nov 27th, 2026 3:04 AM\)$'
 [[ "$out" != *http* ]] && ok "사유에 URL 없음" || bad "사유에 URL이 남음: $out"
 go slow WORKFLOW_CODEX_TIMEOUT=1; check "시간 초과" 12 '^FAIL [0-9]+ 시간 초과\(1초\)$'; gone "시간 초과"
+# timeout·gtimeout이 없을 때(macOS 기본) 쓰는 bash 타이머
+go ok WORKFLOW_CODEX_TIMER=builtin; check "bash 타이머: 성공 (프롬프트 전달)" 0 '^OK .+findings\.json 2 [0-9]+ openai/gpt-6\.2-astra$'
+go autherr WORKFLOW_CODEX_TIMER=builtin; check "bash 타이머: 실패 종료 코드 전달" 1 '^FAIL [0-9]+ codex 실행 실패\(종료 코드 1: 401 Unauthorized\)$'
+go slow WORKFLOW_CODEX_TIMEOUT=1 WORKFLOW_CODEX_TIMER=builtin; check "bash 타이머: 시간 초과" 12 '^FAIL [0-9]+ 시간 초과\(1초\)$'; gone "bash 타이머 시간 초과"
+sec=$(echo "$out" | awk '{print $2}')
+[ "${sec:-9}" -le 3 ] && ok "bash 타이머: 제한 시간에 끊음 (${sec}초)" || bad "bash 타이머: 늦게 끊음 (${sec}초, 가짜 codex는 5초)"
+
 go model;   check "모델 사용 불가 → 기본 모델로 재실행" 0 '^OK .+ 0 [0-9]+ openai/fake-default$'
 go model WORKFLOW_CODEX_MODEL=pinned-model; check "고정 모델 사용 불가 → 다시 하지 않음" 1 '^FAIL [0-9]+ codex 실행 실패'; gone "고정 모델"
 go ok WORKFLOW_CODEX_MODEL=pinned-model; check "고정 모델 성공" 0 '^OK .+ openai/pinned-model$'

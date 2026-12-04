@@ -12,6 +12,7 @@
 #            WORKFLOW_CODEX_MODEL(없으면 gpt-6.2-astra이고, 계정에서 못 쓰면 Codex 기본 모델로 한 번 다시 한다.
 #              값을 지정하면 그 모델로 고정하고 다른 모델로 바꿔 다시 하지 않는다. 빈 값이면 Codex 설정의 기본 모델),
 #            WORKFLOW_CODEX_EFFORT(기본 high), WORKFLOW_CODEX_TIMEOUT(초, 기본 480)
+#            WORKFLOW_CODEX_TIMER(시험용. builtin이면 timeout 명령이 있어도 bash 타이머를 쓴다. tools/codex-test가 쓴다)
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -51,16 +52,59 @@ tpl=${tpl//'{{PLAN}}'/$plan}
 tpl=${tpl//'{{PLUGIN}}'/$(native "$plugin")}
 printf '%s\n' "$tpl" > "$prompt"
 
-timer=()
-if command -v timeout >/dev/null 2>&1; then timer=(timeout "$limit")
-elif command -v gtimeout >/dev/null 2>&1; then timer=(gtimeout "$limit")
+# 시간 제한: timeout(GNU coreutils, Linux·Git Bash) → gtimeout(Homebrew coreutils) → 둘 다 없으면(macOS 기본) bash 타이머.
+if [ "${WORKFLOW_CODEX_TIMER:-}" = builtin ]; then timer=builtin
+elif command -v timeout >/dev/null 2>&1; then timer=timeout
+elif command -v gtimeout >/dev/null 2>&1; then timer=gtimeout
+else timer=builtin
 fi
+
+# 자식 프로세스까지 신호를 보낸다. (npm으로 설치한 codex는 node가 실제 실행 파일을 띄운다)
+# 자식을 먼저 보낸다. 부모가 먼저 끝나면 자식의 부모가 바뀌어 -P로 찾지 못한다.
+kill_tree() {
+  if command -v pkill >/dev/null 2>&1; then pkill "-$1" -P "$2" 2>/dev/null; fi
+  kill "-$1" "$2" 2>/dev/null
+}
+
+# timeout 명령 대신 쓰는 타이머: $limit초가 지나면 TERM을 보내고, 5초 뒤에도 살아 있으면 KILL을 보낸 뒤 124로 끝낸다. (timeout과 같은 값)
+# 감시는 1초마다 확인하므로 명령이 먼저 끝나면 곧 스스로 끝나고 남는 프로세스가 없다.
+# 백그라운드 명령의 표준 입력은 /dev/null이 되므로 `0<&0`으로 받은 입력(프롬프트)을 그대로 넘긴다.
+with_limit() {
+  local flag="$work/timed-out" pid w rc
+  rm -f "$flag"
+  "$@" 0<&0 &
+  pid=$!
+  (
+    i=0
+    while kill -0 "$pid" 2>/dev/null; do
+      if [ "$i" -ge "$limit" ]; then
+        : > "$flag"
+        kill_tree TERM "$pid"
+        for j in 1 2 3 4 5; do kill -0 "$pid" 2>/dev/null || exit 0; sleep 1; done
+        kill_tree KILL "$pid"
+        exit 0
+      fi
+      sleep 1; i=$((i + 1))
+    done
+  ) &
+  w=$!
+  wait "$pid"; rc=$?
+  wait "$w" 2>/dev/null
+  if [ -e "$flag" ]; then rm -f "$flag"; return 124; fi
+  return "$rc"
+}
 
 run_codex() {
   rm -f "$out"
-  ${timer[@]+"${timer[@]}"} codex exec -C "$(native "$repo")" -s read-only --skip-git-repo-check --ephemeral \
+  local cmd
+  cmd=(codex exec -C "$(native "$repo")" -s read-only --skip-git-repo-check --ephemeral \
     -c model_reasoning_effort="$effort" "$@" \
-    --output-schema "$(native "$here/findings.schema.json")" -o "$(native "$out")" - < "$prompt" >> "$log" 2>&1
+    --output-schema "$(native "$here/findings.schema.json")" -o "$(native "$out")" -)
+  if [ "$timer" = builtin ]; then
+    with_limit "${cmd[@]}" < "$prompt" >> "$log" 2>&1
+  else
+    "$timer" "$limit" "${cmd[@]}" < "$prompt" >> "$log" 2>&1
+  fi
 }
 
 start=$(date +%s)
