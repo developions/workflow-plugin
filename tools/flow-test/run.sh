@@ -61,7 +61,7 @@ fi
 cd "$d"
 t0=$SECONDS
 claude -p "${sess[@]}" --plugin-dir "$root/plugins/workflow" \
-  --settings '{"enabledPlugins":{"workflow@workspace-workflow":false}}' \
+  --settings '{"enabledPlugins":{"workflow@workflow-tools":false}}' \
   --permission-mode acceptEdits \
   --allowedTools "Bash PowerShell Read Write Edit Glob Grep Skill Agent TodoWrite mcp__plugin_playwright_playwright" \
   --output-format stream-json --verbose "$prompt" > "$out/$name.jsonl" 2> "$out/$name.err" &

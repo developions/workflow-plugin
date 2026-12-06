@@ -52,7 +52,7 @@ $ARGUMENTS
 ### 1. Preparation
 1. If this is not a git repository (`git rev-parse --show-toplevel` fails), stop. Say that git is used for copy comparison and commits. (M-04) All later paths are relative to the repository root.
 2. Note the current branch (`git branch --show-current`), the default branch (`git symbolic-ref --short refs/remotes/origin/HEAD` with `origin/` removed; if that is missing, the first that exists among local branches in the order `main` → `master` → `develop`; if `develop` exists, it is also a default branch; the same criterion as the other workflow commands), and the uncommitted changes of the target files (CLAUDE.md, `.claude/rules/workflow/`, the record file) (`git status --short -- <경로...>`).
-3. If the record file exists, read it. Stacks in `stacks.off` are not asked about even if detected this time. (M-19) If the record file's `version` is higher than the current plugin version (`version` in `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`), change no files, report `플러그인 업데이트 필요 — /plugin marketplace update workspace-workflow`, and end.
+3. If the record file exists, read it. Stacks in `stacks.off` are not asked about even if detected this time. (M-19) If the record file's `version` is higher than the current plugin version (`version` in `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`), change no files, report `플러그인 업데이트 필요 — /plugin marketplace update workflow-tools`, and end.
 
 ### 2. Detection
 Detect only by the rules below. Running twice in the same repository must give the same result. Keep a `path:line` for each piece of evidence, for use in the preview.

@@ -20,6 +20,13 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 
 ---
 
+## [1.24.2] - 2026-12-06
+
+### 변경
+- marketplace 이름을 `workspace-workflow`에서 `workflow-tools`로 바꿨다. 설치 이름은 `workflow@workflow-tools`다. 이전 이름으로 설치했다면 `/plugin uninstall workflow@workspace-workflow`, `/plugin marketplace remove workspace-workflow` 후 `/plugin marketplace add developions/workflow-plugin`, `/plugin install workflow@workflow-tools`로 다시 설치한다. 프로젝트 `.claude/settings.json`의 `extraKnownMarketplaces`·`enabledPlugins` 키도 새 이름으로 고친다.
+
+---
+
 ## [1.24.1] - 2026-12-04
 
 ### 수정

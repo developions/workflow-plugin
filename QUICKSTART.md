@@ -39,7 +39,7 @@ Windows에서 Git Bash가 없을 때 달라지는 것:
 
 ```
 /plugin marketplace add developions/workflow-plugin
-/plugin install workflow@workspace-workflow
+/plugin install workflow@workflow-tools
 /reload-plugins
 ```
 
@@ -52,9 +52,9 @@ Windows에서 Git Bash가 없을 때 달라지는 것:
 ```json
 {
   "extraKnownMarketplaces": {
-    "workspace-workflow": { "source": { "source": "github", "repo": "developions/workflow-plugin" } }
+    "workflow-tools": { "source": { "source": "github", "repo": "developions/workflow-plugin" } }
   },
-  "enabledPlugins": { "workflow@workspace-workflow": true },
+  "enabledPlugins": { "workflow@workflow-tools": true },
   "permissions": {
     "allow": ["Bash(git add:*)", "Bash(git commit:*)"]
   }
@@ -155,7 +155,7 @@ DB·API·화면이 함께 바뀌는 등 범위가 크면 ①의 완료 보고가
 | 상황 | 할 일 |
 |------|-------|
 | `/workflow:`를 입력해도 커맨드가 안 보인다 | `/reload-plugins` 또는 Claude Code 재시작. 그래도 없으면 `/plugin`에서 `workflow`가 설치·사용 상태인지 확인 |
-| 새 버전을 받고 싶다 | `/plugin marketplace update workspace-workflow` → `/reload-plugins`. 결과에 `1 plugin bumped`가 없으면 `/plugin update workflow@workspace-workflow`도 실행한다. 받은 버전은 `~/.claude/plugins/cache/workspace-workflow/workflow/` 아래 폴더 이름으로 확인한다. 무엇이 바뀌었는지는 [CHANGELOG](CHANGELOG.md) |
+| 새 버전을 받고 싶다 | `/plugin marketplace update workflow-tools` → `/reload-plugins`. 결과에 `1 plugin bumped`가 없으면 `/plugin update workflow@workflow-tools`도 실행한다. 받은 버전은 `~/.claude/plugins/cache/workflow-tools/workflow/` 아래 폴더 이름으로 확인한다. 무엇이 바뀌었는지는 [CHANGELOG](CHANGELOG.md) |
 | 작업이 중간에 끊겼다 | 같은 커맨드를 다시 실행한다. 계획서의 `[~]` 항목부터 이어서 할지 묻는다 |
 | 어디까지 했는지 모르겠다 | `/workflow:workflow-status` |
 | `git add`·`git commit` 승인을 계속 묻는다 | 2장의 `permissions` 설정을 프로젝트에 넣는다 |

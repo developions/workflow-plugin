@@ -37,7 +37,7 @@ for s in "$@"; do
 done
 
 opts=(--plugin-dir "$plugin_dir"
-      --settings '{"enabledPlugins":{"workflow@workspace-workflow":false}}'
+      --settings '{"enabledPlugins":{"workflow@workflow-tools":false}}'
       --permission-mode acceptEdits
       --allowedTools "Bash PowerShell Read Write Edit Glob Grep")
 

@@ -47,7 +47,7 @@ root=$(winpath "$(dirname "$0")/../..")
 plugin=${FLOW_PLUGIN_DIR:+$(winpath "$FLOW_PLUGIN_DIR")}; plugin=${plugin:-$root/plugins/workflow}
 d="$base/fixtures/s7-todo-init"
 # 설치본 workflow는 끄고(--plugin-dir 사본을 씀) FLOW_DISABLE_PLUGINS의 플러그인도 끈다
-enabled='"workflow@workspace-workflow":false'
+enabled='"workflow@workflow-tools":false'
 for p in ${FLOW_DISABLE_PLUGINS:-}; do enabled="$enabled,\"$p\":false"; done
 [ -f "$d/.wf-fixture" ] || { echo "샘플 없음: $d (init-fixture.sh로 먼저 만든다)" >&2; exit 1; }
 out="$base/out"; mkdir -p "$out"

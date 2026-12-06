@@ -9,20 +9,21 @@
 
 ```
 /plugin marketplace add developions/workflow-plugin
-/plugin install workflow@workspace-workflow
+/plugin install workflow@workflow-tools
 ```
 
 - 설치 후 Claude Code를 재시작하거나 `/reload-plugins`를 실행한다.
-- `@` 뒤는 저장소 이름이 아니라 `.claude-plugin/marketplace.json`의 `name`(`workspace-workflow`)이다.
+- 1.24.2 전에는 marketplace 이름이 `workspace-workflow`였다. 그 이름으로 설치했다면 `/plugin uninstall workflow@workspace-workflow`, `/plugin marketplace remove workspace-workflow` 후 위 명령으로 다시 설치한다.
+- `@` 뒤는 저장소 이름이 아니라 `.claude-plugin/marketplace.json`의 `name`(`workflow-tools`)이다.
 - 저장소를 내려받아 고치면서 쓸 때는 로컬 경로로 추가할 수도 있다: `/plugin marketplace add <저장소 경로>`. 로컬 경로로 추가한 marketplace의 플러그인은 복사되지 않고 그 디렉토리에서 바로 로드된다. 파일을 고친 뒤에는 재시작이나 `/reload-plugins`만 하면 된다.
 - 팀 프로젝트에서 자동으로 설치되게 하려면 그 프로젝트의 `.claude/settings.json`에 넣는다.
 
   ```json
   {
     "extraKnownMarketplaces": {
-      "workspace-workflow": { "source": { "source": "github", "repo": "developions/workflow-plugin" } }
+      "workflow-tools": { "source": { "source": "github", "repo": "developions/workflow-plugin" } }
     },
-    "enabledPlugins": { "workflow@workspace-workflow": true }
+    "enabledPlugins": { "workflow@workflow-tools": true }
   }
   ```
 
@@ -53,7 +54,7 @@ codex login
 
 ## 버전 올리기 (GitHub로 배포할 때)
 
-GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspace-workflow/workflow/<버전>/`에 **버전별로 복사**된다. 버전 번호가 같으면 파일을 고쳐 push하고 marketplace를 업데이트해도 설치본이 바뀌지 않는다. (`/plugin update`가 `already at the latest version`이라고 나온다)
+GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workflow-tools/workflow/<버전>/`에 **버전별로 복사**된다. 버전 번호가 같으면 파일을 고쳐 push하고 marketplace를 업데이트해도 설치본이 바뀌지 않는다. (`/plugin update`가 `already at the latest version`이라고 나온다)
 
 고친 내용을 배포할 때마다:
 
@@ -66,11 +67,11 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workspa
 2. 커밋하고 GitHub `main`에 push한다. (버전을 올린 커밋이 push되어 있어야 한다)
 3. 쓰는 쪽에서 받는다.
    ```
-   /plugin marketplace update workspace-workflow
+   /plugin marketplace update workflow-tools
    /reload-plugins
    ```
-   - marketplace 업데이트 결과에 `1 plugin bumped`가 나오면 새 버전을 받은 것이다. 나오지 않으면 `/plugin update workflow@workspace-workflow`를 실행한다.
-4. 새 버전이 설치됐는지 확인하려면 `~/.claude/plugins/cache/workspace-workflow/workflow/` 아래에 새 버전 폴더가 생겼는지 본다. `~/.claude/plugins/marketplaces/workspace-workflow/`는 marketplace 저장소의 사본일 뿐, 실제로 실행되는 설치본이 아니다.
+   - marketplace 업데이트 결과에 `1 plugin bumped`가 나오면 새 버전을 받은 것이다. 나오지 않으면 `/plugin update workflow@workflow-tools`를 실행한다.
+4. 새 버전이 설치됐는지 확인하려면 `~/.claude/plugins/cache/workflow-tools/workflow/` 아래에 새 버전 폴더가 생겼는지 본다. `~/.claude/plugins/marketplaces/workflow-tools/`는 marketplace 저장소의 사본일 뿐, 실제로 실행되는 설치본이 아니다.
 
 ## 문서 언어 (커맨드·skill·agent를 고칠 때)
 
@@ -305,7 +306,7 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
 - 세션의 scratchpad 폴더 안에 있는 저장소는 Claude Code가 CLAUDE.md와 `.claude/rules`를 일부러 읽지 않고, 하위 세션의 `.claude/` 쓰기도 거부됐다. 이 커맨드를 시험할 때는 저장소를 scratchpad 밖에 둔다.
 - 시나리오 시험 (1.11.2): 샘플 8개(eGov 4.x Maven·CRLF CLAUDE.md, Gradle+pnpm+AGENTS.md+이슈 키 형식, 재실행 판정표, 멀티모듈 3.x·4.x 혼재+`.claude/` 무시+인자, `WEB-INF/lib` 5.x jar+iBATIS+실패 훅, 기록 파일 버전이 높음, Node+`.claude/CLAUDE.md`, 감지되지 않게 된 스택 유지)를 시험→수정 3회 돌렸다. 마지막 회에서 모두 기대한 파일·커밋이 나오고, 다시 실행하면 `변경 없음`으로 끝났다. (훅이 계속 실패하는 샘플은 커밋 질문을 다시 한다)
 - 시나리오 시험 (1.16.0): 샘플 8개(Spring Boot + `frontend/` Vite React TS, CRA React JS, eGov 4.x + JSP + MyBatis + `frontend/` React, eGov 3.x·4.x 혼재 + React, Next.js, React 없는 TS 라이브러리, `vite.config.ts`만 있는 JS 앱, 1.15.0으로 깐 프로젝트)를 `tools/init-test/fe-run.sh`로 돌렸다. 7개 샘플에서 감지·백엔드/프론트엔드 질문·알림(Next.js, 하위 `package.json`)과 적용 결과가 기대대로였고, 적용한 샘플은 다시 실행하면 `변경 없음`, 1.15.0으로 깐 샘플은 `common.md` `업데이트 tv 3 → 4`와 React·TypeScript를 물었다. 고칠 것은 없었다.
-- 시험 방법: 샘플 저장소에서 `claude -p "/workflow:workflow-init" --permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep"`로 실행하면 질문 도구가 없어 미리보기까지 하고 멈춘다. 같은 폴더에서 `claude -p --continue "추천안대로 적용하고 커밋"`으로 이어 간다. 설치하지 않은 소스를 시험하려면 `--plugin-dir <저장소>/plugins/workflow --settings '{"enabledPlugins":{"workflow@workspace-workflow":false}}'`를 붙인다.
+- 시험 방법: 샘플 저장소에서 `claude -p "/workflow:workflow-init" --permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep"`로 실행하면 질문 도구가 없어 미리보기까지 하고 멈춘다. 같은 폴더에서 `claude -p --continue "추천안대로 적용하고 커밋"`으로 이어 간다. 설치하지 않은 소스를 시험하려면 `--plugin-dir <저장소>/plugins/workflow --settings '{"enabledPlugins":{"workflow@workflow-tools":false}}'`를 붙인다.
 
 ## 로드맵 (큰 작업)
 
