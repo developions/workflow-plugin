@@ -1,0 +1,35 @@
+{
+  "description": "Windows 11 데스크톱 알림 (질문·승인 대기·오류로 멈춤·완료). 끄기: WORKFLOW_NOTIFY=off, 이벤트별: WORKFLOW_NOTIFY_EVENTS",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.sh\" question", "async": true, "timeout": 30 }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "permission_prompt",
+        "hooks": [
+          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.sh\" permission", "async": true, "timeout": 30 }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.sh\" error", "async": true, "timeout": 30 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.sh\" done", "async": true, "timeout": 30 }
+        ]
+      }
+    ]
+  }
+}

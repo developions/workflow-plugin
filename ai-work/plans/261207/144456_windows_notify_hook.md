@@ -6,13 +6,13 @@
 | 작업 브랜치 | `feat/notify-hook` |
 | 커밋 방식 | 자동 |
 | 이슈 | - |
-| 작업상태 | 대기 |
-| 전체진행률 | 0% (0/17) |
-| 최종 갱신 | 2026-12-07 14:44:56 |
+| 작업상태 | 진행 |
+| 전체진행률 | 23% (4/17) |
+| 최종 갱신 | 2026-12-07 14:57:37 |
 
 ## 진행률
 
-`[□□□□□□□□□□] 0%`
+`[■■□□□□□□□□] 23%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -118,9 +118,9 @@
 
 ## 5. 작업 항목
 
-### Phase 1. 알림 hook 구현 — 대기 (0%)
-- [ ] 1.1 hook 입력·환경 확인 (코드 변경 없음): 저장소 밖 임시 디렉터리에 입력 기록용 임시 플러그인을 만든다. (`UserPromptSubmit`·`Stop`·`StopFailure`·`Notification`·`PreToolUse` matcher `AskUserQuestion`마다 stdin JSON과 `CLAUDE_`로 시작하는 환경 변수를 파일로 남기는 hook) `claude -p --plugin-dir <임시 플러그인> "한 줄로 답해"`를 실행해 `Stop`이 비대화형에서도 발생하는지, `Stop` 입력의 `cwd`·`last_assistant_message`·`stop_hook_active`, 비대화형을 가릴 값(`CLAUDE_CODE_ENTRYPOINT` 등 환경 변수나 입력 필드)을 확인한다. 결과로 1.2의 비대화형 판단 방식을 정하고 `8. 작업 이력`에 남긴다. 임시 파일은 확인 뒤 지운다
-- [ ] 1.2 `notify.ps1` 구현, `tools/notify-test/test.ps1` 추가
+### Phase 1. 알림 hook 구현 — 완료 (100%)
+- [V] 1.1 hook 입력·환경 확인 (코드 변경 없음): 저장소 밖 임시 디렉터리에 입력 기록용 임시 플러그인을 만든다. (`UserPromptSubmit`·`Stop`·`StopFailure`·`Notification`·`PreToolUse` matcher `AskUserQuestion`마다 stdin JSON과 `CLAUDE_`로 시작하는 환경 변수를 파일로 남기는 hook) `claude -p --plugin-dir <임시 플러그인> "한 줄로 답해"`를 실행해 `Stop`이 비대화형에서도 발생하는지, `Stop` 입력의 `cwd`·`last_assistant_message`·`stop_hook_active`, 비대화형을 가릴 값(`CLAUDE_CODE_ENTRYPOINT` 등 환경 변수나 입력 필드)을 확인한다. 결과로 1.2의 비대화형 판단 방식을 정하고 `8. 작업 이력`에 남긴다. 임시 파일은 확인 뒤 지운다
+- [V] 1.2 `notify.ps1` 구현, `tools/notify-test/test.ps1` 추가
   - 인자는 이벤트 이름(`question`·`permission`·`error`·`done`). stdin을 UTF-8로 읽어(`[Console]::OpenStandardInput()` + UTF-8 StreamReader) `ConvertFrom-Json`. 모든 예외를 잡아 exit 0
   - 아무것도 하지 않고 끝내는 경우: 모르는 이벤트 / JSON이 깨짐 / Windows 빌드 22000 미만(Windows 11 아님. 시험용 `WORKFLOW_NOTIFY_BUILD`로 바꿀 수 있음) / `done`에서 `stop_hook_active`가 true / 1.1에서 정한 비대화형 실행
   - 제목: `<폴더 이름> · <종류>`. 폴더는 입력 `cwd`의 마지막 이름, 없으면 `CLAUDE_PROJECT_DIR`, 둘 다 없으면 `Claude Code`. 종류는 `질문`·`승인 대기`·`오류로 멈춤`·`완료`
@@ -128,13 +128,13 @@
   - 토스트: WinRT `ToastNotificationManager`, Windows PowerShell의 AppUserModelID. 제목·본문은 XML 텍스트 노드로 넣어(문자열로 XML을 조립하지 않음) `<`·`&`·`"`가 그대로 보이게 한다. 클릭해도 새 PowerShell 창이 뜨지 않게 활성화 방식을 둔다
   - `WORKFLOW_NOTIFY_DRYRUN=1`이면 토스트 대신 `제목<TAB>본문` 한 줄을 UTF-8로 출력한다 (시험용)
   - 시험 (`WORKFLOW_NOTIFY_DRYRUN=1`): 네 이벤트 정상 입력 → 제목·본문 / 한글·`"`·`<`·`&`·줄바꿈이 든 본문 → 깨지지 않고 한 줄 / 본문 100자 → 그대로, 101자 → 99자 + `…` / 100자 경계에 이모지(서로게이트 쌍) → 쌍이 갈리지 않음 / 필드 없음 → 기본 문구 / `cwd` 없음 → `CLAUDE_PROJECT_DIR` → `Claude Code` / JSON 깨짐·빈 입력·모르는 이벤트 → 출력 없음, 종료 코드 0 / `stop_hook_active: true` → 출력 없음 / `WORKFLOW_NOTIFY_BUILD=19045` → 출력 없음, `22000` → 출력 / 1.1에서 정한 비대화형 값 → 출력 없음
-- [ ] 1.3 `notify.sh` 구현, `tools/notify-test/test.sh` 추가
+- [V] 1.3 `notify.sh` 구현, `tools/notify-test/test.sh` 추가
   - `uname -s`(시험용 `WORKFLOW_NOTIFY_OS`)가 `MINGW*`·`MSYS*`·`CYGWIN*`이 아니면 exit 0 (macOS·Linux·WSL)
   - `WORKFLOW_NOTIFY`가 `off`면 exit 0. `WORKFLOW_NOTIFY_EVENTS`가 비어 있지 않고 쉼표 목록(앞뒤 공백 무시)에 이벤트가 없으면 exit 0. 빈 값이면 전체. 이벤트 인자가 없거나 네 값이 아니면 exit 0
   - powershell 명령(시험용 `WORKFLOW_NOTIFY_POWERSHELL`, 기본 `powershell.exe`)이 없으면 exit 0. 있으면 `-NoProfile -NonInteractive -ExecutionPolicy Bypass -File <notify.ps1 Windows 경로(cygpath -w, 없으면 그대로)> <이벤트>`로 stdin을 그대로 넘겨 실행하고, 종료 코드와 상관없이 exit 0
   - macOS 기본 bash 3.2·BSD 도구에서 동작 (README `공통 파일`의 규칙)
   - 시험 (가짜 powershell이 인자·stdin을 파일에 남김): `WORKFLOW_NOTIFY_OS=Darwin`·`Linux` → 가짜가 불리지 않고 종료 코드 0 / `MINGW64_NT-10.0` → 불림, 인자 `-File … question`, 한글 stdin이 그대로 / `WORKFLOW_NOTIFY=off` → 안 불림 / `WORKFLOW_NOTIFY_EVENTS=question,done`에서 `permission` → 안 불림, `done` → 불림 / `WORKFLOW_NOTIFY_EVENTS=' question , done '`에서 `done` → 불림 / `WORKFLOW_NOTIFY_EVENTS=` (빈 값) → 불림 / 이벤트 `foo`·없음 → 안 불림 / 가짜가 종료 코드 3 → `notify.sh`는 0 / powershell 명령 없음 → 0
-- [ ] 1.4 `hooks/hooks.json` 작성: `{"hooks": {...}}`로 감싸고 네 이벤트에 `bash "${CLAUDE_PLUGIN_ROOT}/hooks/notify.sh" <이벤트>`, `"async": true`, `"timeout": 30`. (`PreToolUse` matcher `AskUserQuestion` → `question`, `Notification` matcher `permission_prompt` → `permission`, `StopFailure` → `error`, `Stop` → `done`) `test.ps1`에 hooks.json 시험을 더한다: JSON으로 읽힘, 최상위 `hooks`, 네 이벤트와 matcher, 각 명령의 이벤트 이름, `async`가 true
+- [V] 1.4 `hooks/hooks.json` 작성: `{"hooks": {...}}`로 감싸고 네 이벤트에 `bash "${CLAUDE_PLUGIN_ROOT}/hooks/notify.sh" <이벤트>`, `"async": true`, `"timeout": 30`. (`PreToolUse` matcher `AskUserQuestion` → `question`, `Notification` matcher `permission_prompt` → `permission`, `StopFailure` → `error`, `Stop` → `done`) `test.ps1`에 hooks.json 시험을 더한다: JSON으로 읽힘, 최상위 `hooks`, 네 이벤트와 matcher, 각 명령의 이벤트 이름, `async`가 true
 
 ### Phase 2. 시험 연결과 배포 문서 — 대기 (0%)
 - [ ] 2.1 `scripts-test.yml`에 `push.paths`(`plugins/workflow/hooks/**`, `tools/notify-test/**`)와 단계 `notify.sh`(세 OS, `bash tools/ci-run.sh tools/notify-test/test.sh`)·`notify.ps1 (Windows)`(`powershell -NoProfile -ExecutionPolicy Bypass -File tools/notify-test/test.ps1`)를 더한다. `tools/flow-test/run.sh`·`init-run.sh`에 `export WORKFLOW_NOTIFY=off`를 더한다
@@ -171,3 +171,9 @@
 | 일시 | 구분 | 내용 |
 |------|------|------|
 | 2026-12-07 14:44:56 | 계획 | 작업계획서 생성 (Phase 3개, 작업항목 8개, 완료 기준 9개) · 리뷰 권장: 없음 |
+| 2026-12-07 14:51:21 | do 시작 | 범위: 전체 / 브랜치: feat/notify-hook / 기준 커밋: 87bc19f / 진행률 0% (0/17) / 시작 전 미커밋 변경 1개(ai-work/tests/261203_usecase_input_run_findings.md, 커밋에서 뺌) / 미결 없음 / 기준 상태: 대상 시험(tools/notify-test)은 이번에 새로 만듦 |
+| 2026-12-07 14:52:03 | 항목 | 1.1 완료 — claude -p에서도 Stop 발생(입력: cwd·last_assistant_message·stop_hook_active=false 확인). 비대화형 판단: CLAUDE_CODE_ENTRYPOINT가 sdk로 시작(claude -p는 sdk-cli, 대화형은 cli). CLAUDE_CODE_SESSION_ATTENDED는 부모 값을 물려받아 쓰지 않음. hook은 Git Bash(MINGW64)로 실행됨. 임시 파일 삭제 |
+| 2026-12-07 14:55:36 | 항목 | 1.2 완료 — notify.ps1(비대화형: CLAUDE_CODE_ENTRYPOINT가 sdk*, 클릭: activationType=background, error 이벤트는 입력에 error 문자열이 있으면 요지로 붙임 — 필드는 미확인이라 없으면 고정 문구)과 test.ps1 추가. 검증: test.ps1 통과 28건, 이 PC(빌드 26300)에서 실제 토스트 호출 오류 없음 |
+| 2026-12-07 14:56:44 | 항목 | 1.3 완료 — notify.sh와 test.sh 추가. 검증: test.sh 통과 18건, Windows 경로로 부른 notify.sh → 실제 powershell 실행 종료 코드 0 |
+| 2026-12-07 14:57:37 | 항목 | 1.4 완료 — hooks.json(네 이벤트, async, timeout 30)과 test.ps1 hooks.json 시험 추가. 검증: test.ps1 통과 35건, claude plugin validate 통과(경고는 라이선스 파일 없음뿐) |
+| 2026-12-07 14:57:37 | Phase | Phase 1 완료 (4/4) |
