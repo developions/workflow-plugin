@@ -30,11 +30,11 @@ esac
 # 값싼 확인부터 한다. (Git Bash에서는 외부 명령 하나가 수십 ms, powershell.exe는 수백 ms)
 [ -n "${WORKFLOW_NOTIFY:-}" ] && [ "$(lower "$WORKFLOW_NOTIFY")" = off ] && skip
 
-# 대화형 CLI(CLAUDE_CODE_ENTRYPOINT=cli)에서만 알린다. `claude -p`·SDK(sdk-*)와 VS Code 확장·데스크톱 앱처럼
-# 자체 알림이 있는 실행은 powershell을 띄우기 전에 끝낸다. 값이 없으면(예전 버전) 알린다. (notify.ps1도 같은 판단을 한다)
-case "${CLAUDE_CODE_ENTRYPOINT:-cli}" in
-  cli) ;;
-  *) skip ;;
+# 알림을 따로 두지 않는 실행은 powershell을 띄우기 전에 끝낸다: `claude -p`·SDK(sdk*), 자체 알림이 있는
+# VS Code 확장·데스크톱 앱, GitHub Action. CLAUDE_CODE_ENTRYPOINT는 공식 문서에 없는 값이라 알려진 값만 건너뛰고,
+# 모르는 값·값 없음은 알린다. (값이 바뀌어도 알림이 조용히 멈추지 않게. notify.ps1과 같은 목록)
+case "${CLAUDE_CODE_ENTRYPOINT:-}" in
+  sdk*|*vscode*|*desktop*|*github-action*) skip ;;
 esac
 
 # 켤 이벤트 목록: 공백을 지우고 앞뒤에 쉼표를 붙여 `,<이벤트>,`가 있는지 본다. 비어 있으면 전부

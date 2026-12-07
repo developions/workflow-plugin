@@ -70,9 +70,12 @@ run done WORKFLOW_NOTIFY_EVENTS=;                     called 'EVENTS 빈 값은 
 run question WORKFLOW_NOTIFY=OFF;                     notcalled 'WORKFLOW_NOTIFY는 대소문자를 가리지 않음'
 run done WORKFLOW_NOTIFY_EVENTS=Question,DONE;        called 'EVENTS는 대소문자를 가리지 않음'
 
-# 대화형 CLI에서만 부르고, 그 밖의 실행은 powershell을 띄우기 전에 끝냄
+# 알림을 따로 두지 않는 알려진 실행만 powershell을 띄우기 전에 끝내고, 모르는 값은 부름
 run done CLAUDE_CODE_ENTRYPOINT=sdk-cli;        notcalled '비대화형(CLAUDE_CODE_ENTRYPOINT=sdk-cli)은 부르지 않음'
 run done CLAUDE_CODE_ENTRYPOINT=claude-vscode;  notcalled 'VS Code 확장(claude-vscode)은 부르지 않음'
+run done CLAUDE_CODE_ENTRYPOINT=claude-desktop;  notcalled '데스크톱 앱(claude-desktop)은 부르지 않음'
+run done CLAUDE_CODE_ENTRYPOINT=claude-code-github-action;  notcalled 'GitHub Action은 부르지 않음'
+run done CLAUDE_CODE_ENTRYPOINT=terminal-v2;  called '모르는 진입점 값은 부름 (값이 바뀌어도 멈추지 않음)'
 run done CLAUDE_CODE_ENTRYPOINT=cli;            called '대화형(CLAUDE_CODE_ENTRYPOINT=cli)은 부름'
 run done;                                       called 'CLAUDE_CODE_ENTRYPOINT가 없으면 부름'
 
