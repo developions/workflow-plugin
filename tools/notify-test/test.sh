@@ -28,7 +28,7 @@ run() {
   local ev=$1; shift
   rm -f "$tmp/args" "$tmp/stdin"
   printf '%s' "$input" | env -u WORKFLOW_NOTIFY -u WORKFLOW_NOTIFY_EVENTS -u CLAUDE_CODE_ENTRYPOINT \
-    WORKFLOW_NOTIFY_OS=MINGW64_NT-10.0 WORKFLOW_NOTIFY_POWERSHELL="$tmp/fakeps" "$@" bash "$ns" ${ev:+"$ev"}
+    WORKFLOW_NOTIFY_OS=MINGW64_NT-10.0 WORKFLOW_NOTIFY_POWERSHELL="$tmp/fakeps" ${1+"$@"} bash "$ns" ${ev:+"$ev"}
   code=$?
 }
 
@@ -67,10 +67,25 @@ run done WORKFLOW_NOTIFY_EVENTS=question,done;        called 'EVENTS에 있는 �
 run done "WORKFLOW_NOTIFY_EVENTS= question , done ";  called 'EVENTS의 앞뒤 공백 무시'
 run error WORKFLOW_NOTIFY_EVENTS=errors;              notcalled 'EVENTS는 이름이 정확히 같아야 함'
 run done WORKFLOW_NOTIFY_EVENTS=;                     called 'EVENTS 빈 값은 전부'
+run question WORKFLOW_NOTIFY=OFF;                     notcalled 'WORKFLOW_NOTIFY는 대소문자를 가리지 않음'
+run done WORKFLOW_NOTIFY_EVENTS=Question,DONE;        called 'EVENTS는 대소문자를 가리지 않음'
 
-# 비대화형 실행은 powershell을 띄우기 전에 끝냄
-run done CLAUDE_CODE_ENTRYPOINT=sdk-cli;  notcalled '비대화형(CLAUDE_CODE_ENTRYPOINT=sdk-cli)은 부르지 않음'
-run done CLAUDE_CODE_ENTRYPOINT=cli;      called '대화형(CLAUDE_CODE_ENTRYPOINT=cli)은 부름'
+# 대화형 CLI에서만 부르고, 그 밖의 실행은 powershell을 띄우기 전에 끝냄
+run done CLAUDE_CODE_ENTRYPOINT=sdk-cli;        notcalled '비대화형(CLAUDE_CODE_ENTRYPOINT=sdk-cli)은 부르지 않음'
+run done CLAUDE_CODE_ENTRYPOINT=claude-vscode;  notcalled 'VS Code 확장(claude-vscode)은 부르지 않음'
+run done CLAUDE_CODE_ENTRYPOINT=cli;            called '대화형(CLAUDE_CODE_ENTRYPOINT=cli)은 부름'
+run done;                                       called 'CLAUDE_CODE_ENTRYPOINT가 없으면 부름'
+
+# 일찍 끝내도 입력을 다 읽음 (파이프 버퍼보다 긴 입력을 쓰는 쪽이 EPIPE로 실패하지 않음)
+big=$(awk 'BEGIN { for (i = 0; i < 4000; i++) printf "%s", "0123456789012345678901234567890123456789012345678901234567890123456789" }')
+for os in Darwin MINGW64_NT-10.0; do
+  rm -f "$tmp/wst"
+  { printf '%s' "$big"; echo $? > "$tmp/wst"; } 2>/dev/null | env -u CLAUDE_CODE_ENTRYPOINT WORKFLOW_NOTIFY=off WORKFLOW_NOTIFY_OS=$os bash "$ns" done
+  [ "$(cat "$tmp/wst" 2>/dev/null)" = 0 ] && ok "일찍 끝내도 긴 입력을 다 읽음 ($os)" || bad "일찍 끝내도 긴 입력을 다 읽음 ($os) — 쓰기 상태 $(cat "$tmp/wst" 2>/dev/null || echo 없음)"
+done
+rm -f "$tmp/wst"
+{ printf '%s' "$big"; echo $? > "$tmp/wst"; } 2>/dev/null | env -u CLAUDE_CODE_ENTRYPOINT WORKFLOW_NOTIFY_OS=Linux bash "$ns" done
+[ "$(cat "$tmp/wst" 2>/dev/null)" = 0 ] && ok '지원하지 않는 OS도 긴 입력을 다 읽음' || bad "지원하지 않는 OS도 긴 입력을 다 읽음 — 쓰기 상태 $(cat "$tmp/wst" 2>/dev/null || echo 없음)"
 
 # 4. 이벤트 인자
 run foo;  notcalled '모르는 이벤트는 부르지 않음'

@@ -34,13 +34,14 @@ function Invoke-Notify([string]$ev, [string]$inputText, [hashtable]$envs = @{}) 
     if ($base[$k] -ne '') { $psi.EnvironmentVariables[$k] = $base[$k] }
   }
   $p = [System.Diagnostics.Process]::Start($psi)
+  # stdout·stderr를 함께 비동기로 읽는다. (한쪽 파이프가 차서 서로 기다리며 멈추지 않게)
+  $outTask = $p.StandardOutput.ReadToEndAsync()
+  $errTask = $p.StandardError.ReadToEndAsync()
   $bytes = $utf8.GetBytes($inputText)
   $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
   $p.StandardInput.Close()
-  $out = $p.StandardOutput.ReadToEnd()
-  $err = $p.StandardError.ReadToEnd()
   $p.WaitForExit()
-  return @{ Out = $out; Err = $err; Code = $p.ExitCode }
+  return @{ Out = $outTask.Result; Err = $errTask.Result; Code = $p.ExitCode }
 }
 
 function J($obj) { return ($obj | ConvertTo-Json -Depth 6 -Compress) }
@@ -66,6 +67,10 @@ Expect '질문: 첫 질문 문장' 'question' (J @{ cwd = $cwd; tool_name = 'Ask
 Expect '질문이 하나일 때' 'question' (J @{ cwd = $cwd; tool_input = @{ questions = @(@{ question = '하나뿐인 질문' }) } }) "$folder · 질문" '하나뿐인 질문'
 Expect '승인 대기: message' 'permission' (J @{ cwd = $cwd; message = 'Claude needs your permission to use Bash' }) "$folder · 승인 대기" 'Claude needs your permission to use Bash'
 Expect '완료: 첫 번째 빈 줄 아닌 줄' 'done' (J @{ cwd = $cwd; stop_hook_active = $false; last_assistant_message = "`n  `n작업을 마쳤습니다.`n둘째 줄" }) "$folder · 완료" '작업을 마쳤습니다.'
+Expect '완료: 마크다운 제목·강조 기호 제거' 'done' (J @{ cwd = $cwd; last_assistant_message = "## **요약** ``a``" }) "$folder · 완료" '요약 a'
+Expect '완료: 코드 펜스 줄 건너뜀' 'done' (J @{ cwd = $cwd; last_assistant_message = "``````bash`nnpm test`n``````" }) "$folder · 완료" 'npm test'
+Expect '완료: 목록·인용 기호 제거' 'done' (J @{ cwd = $cwd; last_assistant_message = "> - 1. 끝났습니다" }) "$folder · 완료" '끝났습니다'
+Expect '완료: 기호만 있는 줄은 건너뜀' 'done' (J @{ cwd = $cwd; last_assistant_message = "#`n**`n둘째" }) "$folder · 완료" '둘째'
 Expect '오류: 고정 문구' 'error' (J @{ cwd = $cwd }) "$folder · 오류로 멈춤" 'API 오류로 응답이 멈췄습니다'
 Expect '오류: error 필드가 있으면 요지' 'error' (J @{ cwd = $cwd; error = 'rate_limit' }) "$folder · 오류로 멈춤" 'API 오류로 응답이 멈췄습니다: rate_limit'
 
@@ -102,6 +107,7 @@ Silent 'stop_hook_active가 true' 'done' (J @{ cwd = $cwd; stop_hook_active = $t
 Silent 'Windows 11 아님 (빌드 19045)' 'done' (J @{ cwd = $cwd; last_assistant_message = 'x' }) @{ WORKFLOW_NOTIFY_BUILD = '19045' }
 Expect 'Windows 11 (빌드 22000)' 'done' (J @{ cwd = $cwd; last_assistant_message = 'x' }) "$folder · 완료" 'x' @{ WORKFLOW_NOTIFY_BUILD = '22000' }
 Silent '비대화형 (CLAUDE_CODE_ENTRYPOINT=sdk-cli)' 'done' (J @{ cwd = $cwd; last_assistant_message = 'x' }) @{ CLAUDE_CODE_ENTRYPOINT = 'sdk-cli' }
+Silent 'VS Code 확장 (CLAUDE_CODE_ENTRYPOINT=claude-vscode)' 'done' (J @{ cwd = $cwd; last_assistant_message = 'x' }) @{ CLAUDE_CODE_ENTRYPOINT = 'claude-vscode' }
 Expect '대화형 (CLAUDE_CODE_ENTRYPOINT=cli)' 'done' (J @{ cwd = $cwd; last_assistant_message = 'x' }) "$folder · 완료" 'x' @{ CLAUDE_CODE_ENTRYPOINT = 'cli' }
 
 # 7. hooks.json: 네 이벤트를 matcher·이벤트 이름과 함께 async로 건다

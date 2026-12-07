@@ -2,7 +2,8 @@
 # 사용: powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File notify.ps1 <question|permission|error|done>  < hook 입력
 #
 # 아무것도 하지 않고 0으로 끝내는 경우: 모르는 이벤트, 비거나 깨진 입력, Windows 11이 아님(빌드 22000 미만),
-# `done`에서 stop_hook_active가 true, 비대화형 실행(CLAUDE_CODE_ENTRYPOINT가 sdk로 시작. `claude -p`는 sdk-cli).
+# `done`에서 stop_hook_active가 true, 대화형 CLI가 아님(CLAUDE_CODE_ENTRYPOINT가 있고 cli가 아님. `claude -p`는 sdk-cli,
+# VS Code 확장·데스크톱 앱은 자체 알림이 있다).
 # 어떤 오류가 나도 0으로 끝낸다. (알림 때문에 Claude 작업을 막지 않는다)
 #
 # 시험용 환경 변수 (tools/notify-test/test.ps1이 쓴다. 평소에는 두지 않는다)
@@ -59,7 +60,10 @@ function Get-Body([string]$ev, $json) {
     'permission' { $text = Get-Text (Get-Prop $json 'message') }
     'done' {
       $msg = Get-Text (Get-Prop $json 'last_assistant_message')
+      # 마크다운 기호가 토스트에 그대로 보이지 않게, 코드 펜스 줄은 건너뛰고 줄 앞의 제목·목록·인용 기호와 강조·코드 기호를 지운다.
       foreach ($line in ($msg -split "`r?`n")) {
+        if ($line -match '^\s*(```|~~~)') { continue }
+        $line = ($line -replace '^\s*(#{1,6}(\s+|$)|[-*+]\s+|>\s*|\d+[.)]\s+)+', '') -replace '\*\*|__|`', ''
         if ($line.Trim()) { $text = $line; break }
       }
     }
@@ -91,8 +95,11 @@ function Show-Toast([string]$title, [string]$body) {
 }
 
 function Invoke-Notify {
-  if ($args.Count -lt 1) { return }
-  $ev = [string]$args[0]
+  $ev = ''
+  if ($args.Count -gt 0) { $ev = [string]$args[0] }
+  # hook 입력은 먼저 다 읽는다. (일찍 끝내도 Claude Code가 입력을 쓰다 EPIPE를 만나지 않게)
+  $reader = New-Object System.IO.StreamReader ([Console]::OpenStandardInput()), $utf8
+  $raw = $reader.ReadToEnd()
   if (-not $kinds.ContainsKey($ev)) { return }
 
   $build = 0
@@ -100,10 +107,9 @@ function Invoke-Notify {
   if (-not $b) { $b = [Environment]::OSVersion.Version.Build }
   if (-not [int]::TryParse([string]$b, [ref]$build) -or $build -lt 22000) { return }
 
-  if (([string]$env:CLAUDE_CODE_ENTRYPOINT) -like 'sdk*') { return }
+  $ep = [string]$env:CLAUDE_CODE_ENTRYPOINT
+  if ($ep -and $ep -ne 'cli') { return }
 
-  $reader = New-Object System.IO.StreamReader ([Console]::OpenStandardInput()), $utf8
-  $raw = $reader.ReadToEnd()
   if (-not $raw.Trim()) { return }
   $json = $raw | ConvertFrom-Json
   if (-not ($json -is [System.Management.Automation.PSCustomObject])) { return }

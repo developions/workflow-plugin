@@ -23,7 +23,7 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 ## [1.25.0] - 2026-12-07
 
 ### 추가
-- 알림 hook (Windows 11): Claude가 `AskUserQuestion`으로 질문할 때, 권한 승인을 기다릴 때, API 오류로 멈췄을 때, 응답을 마쳤을 때 Windows 11 토스트 알림을 띄운다. 제목은 `<작업 폴더> · 질문`처럼 폴더 이름과 종류이고, 본문은 질문 문장·승인 메시지·응답 첫 줄이다. Git Bash가 필요하고 별도 설치는 없다. macOS·Linux·WSL·Windows 10과 `claude -p` 같은 비대화형 실행에서는 아무것도 하지 않는다. 알림은 실행한 그 PC에만 뜬다.
+- 알림 hook (Windows 11): Claude가 `AskUserQuestion`으로 질문할 때, 권한 승인을 기다릴 때, API 오류로 멈췄을 때, 응답을 마쳤을 때 Windows 11 토스트 알림을 띄운다. 제목은 `<작업 폴더> · 질문`처럼 폴더 이름과 종류이고, 본문은 질문 문장·승인 메시지·응답 첫 줄이다. Git Bash가 필요하고 별도 설치는 없다. macOS·Linux·WSL·Windows 10에서는 아무것도 하지 않고, 터미널의 대화형 Claude Code에서만 알린다. (`claude -p`·SDK, VS Code 확장·데스크톱 앱에서는 알리지 않음) 알림은 실행한 그 PC에만 뜬다.
 - **기본으로 켜져 있다.** 이 버전으로 업데이트하면 알림이 뜨기 시작한다. 끄려면 개인 설정 `~/.claude/settings.json`에 `{ "env": { "WORKFLOW_NOTIFY": "off" } }`를 넣고 다시 시작한다. 일부만 켜려면 `WORKFLOW_NOTIFY_EVENTS`에 `question`·`permission`·`error`·`done` 중 켤 것을 쉼표로 적는다. (예: 응답마다 오는 완료 알림을 빼려면 `question,permission,error`) README `알림 hook` 절 참고.
 
 ---

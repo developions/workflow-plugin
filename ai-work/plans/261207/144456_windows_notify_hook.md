@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 41% (7/17) |
-| 최종 갱신 | 2026-12-07 15:01:42 |
+| 전체진행률 | 47% (8/17) |
+| 최종 갱신 | 2026-12-07 15:13:04 |
 
 ## 진행률
 
-`[■■■■□□□□□□] 41%`
+`[■■■■□□□□□□] 47%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -80,6 +80,8 @@
 | 6 | 2026-12-07 14:42:19 | plan · 대화 지시 | - | - | 내용을 수정할게 MAC은 제외하고 Windows 11만 진행 | 요구사항 문서 범위·NH-04·NH-07·NH-08·NH-09를 Windows 11만으로 고친 뒤 커밋 (이후 계속) |
 | 7 | 2026-12-07 14:44:56 | plan · 설계안 | 알림 hook을 어떤 구조로 만들까요? | A. bash 진입점(추천) / B. PowerShell 직접 실행 | A. bash 진입점 | 아래 설계안 비교 |
 | 8 | 2026-12-07 14:47:54 | plan · 상세 설계 | 알림을 본인 PC에서만 켜려면 어떻게 할까요? | 기본 꺼짐, 개인 설정에서 켬(추천) / 기본 켜짐, 팀원이 각자 끔 / 플러그인에 넣지 않음 | 기본 켜짐, 팀원이 각자 끔 | 사용자 지시 "팀원에게 저장하지 말고 해당 PC에만 알림을 하고싶어"에 알림은 각 PC에서만 뜬다고 설명한 뒤 물음. #3의 끄기 설정은 그대로 |
+| 9 | 2026-12-07 15:12:38 | do · 3.2 | code-review 지적 중 반영할 것 (1/2) | #1 stdin 비우기(추천) / #2 test.ps1 stderr 비동기(추천) / #3 대소문자 무시(추천) | #1, #2, #3 | 모두 이번 변경, nit |
+| 10 | 2026-12-07 15:12:38 | do · 3.2 | code-review 지적 중 반영할 것 (2/2) | #4 마크다운 기호 정리(추천) / #5 cli에서만 알림 / #6 WSL bash 대비 | #4, #5 | #6은 계획서와 충돌(결정 #7), 발생 조건 없음(1.1에서 hook이 Git Bash로 실행됨). #5로 비대화형 판단(1.1·1.2)을 `CLAUDE_CODE_ENTRYPOINT`가 있고 `cli`가 아니면 알리지 않음으로 바꿈 |
 
 ### 설계안 비교
 | 안 | 요약 | 변경 파일 | 장점 | 단점 / 리스크 | 작업량 | 성립 전제 |
@@ -140,9 +142,9 @@
 - [V] 2.1 `scripts-test.yml`에 `push.paths`(`plugins/workflow/hooks/**`, `tools/notify-test/**`)와 단계 `notify.sh`(세 OS, `bash tools/ci-run.sh tools/notify-test/test.sh`)·`notify.ps1 (Windows)`(`powershell -NoProfile -ExecutionPolicy Bypass -File tools/notify-test/test.ps1`)를 더한다. `tools/flow-test/run.sh`·`init-run.sh`에 `export WORKFLOW_NOTIFY=off`를 더한다
 - [V] 2.2 README에 알림 hook 절(이벤트 4개와 제목·본문, Windows 11·Git Bash 필요, 기본 켜짐, 끄는 방법: `~/.claude/settings.json`(개인)·프로젝트 `.claude/settings.json`의 `env`에 `WORKFLOW_NOTIFY=off`·`WORKFLOW_NOTIFY_EVENTS`, 비대화형 실행, 방해 금지 모드·Windows 알림 설정에서 Windows PowerShell 알림이 꺼져 있으면 보이지 않음)을 넣고 `공통 파일` 표·시험 안내·`스크립트 CI` 줄을 고친다. `plugin.json`·`marketplace.json`(두 곳) 버전 1.25.0과 설명, CHANGELOG `[1.25.0]` 절(기본 켜짐과 끄는 방법 포함)
 
-### Phase 3. 코드 정리 및 리뷰 — 진행 (50%)
+### Phase 3. 코드 정리 및 리뷰 — 완료 (100%)
 - [V] 3.1 `/simplify`로 변경 코드 정리
-- [ ] 3.2 `/code-review medium`으로 리뷰 후 선택한 지적 사항 반영
+- [V] 3.2 `/code-review medium`으로 리뷰 후 선택한 지적 사항 반영
 
 ## 6. 완료 기준 (Definition of Done)
 - [ ] DoD-1 `notify.sh`가 macOS·Linux에서 powershell을 부르지 않고 0으로 끝나고, `WORKFLOW_NOTIFY=off`·`WORKFLOW_NOTIFY_EVENTS`에 따라 넘기거나 넘기지 않으며, 항상 0으로 끝난다 (확인: 명령 bash tools/notify-test/test.sh)
@@ -166,6 +168,7 @@
 - **보낸 곳 표시**: Windows PowerShell의 AppUserModelID를 쓰므로 토스트의 보낸 곳이 `Windows PowerShell`로 보이고, Windows 설정에서 그 앱의 알림이 꺼져 있으면 보이지 않는다. 클릭 시 동작은 활성화 방식에 따라 다를 수 있어 DoD-5에서 확인한다. 새 창이 뜨면 1.2에서 다른 활성화 방식을 시험한다.
 - **실행 비용**: Windows에서 이벤트마다 bash와 PowerShell 프로세스가 하나씩 뜬다. `async`라 Claude는 기다리지 않는다.
 - **하위 호환**: 기존 커맨드·스크립트·계획서 형식은 바뀌지 않는다. 계획서 템플릿 변경 없음.
+- **대화형 CLI에서만 알림** (결정 #10): `CLAUDE_CODE_ENTRYPOINT`가 `cli`가 아니면(VS Code 확장·데스크톱 앱·`claude -p`·SDK) 알리지 않는다. 그 실행은 자체 알림을 쓴다. 이 값이 없는 예전 버전은 알린다. Claude Code가 터미널 실행의 진입점 값을 바꾸면 알림이 멈추므로 DoD-3에서 확인한다.
 
 ## 8. 작업 이력
 | 일시 | 구분 | 내용 |
@@ -181,3 +184,6 @@
 | 2026-12-07 14:59:16 | 항목 | 2.2 완료 — README 알림 hook 절(이벤트 표, 지원 범위, 비대화형, 보이지 않을 때, 끄기)·공통 파일 표·시험 안내·스크립트 CI 줄, plugin.json·marketplace.json 1.25.0과 설명, CHANGELOG [1.25.0]. 검증: JSON 읽기, claude plugin validate 통과 |
 | 2026-12-07 14:59:16 | Phase | Phase 2 완료 (2/2) |
 | 2026-12-07 15:01:42 | 항목 | 3.1 완료 — simplify: notify.sh 값싼 확인(WORKFLOW_NOTIFY·비대화형·이벤트 목록)을 uname 앞으로, 비대화형 판단을 notify.sh에도 두어 powershell 실행 전에 끝냄, 이벤트 목록 판단을 trim·배열 대신 쉼표 case로, 경로 계산에서 cd·dirname 제거(Windows 경로면 cygpath 생략), test.sh run()·called/notcalled 중복 제거와 비대화형 시험 2건 추가. 미반영: flow-test의 WORKFLOW_NOTIFY=off 제거(작업항목 2.1이 정한 것), Get-FolderName의 Split-Path(경로 문자 오류 위험, 효과 작음), uname 대신 OSTYPE(시험용 WORKFLOW_NOTIFY_OS와 맞추기 위해 유지). 검증: test.sh 20건·test.ps1 35건 통과 |
+| 2026-12-07 15:13:04 | 계획 변경 | 결정 #10(code-review #5)으로 비대화형 판단을 대화형 CLI(CLAUDE_CODE_ENTRYPOINT=cli 또는 값 없음)에서만 알림으로 바꿈. 7. 리스크에 1줄 추가 |
+| 2026-12-07 15:13:04 | 항목 | 3.2 완료 — code-review: 지적 6건, 반영 5건(#1 일찍 끝낼 때 stdin 비우기, #2 test.ps1 stdout·stderr 비동기 읽기, #3 WORKFLOW_NOTIFY·EVENTS 대소문자 무시, #4 완료 본문 마크다운 기호 정리, #5 대화형 CLI에서만 알림) (미반영: #6 hooks.json WSL bash — 결정 #7, 1.1에서 Git Bash 실행 확인). README·CHANGELOG 문구 갱신. 검증: test.sh 27건·test.ps1 40건 통과(stdin 시험은 비우기를 빼면 실패함을 확인), 실제 토스트 호출 종료 코드 0 |
+| 2026-12-07 15:13:04 | Phase | Phase 3 완료 (2/2) |

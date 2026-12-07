@@ -146,12 +146,12 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workflo
 | 질문 | `PreToolUse` (`AskUserQuestion`) | `<폴더> · 질문` | 첫 질문 문장 |
 | 승인 대기 | `Notification` (`permission_prompt`, 승인 창이 뜨고 약 6초 뒤) | `<폴더> · 승인 대기` | 알림 메시지 |
 | 오류로 멈춤 | `StopFailure` (API 오류로 응답이 멈춤) | `<폴더> · 오류로 멈춤` | `API 오류로 응답이 멈췄습니다` (입력에 오류 종류가 있으면 덧붙임) |
-| 완료 | `Stop` (응답마다) | `<폴더> · 완료` | 응답의 첫 줄 |
+| 완료 | `Stop` (응답마다) | `<폴더> · 완료` | 응답의 첫 줄 (코드 펜스 줄을 건너뛰고 마크다운 기호를 뺌) |
 
 - `<폴더>`는 작업 폴더 이름이다. 본문은 줄바꿈을 한 칸으로 바꾸고 100자에서 자른다. 토스트의 보낸 곳은 `Windows PowerShell`로 보이고, 클릭하면 알림만 닫힌다. (터미널 창으로 옮겨 가지 않는다)
 - **지원 범위**: Windows 11과 Git Bash(Git for Windows)가 필요하다. hook은 Git Bash로 `hooks/notify.sh`를 실행하고, 그 스크립트가 Windows PowerShell 5.1로 `hooks/notify.ps1`을 불러 토스트를 띄운다. BurntToast 같은 별도 설치는 필요 없다. macOS·Linux·WSL 안의 Claude, Windows 10에서는 아무것도 하지 않는다. Git Bash가 없는 Windows에서는 hook이 실패로 기록될 뿐 작업은 막히지 않는다.
 - **막지 않음**: hook은 `async`로 돌고 항상 종료 코드 0으로 끝난다. 알림을 띄우지 못해도 Claude는 기다리지 않는다.
-- **비대화형 실행**: `claude -p`(SDK 포함, `CLAUDE_CODE_ENTRYPOINT`가 `sdk`로 시작)에서는 알리지 않는다. CI나 시험 스크립트에서 확실히 끄려면 `WORKFLOW_NOTIFY=off`를 둔다. (`tools/flow-test`의 E2E 스크립트는 이미 끈다)
+- **대화형 CLI에서만**: 터미널에서 실행한 대화형 Claude Code(`CLAUDE_CODE_ENTRYPOINT`가 `cli`)에서만 알린다. `claude -p`·SDK(`sdk-*`)처럼 비대화형이거나 VS Code 확장·데스크톱 앱처럼 자체 알림이 있는 실행에서는 알리지 않는다. (이 값이 없는 예전 버전은 알린다) CI나 시험 스크립트에서 확실히 끄려면 `WORKFLOW_NOTIFY=off`를 둔다. (`tools/flow-test`의 E2E 스크립트는 이미 끈다)
 - **보이지 않을 때**: 방해 금지 모드(집중 지원)이거나 Windows 설정 > 시스템 > 알림에서 `Windows PowerShell` 알림이 꺼져 있으면 토스트가 보이지 않는다.
 - **본문 노출**: 질문 문장과 응답 첫 줄이 화면 구석에 보인다. 화면을 공유할 때는 끄는 편이 좋다.
 - Claude Code 내장 알림은 hook과 별개로 그대로 동작한다. Windows 터미널에는 내장 데스크톱 알림이 없어 이 hook이 데스크톱 알림을 띄우는 유일한 경로다.
@@ -164,7 +164,7 @@ Claude Code는 플러그인 hook 하나만 끄는 설정이 없으므로 환경 
 { "env": { "WORKFLOW_NOTIFY": "off" } }
 ```
 
-이벤트별로 켜려면 `WORKFLOW_NOTIFY_EVENTS`에 켤 이벤트를 쉼표로 적는다. (`question`·`permission`·`error`·`done`. 비어 있으면 전부) 예를 들어 응답마다 오는 완료 알림만 빼려면 다음과 같이 둔다.
+이벤트별로 켜려면 `WORKFLOW_NOTIFY_EVENTS`에 켤 이벤트를 쉼표로 적는다. (`question`·`permission`·`error`·`done`. 비어 있으면 전부. 두 변수 모두 대소문자를 가리지 않는다) 예를 들어 응답마다 오는 완료 알림만 빼려면 다음과 같이 둔다.
 
 ```json
 { "env": { "WORKFLOW_NOTIFY_EVENTS": "question,permission,error" } }
@@ -222,7 +222,7 @@ Claude Code는 플러그인 hook 하나만 끄는 설정이 없으므로 환경 
 | `scripts/plan-mark.sh` | 작업계획서의 체크 표기 바꾸기(`--start`·`--done`·`--reset <ID,...>`)와 `8. 작업 이력` 행 추가(`--log <구분> <내용>`, 여러 번)를 한 번에 한다. 체크 표기를 바꾸면 `최종 갱신`을 같은 시각으로 고치고 `plan-progress.sh --fix`까지 돌린다. 첫 줄에 쓴 시각(`시각 <값>`)을 출력한다. 내용의 `\|`는 `\\|`로 바꾼다. 틀린 ID 등 하나라도 틀리면 파일을 고치지 않고 `실행 오류`·종료 코드 1 | `workflow-do` (`계획서 표시`) |
 | `references/workflow-do/*.md` | `workflow-do`에서 드물게 쓰는 분기를 뺀 문서 (`plan-location`·`additional-instruction`·`plan-format`·`uncommitted-changes`·`parallel-group`·`cleanup-review`·`roadmap`) | `workflow-do` (그 분기에 들어설 때만 읽음) |
 | `scripts/run-bash.ps1` | Bash 도구가 없는 Windows 세션에서 bash 스크립트(`plan-progress.sh`, `plan-mark.sh`, codex-review의 `run.sh`)를 실행하는 래퍼. Git Bash를 `git --exec-path`에서 Git 루트까지 거슬러 `bin\bash.exe` → `usr\bin\bash.exe`로 찾고, 없으면 `Get-Command bash -All` 중 `System32`(WSL)·`WindowsApps`가 아닌 것을 쓴다. 한글 출력이 깨지지 않게 출력 인코딩을 UTF-8로 두고, 스크립트의 종료 코드를 그대로 돌려준다. 못 찾으면 `bash 없음`·127, `--find`는 고른 경로만 출력 | `plan-progress.sh`·`plan-mark.sh`·`run.sh`를 부르는 커맨드 모두와 `usecase-runner` (Bash 도구가 없을 때) |
-| `hooks/hooks.json`, `hooks/notify.sh`, `hooks/notify.ps1` | 알림 hook. `hooks.json`이 네 이벤트에 `notify.sh <이벤트>`를 `async`로 건다. `notify.sh`는 Windows(Git Bash)이고 `WORKFLOW_NOTIFY`·`WORKFLOW_NOTIFY_EVENTS`·비대화형 실행으로 꺼져 있지 않을 때만 `powershell.exe -File notify.ps1`로 hook 입력을 넘긴다. `notify.ps1`이 입력 JSON으로 제목·본문을 만들고 Windows 11·비대화형·`stop_hook_active`를 가린 뒤 WinRT 토스트를 띄운다. 둘 다 항상 0으로 끝난다 | Claude Code (플러그인 hook. 위 `알림 hook` 절) |
+| `hooks/hooks.json`, `hooks/notify.sh`, `hooks/notify.ps1` | 알림 hook. `hooks.json`이 네 이벤트에 `notify.sh <이벤트>`를 `async`로 건다. `notify.sh`는 Windows(Git Bash)이고 `WORKFLOW_NOTIFY`·`WORKFLOW_NOTIFY_EVENTS`·대화형 CLI가 아닌 실행으로 꺼져 있지 않을 때만 `powershell.exe -File notify.ps1`로 hook 입력을 넘긴다. `notify.ps1`이 입력 JSON으로 제목·본문을 만들고 Windows 11·대화형 CLI·`stop_hook_active`를 가린 뒤 WinRT 토스트를 띄운다. 둘 다 항상 0으로 끝난다 | Claude Code (플러그인 hook. 위 `알림 hook` 절) |
 
 - 스크립트는 bash로 실행한다. (Windows는 Git Bash) Bash 도구가 없으면 커맨드가 `[Console]::OutputEncoding = [Text.Encoding]::UTF8; powershell -NoProfile -ExecutionPolicy Bypass -File "<플러그인>/scripts/run-bash.ps1" <스크립트> <인자...>`로 실행한다. (앞의 설정이 없으면 바깥 PowerShell이 래퍼의 UTF-8 출력을 cp949로 읽어 한글이 깨진다) 래퍼가 127(Git Bash 없음)을 내거나 래퍼 자체를 실행하지 못하면(실행 정책 차단 등. 사유는 `run-bash.ps1 실행 불가 — <오류 요지>`) 예전처럼 직접 센다. 직접 실행할 수도 있다: `bash plugins/workflow/scripts/plan-progress.sh ai-work/plans/YYMMDD/HHMISS_xxx.md`
 - `run-bash.ps1`과 그 시험 `tools/run-bash-test/test.ps1`은 PowerShell 5.1이 한글을 읽도록 UTF-8 BOM으로 저장한다. 래퍼를 고치면 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-bash-test/test.ps1`로 확인한다. (정상 실행, 인자·종료 코드, 한글 출력·인자, PortableGit 배치, `System32`·`WindowsApps` 제외, 못 찾음)
