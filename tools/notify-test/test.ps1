@@ -27,7 +27,7 @@ function Invoke-Notify([string]$ev, [string]$inputText, [hashtable]$envs = @{}) 
   $psi.RedirectStandardError = $true
   $psi.StandardOutputEncoding = $utf8
   $psi.StandardErrorEncoding = $utf8
-  $base = @{ WORKFLOW_NOTIFY_DRYRUN = '1'; WORKFLOW_NOTIFY_BUILD = '22631'; CLAUDE_CODE_ENTRYPOINT = ''; CLAUDE_PROJECT_DIR = '' }
+  $base = @{ WORKFLOW_NOTIFY_DRYRUN = '1'; WORKFLOW_NOTIFY_BUILD = '22631'; CLAUDE_CODE_ENTRYPOINT = ''; CLAUDE_PROJECT_DIR = ''; WORKFLOW_NOTIFY_STATE_DIR = $state }
   foreach ($k in $envs.Keys) { $base[$k] = $envs[$k] }
   foreach ($k in $base.Keys) {
     if ($psi.EnvironmentVariables.ContainsKey($k)) { $psi.EnvironmentVariables.Remove($k) }
@@ -46,11 +46,21 @@ function Invoke-Notify([string]$ev, [string]$inputText, [hashtable]$envs = @{}) 
 
 function J($obj) { return ($obj | ConvertTo-Json -Depth 6 -Compress) }
 
-# 출력 한 줄이 기대와 같은지 본다.
+# dry-run 출력 `제목<TAB>본문<TAB>Tag<LF>`를 나눈다. 형식이 다르면 $null
+function Split-Out([string]$out) {
+  if (-not $out.EndsWith("`n")) { return $null }
+  $f = $out.Substring(0, $out.Length - 1) -split "`t"
+  if ($f.Count -ne 3) { return $null }
+  return @{ Title = $f[0]; Body = $f[1]; Tag = $f[2] }
+}
+
+# 출력 한 줄의 제목·본문이 기대와 같은지 본다. 나눈 출력은 $script:lastOut에 둔다 (Tag 비교용)
 function Expect([string]$name, [string]$ev, [string]$inputText, [string]$title, [string]$body, [hashtable]$envs = @{}) {
   $r = Invoke-Notify $ev $inputText $envs
-  $want = "$title`t$body`n"
-  Check (($r.Code -eq 0) -and ($r.Out -ceq $want)) $name "종료 코드 $($r.Code), 출력 [$($r.Out)], 기대 [$want] $($r.Err)"
+  $o = Split-Out $r.Out
+  $okOut = ($null -ne $o) -and ($o.Title -ceq $title) -and ($o.Body -ceq $body) -and ($o.Tag -match "^$ev-[0-9a-f]{16}$")
+  Check (($r.Code -eq 0) -and $okOut) $name "종료 코드 $($r.Code), 출력 [$($r.Out)], 기대 [$title`t$body`t$ev-<해시>] $($r.Err)"
+  $script:lastOut = $o
 }
 
 # 출력 없이 0으로 끝나는지 본다.
@@ -61,6 +71,10 @@ function Silent([string]$name, [string]$ev, [string]$inputText, [hashtable]$envs
 
 $cwd = 'C:\work\내 프로젝트'
 $folder = '내 프로젝트'
+
+# 질문 표시 파일을 둘 시험용 폴더 (실제 %TEMP%\workflow-notify를 건드리지 않는다)
+$state = Join-Path ([IO.Path]::GetTempPath()) ('notify-test-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Path $state | Out-Null
 
 # 1. 네 이벤트 정상 입력
 Expect '질문: 첫 질문 문장' 'question' (J @{ cwd = $cwd; tool_name = 'AskUserQuestion'; tool_input = @{ questions = @(@{ question = '어느 방식으로 할까요?' }, @{ question = '둘째' }) } }) "$folder · 질문" '어느 방식으로 할까요?'
@@ -108,7 +122,40 @@ Silent 'Windows 11 아님 (빌드 19045)' 'done' (J @{ cwd = $cwd; last_assistan
 Expect 'Windows 11 (빌드 22000)' 'done' (J @{ cwd = $cwd; last_assistant_message = 'x' }) "$folder · 완료" 'x' @{ WORKFLOW_NOTIFY_BUILD = '22000' }
 Silent '비대화형 (CLAUDE_CODE_ENTRYPOINT=sdk-cli)' 'done' (J @{ cwd = $cwd; last_assistant_message = 'x' }) @{ CLAUDE_CODE_ENTRYPOINT = 'sdk-cli' }
 Silent 'VS Code 확장 (CLAUDE_CODE_ENTRYPOINT=claude-vscode)' 'done' (J @{ cwd = $cwd; last_assistant_message = 'x' }) @{ CLAUDE_CODE_ENTRYPOINT = 'claude-vscode' }
+Silent '데스크톱 앱 (CLAUDE_CODE_ENTRYPOINT=claude-desktop)' 'done' (J @{ cwd = $cwd; last_assistant_message = 'x' }) @{ CLAUDE_CODE_ENTRYPOINT = 'claude-desktop' }
+Silent 'GitHub Action (CLAUDE_CODE_ENTRYPOINT=claude-code-github-action)' 'done' (J @{ cwd = $cwd; last_assistant_message = 'x' }) @{ CLAUDE_CODE_ENTRYPOINT = 'claude-code-github-action' }
 Expect '대화형 (CLAUDE_CODE_ENTRYPOINT=cli)' 'done' (J @{ cwd = $cwd; last_assistant_message = 'x' }) "$folder · 완료" 'x' @{ CLAUDE_CODE_ENTRYPOINT = 'cli' }
+Expect '모르는 진입점 값은 알림 (값이 바뀌어도 멈추지 않음)' 'done' (J @{ cwd = $cwd; last_assistant_message = 'x' }) "$folder · 완료" 'x' @{ CLAUDE_CODE_ENTRYPOINT = 'terminal-v2' }
+
+# 8. 백그라운드 작업이 남아 있으면 `완료` 대신 `응답 끝남 (백그라운드 N개 실행 중)`
+Expect '백그라운드 작업 2개' 'done' (J @{ cwd = $cwd; last_assistant_message = 'x'; background_tasks = @(@{ id = 'a' }, @{ id = 'b' }) }) "$folder · 응답 끝남 (백그라운드 2개 실행 중)" 'x'
+Expect '백그라운드 작업 1개' 'done' (J @{ cwd = $cwd; last_assistant_message = 'x'; background_tasks = @(@{ id = 'a' }) }) "$folder · 응답 끝남 (백그라운드 1개 실행 중)" 'x'
+Expect '백그라운드 작업 없음은 완료' 'done' (J @{ cwd = $cwd; last_assistant_message = 'x'; background_tasks = @() }) "$folder · 완료" 'x'
+
+# 9. Tag: 같은 폴더·같은 이벤트는 같고, 폴더나 이벤트가 다르면 다름 (토스트 대체 단위)
+Expect 'Tag 시험 1' 'done' (J @{ cwd = $cwd; last_assistant_message = 'a' }) "$folder · 완료" 'a'; $t1 = $script:lastOut
+Expect 'Tag 시험 2' 'done' (J @{ cwd = $cwd.ToUpper(); last_assistant_message = 'b' }) ($cwd.ToUpper().Split('\')[-1] + ' · 완료') 'b'; $t2 = $script:lastOut
+Expect 'Tag 시험 3' 'done' (J @{ cwd = 'C:\work\다른'; last_assistant_message = 'a' }) '다른 · 완료' 'a'; $t3 = $script:lastOut
+Expect 'Tag 시험 4' 'permission' (J @{ cwd = $cwd; message = 'a' }) "$folder · 승인 대기" 'a'; $t4 = $script:lastOut
+Check ($t1.Tag -eq $t2.Tag) '같은 폴더(대소문자 무시)·같은 이벤트는 같은 Tag' "$($t1.Tag) / $($t2.Tag)"
+Check ($t1.Tag -ne $t3.Tag) '다른 폴더는 다른 Tag' "$($t1.Tag) / $($t3.Tag)"
+Check ($t1.Tag -ne $t4.Tag) '다른 이벤트는 다른 Tag' "$($t1.Tag) / $($t4.Tag)"
+
+# 10. 질문 직후 같은 세션의 승인 대기 알림은 건너뜀 (AskUserQuestion 창도 약 6초 뒤 permission_prompt를 낸다)
+$sid = 'sess-1'
+Expect '질문 알림 (표시 파일 남김)' 'question' (J @{ cwd = $cwd; session_id = $sid; tool_input = @{ questions = @(@{ question = 'q' }) } }) "$folder · 질문" 'q'
+Check (Test-Path (Join-Path $state "$sid.question")) '질문 표시 파일이 생김' $state
+Silent '질문 뒤 15초 안의 승인 대기는 건너뜀' 'permission' (J @{ cwd = $cwd; session_id = $sid; message = 'Claude needs your permission' })
+Check (-not (Test-Path (Join-Path $state "$sid.question"))) '건너뛴 뒤 표시 파일을 지움' $state
+Expect '표시 파일이 지워진 뒤의 승인 대기는 알림' 'permission' (J @{ cwd = $cwd; session_id = $sid; message = 'm' }) "$folder · 승인 대기" 'm'
+Expect '질문 알림 (다른 세션의 기준)' 'question' (J @{ cwd = $cwd; session_id = 'sess-2'; tool_input = @{ questions = @(@{ question = 'q' }) } }) "$folder · 질문" 'q'
+Expect '다른 세션의 승인 대기는 알림' 'permission' (J @{ cwd = $cwd; session_id = 'sess-3'; message = 'm' }) "$folder · 승인 대기" 'm'
+$old = Join-Path $state 'sess-2.question'
+[IO.File]::SetLastWriteTimeUtc($old, [DateTime]::UtcNow.AddSeconds(-30))
+Expect '질문 뒤 15초가 지난 승인 대기는 알림' 'permission' (J @{ cwd = $cwd; session_id = 'sess-2'; message = 'm' }) "$folder · 승인 대기" 'm'
+Expect '세션 ID가 없으면 표시하지 않고 알림' 'permission' (J @{ cwd = $cwd; message = 'm' }) "$folder · 승인 대기" 'm'
+Expect '세션 ID의 경로 문자는 지움' 'question' (J @{ cwd = $cwd; session_id = '..\..\x'; tool_input = @{ questions = @(@{ question = 'q' }) } }) "$folder · 질문" 'q'
+Check (Test-Path (Join-Path $state 'x.question')) '경로 문자를 지운 이름으로 표시 파일 생성' ((Get-ChildItem $state | ForEach-Object Name) -join ', ')
 
 # 7. hooks.json: 네 이벤트를 matcher·이벤트 이름과 함께 async로 건다
 $hj = Join-Path $root 'plugins\workflow\hooks\hooks.json'
@@ -135,6 +182,7 @@ if ($null -ne $h) {
   Check ($names.Count -eq 4) 'hooks.json은 네 이벤트만' ($names -join ', ')
 }
 
+Remove-Item -LiteralPath $state -Recurse -Force -ErrorAction SilentlyContinue
 Write-Output "통과 $($script:pass), 실패 $($script:fail)"
 if ($script:fail -gt 0) { exit 1 }
 exit 0
