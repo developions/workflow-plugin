@@ -38,6 +38,8 @@ case "$mode" in new|cont) ;; *) echo "두 번째 인자는 new 또는 cont다: $
 
 # Git Bash는 "/"로 시작하는 인자를 Windows 경로로 바꾼다. "/workflow:..."가 깨지지 않게 끄고, 경로는 pwd -W로 넘긴다.
 export MSYS_NO_PATHCONV=1
+# 이 플러그인의 알림 hook이 시험 중 토스트를 띄우지 않게 끈다. (claude -p는 비대화형이라 원래 알리지 않지만 확실히 끈다)
+export WORKFLOW_NOTIFY=off
 # advisor 도구를 끈다 (속도 측정 조건). FLOW_ADVISOR=1이면 켜 둔다
 [ "${FLOW_ADVISOR:-0}" = 1 ] || export CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1
 winpath() { (cd "$1" && (pwd -W 2>/dev/null || pwd)); }

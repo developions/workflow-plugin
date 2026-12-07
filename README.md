@@ -137,6 +137,39 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workflo
   { "env": { "WORKFLOW_CODEX": "off" } }
   ```
 
+## 알림 hook (Windows 11)
+
+플러그인을 설치하면 Claude가 사용자를 기다릴 때 Windows 11 토스트 알림을 띄운다. **기본으로 켜져 있다.** 알림은 Claude Code를 실행한 그 PC에만 뜨고 다른 PC나 팀원에게 가지 않는다.
+
+| 상황 | hook 이벤트 | 제목 | 본문 |
+|------|-------------|------|------|
+| 질문 | `PreToolUse` (`AskUserQuestion`) | `<폴더> · 질문` | 첫 질문 문장 |
+| 승인 대기 | `Notification` (`permission_prompt`, 승인 창이 뜨고 약 6초 뒤) | `<폴더> · 승인 대기` | 알림 메시지 |
+| 오류로 멈춤 | `StopFailure` (API 오류로 응답이 멈춤) | `<폴더> · 오류로 멈춤` | `API 오류로 응답이 멈췄습니다` (입력에 오류 종류가 있으면 덧붙임) |
+| 완료 | `Stop` (응답마다) | `<폴더> · 완료` | 응답의 첫 줄 |
+
+- `<폴더>`는 작업 폴더 이름이다. 본문은 줄바꿈을 한 칸으로 바꾸고 100자에서 자른다. 토스트의 보낸 곳은 `Windows PowerShell`로 보이고, 클릭하면 알림만 닫힌다. (터미널 창으로 옮겨 가지 않는다)
+- **지원 범위**: Windows 11과 Git Bash(Git for Windows)가 필요하다. hook은 Git Bash로 `hooks/notify.sh`를 실행하고, 그 스크립트가 Windows PowerShell 5.1로 `hooks/notify.ps1`을 불러 토스트를 띄운다. BurntToast 같은 별도 설치는 필요 없다. macOS·Linux·WSL 안의 Claude, Windows 10에서는 아무것도 하지 않는다. Git Bash가 없는 Windows에서는 hook이 실패로 기록될 뿐 작업은 막히지 않는다.
+- **막지 않음**: hook은 `async`로 돌고 항상 종료 코드 0으로 끝난다. 알림을 띄우지 못해도 Claude는 기다리지 않는다.
+- **비대화형 실행**: `claude -p`(SDK 포함, `CLAUDE_CODE_ENTRYPOINT`가 `sdk`로 시작)에서는 알리지 않는다. CI나 시험 스크립트에서 확실히 끄려면 `WORKFLOW_NOTIFY=off`를 둔다. (`tools/flow-test`의 E2E 스크립트는 이미 끈다)
+- **보이지 않을 때**: 방해 금지 모드(집중 지원)이거나 Windows 설정 > 시스템 > 알림에서 `Windows PowerShell` 알림이 꺼져 있으면 토스트가 보이지 않는다.
+- **본문 노출**: 질문 문장과 응답 첫 줄이 화면 구석에 보인다. 화면을 공유할 때는 끄는 편이 좋다.
+- Claude Code 내장 알림은 hook과 별개로 그대로 동작한다. Windows 터미널에는 내장 데스크톱 알림이 없어 이 hook이 데스크톱 알림을 띄우는 유일한 경로다.
+
+### 끄기
+
+Claude Code는 플러그인 hook 하나만 끄는 설정이 없으므로 환경 변수로 끈다. 자기 PC에서만 끄려면 개인 설정 `~/.claude/settings.json`의 `env`에 넣고 Claude Code를 다시 시작한다. 프로젝트 전체에서 끄려면 프로젝트 `.claude/settings.json`에 넣고 커밋한다.
+
+```json
+{ "env": { "WORKFLOW_NOTIFY": "off" } }
+```
+
+이벤트별로 켜려면 `WORKFLOW_NOTIFY_EVENTS`에 켤 이벤트를 쉼표로 적는다. (`question`·`permission`·`error`·`done`. 비어 있으면 전부) 예를 들어 응답마다 오는 완료 알림만 빼려면 다음과 같이 둔다.
+
+```json
+{ "env": { "WORKFLOW_NOTIFY_EVENTS": "question,permission,error" } }
+```
+
 ## agent
 
 | agent | 설명 | 부르는 곳 |
@@ -189,16 +222,18 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workflo
 | `scripts/plan-mark.sh` | 작업계획서의 체크 표기 바꾸기(`--start`·`--done`·`--reset <ID,...>`)와 `8. 작업 이력` 행 추가(`--log <구분> <내용>`, 여러 번)를 한 번에 한다. 체크 표기를 바꾸면 `최종 갱신`을 같은 시각으로 고치고 `plan-progress.sh --fix`까지 돌린다. 첫 줄에 쓴 시각(`시각 <값>`)을 출력한다. 내용의 `\|`는 `\\|`로 바꾼다. 틀린 ID 등 하나라도 틀리면 파일을 고치지 않고 `실행 오류`·종료 코드 1 | `workflow-do` (`계획서 표시`) |
 | `references/workflow-do/*.md` | `workflow-do`에서 드물게 쓰는 분기를 뺀 문서 (`plan-location`·`additional-instruction`·`plan-format`·`uncommitted-changes`·`parallel-group`·`cleanup-review`·`roadmap`) | `workflow-do` (그 분기에 들어설 때만 읽음) |
 | `scripts/run-bash.ps1` | Bash 도구가 없는 Windows 세션에서 bash 스크립트(`plan-progress.sh`, `plan-mark.sh`, codex-review의 `run.sh`)를 실행하는 래퍼. Git Bash를 `git --exec-path`에서 Git 루트까지 거슬러 `bin\bash.exe` → `usr\bin\bash.exe`로 찾고, 없으면 `Get-Command bash -All` 중 `System32`(WSL)·`WindowsApps`가 아닌 것을 쓴다. 한글 출력이 깨지지 않게 출력 인코딩을 UTF-8로 두고, 스크립트의 종료 코드를 그대로 돌려준다. 못 찾으면 `bash 없음`·127, `--find`는 고른 경로만 출력 | `plan-progress.sh`·`plan-mark.sh`·`run.sh`를 부르는 커맨드 모두와 `usecase-runner` (Bash 도구가 없을 때) |
+| `hooks/hooks.json`, `hooks/notify.sh`, `hooks/notify.ps1` | 알림 hook. `hooks.json`이 네 이벤트에 `notify.sh <이벤트>`를 `async`로 건다. `notify.sh`는 Windows(Git Bash)이고 `WORKFLOW_NOTIFY`·`WORKFLOW_NOTIFY_EVENTS`로 꺼져 있지 않을 때만 `powershell.exe -File notify.ps1`로 hook 입력을 넘긴다. `notify.ps1`이 입력 JSON으로 제목·본문을 만들고 Windows 11·비대화형·`stop_hook_active`를 가린 뒤 WinRT 토스트를 띄운다. 둘 다 항상 0으로 끝난다 | Claude Code (플러그인 hook. 위 `알림 hook` 절) |
 
 - 스크립트는 bash로 실행한다. (Windows는 Git Bash) Bash 도구가 없으면 커맨드가 `[Console]::OutputEncoding = [Text.Encoding]::UTF8; powershell -NoProfile -ExecutionPolicy Bypass -File "<플러그인>/scripts/run-bash.ps1" <스크립트> <인자...>`로 실행한다. (앞의 설정이 없으면 바깥 PowerShell이 래퍼의 UTF-8 출력을 cp949로 읽어 한글이 깨진다) 래퍼가 127(Git Bash 없음)을 내거나 래퍼 자체를 실행하지 못하면(실행 정책 차단 등. 사유는 `run-bash.ps1 실행 불가 — <오류 요지>`) 예전처럼 직접 센다. 직접 실행할 수도 있다: `bash plugins/workflow/scripts/plan-progress.sh ai-work/plans/YYMMDD/HHMISS_xxx.md`
 - `run-bash.ps1`과 그 시험 `tools/run-bash-test/test.ps1`은 PowerShell 5.1이 한글을 읽도록 UTF-8 BOM으로 저장한다. 래퍼를 고치면 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-bash-test/test.ps1`로 확인한다. (정상 실행, 인자·종료 코드, 한글 출력·인자, PortableGit 배치, `System32`·`WindowsApps` 제외, 못 찾음)
+- 알림 hook을 고치면 `bash tools/notify-test/test.sh`(`notify.sh`. 가짜 powershell로 OS·끄기 설정·이벤트 목록·종료 코드)와 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/notify-test/test.ps1`(`notify.ps1`을 `WORKFLOW_NOTIFY_DRYRUN=1`로 실행해 제목·본문·자르기·특수문자·빈 값·깨진 입력·Windows 11·`stop_hook_active`·비대화형, 그리고 `hooks.json`)로 확인한다. 둘 다 토스트를 띄우지 않는다. `notify.ps1`과 `test.ps1`도 UTF-8 BOM으로 저장한다.
 - `.sh` 파일은 `.gitattributes`로 LF로 고정한다. (CRLF로 받으면 bash에서 깨진다)
 - 스크립트는 macOS 기본 도구에서도 돌아야 한다. macOS의 `/bin/bash`는 3.2이고 awk·grep·sed는 BSD판이며 `timeout` 명령이 없다.
   - bash: `mapfile`·`readarray`, 연관 배열(`declare -A`), `${var,,}`·`${var^^}`, `|&`를 쓰지 않는다. `set -u`에서 빈 배열을 `"${arr[@]}"`로 펼치면 3.2는 오류를 낸다. 변수 바로 뒤에 한글을 붙일 때는 `${cnt}개`처럼 중괄호로 감싼다. (`$cnt개`는 UTF-8 환경의 macOS bash 3.2가 `cnt개`를 변수 이름으로 읽는다. `LC_ALL=C`를 둔 스크립트는 괜찮지만 감싸 두는 편이 안전하다)
   - awk: POSIX 문법만 쓴다. (`gensub`·`asort`·`IGNORECASE`, 정규식의 `\s`·`{n}` 같은 gawk 확장 금지. `-v BINMODE=3`은 다른 awk에서 그냥 변수라 괜찮다)
   - 명령 출력: macOS `wc -l`은 숫자 앞에 공백을 붙이므로 문자열로 비교할 때는 `| tr -d ' '`를 붙인다.
   - 명령 옵션: `sed -i`(BSD는 `-i ''`), `date -d`, `readlink -f`, `grep -P`, `stat -c`를 쓰지 않는다. `timeout`은 있을 때만 쓰고 없으면 대신할 방법을 둔다. (codex-review `run.sh`의 bash 타이머)
-- **스크립트 CI** (`.github/workflows/scripts-test.yml`): 스크립트·템플릿·시험을 바꿔 push하면 Ubuntu·macOS·Windows에서 `plan-mark`·`plan-progress`·init 템플릿·codex-review 시험을 돌린다. (Windows는 `run-bash.ps1` 시험도) macOS는 Homebrew 도구가 있어도 `/bin/bash`와 `/usr/bin`의 awk·grep·sed를 PATH 앞에 두고 돌린다.
+- **스크립트 CI** (`.github/workflows/scripts-test.yml`): 스크립트·템플릿·시험을 바꿔 push하면 Ubuntu·macOS·Windows에서 `plan-mark`·`plan-progress`·init 템플릿·codex-review·`notify.sh` 시험을 돌린다. (Windows는 `run-bash.ps1`·`notify.ps1` 시험도) macOS는 Homebrew 도구가 있어도 `/bin/bash`와 `/usr/bin`의 awk·grep·sed를 PATH 앞에 두고 돌린다.
 - codex-review `run.sh`를 고치면 `bash tools/codex-test/test-run.sh`로 확인한다. (가짜 codex로 성공·형식 오류·인증 실패·사용량 한도·시간 초과·모델 재실행, `WORKFLOW_CODEX_TIMER=builtin`으로 bash 타이머)
 - `plan-progress.sh --fix`는 Phase·UC 제목 끝이 상태 꼬리(`— 대기 (0%)` 형식)일 때만 바꾸고, 꼬리가 없으면 제목 이름을 지우지 않고 끝에 붙인다. 상태 단어 뒤가 공백이나 `(`일 때만 꼬리로 보므로 `### Phase 1. 통계 — 완료율 계산 (100%)`처럼 상태 단어에 다른 글자가 바로 붙은 이름은 지우지 않는다. (손으로 쓴 `진행중`·`완료됨`·`대기중`은 꼬리로 본다) (`완료 건수 (100%)`처럼 상태 단어 뒤에 공백이 오는 이름은 설명이 붙은 꼬리와 구별할 수 없어 꼬리로 본다) 스크립트를 고치면 `bash tools/plan-progress-test/test.sh`로 확인한다. (제목 네 경우와 상태 단어로 시작하는 이름, 개수·`[x]`·상단 표·바·CRLF, `--rules`의 작업계획서·로드맵 README·CRLF·표시 줄 없음)
 - `plan-mark.sh`를 고치면 `bash tools/plan-mark-test/test.sh`로 확인한다. (착수·완료·되돌리기, 쉼표 ID, 이력 여러 행의 순서와 위치, `|` 이스케이프, 이력만 붙이기, 틀린 ID·중복 ID·이력 표 없음이면 파일 그대로, 코드 블록·규칙 블록 줄 제외, CRLF) PowerShell에서 래퍼로 부를 때 인자의 큰따옴표 `"`는 PowerShell 5.1이 지우므로, 커맨드는 내용을 작은따옴표로 넘기고 큰따옴표를 쓰지 않는다.

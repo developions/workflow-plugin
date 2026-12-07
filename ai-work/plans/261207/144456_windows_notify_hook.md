@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 23% (4/17) |
-| 최종 갱신 | 2026-12-07 14:57:37 |
+| 전체진행률 | 35% (6/17) |
+| 최종 갱신 | 2026-12-07 14:59:16 |
 
 ## 진행률
 
-`[■■□□□□□□□□] 23%`
+`[■■■□□□□□□□] 35%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -136,9 +136,9 @@
   - 시험 (가짜 powershell이 인자·stdin을 파일에 남김): `WORKFLOW_NOTIFY_OS=Darwin`·`Linux` → 가짜가 불리지 않고 종료 코드 0 / `MINGW64_NT-10.0` → 불림, 인자 `-File … question`, 한글 stdin이 그대로 / `WORKFLOW_NOTIFY=off` → 안 불림 / `WORKFLOW_NOTIFY_EVENTS=question,done`에서 `permission` → 안 불림, `done` → 불림 / `WORKFLOW_NOTIFY_EVENTS=' question , done '`에서 `done` → 불림 / `WORKFLOW_NOTIFY_EVENTS=` (빈 값) → 불림 / 이벤트 `foo`·없음 → 안 불림 / 가짜가 종료 코드 3 → `notify.sh`는 0 / powershell 명령 없음 → 0
 - [V] 1.4 `hooks/hooks.json` 작성: `{"hooks": {...}}`로 감싸고 네 이벤트에 `bash "${CLAUDE_PLUGIN_ROOT}/hooks/notify.sh" <이벤트>`, `"async": true`, `"timeout": 30`. (`PreToolUse` matcher `AskUserQuestion` → `question`, `Notification` matcher `permission_prompt` → `permission`, `StopFailure` → `error`, `Stop` → `done`) `test.ps1`에 hooks.json 시험을 더한다: JSON으로 읽힘, 최상위 `hooks`, 네 이벤트와 matcher, 각 명령의 이벤트 이름, `async`가 true
 
-### Phase 2. 시험 연결과 배포 문서 — 대기 (0%)
-- [ ] 2.1 `scripts-test.yml`에 `push.paths`(`plugins/workflow/hooks/**`, `tools/notify-test/**`)와 단계 `notify.sh`(세 OS, `bash tools/ci-run.sh tools/notify-test/test.sh`)·`notify.ps1 (Windows)`(`powershell -NoProfile -ExecutionPolicy Bypass -File tools/notify-test/test.ps1`)를 더한다. `tools/flow-test/run.sh`·`init-run.sh`에 `export WORKFLOW_NOTIFY=off`를 더한다
-- [ ] 2.2 README에 알림 hook 절(이벤트 4개와 제목·본문, Windows 11·Git Bash 필요, 기본 켜짐, 끄는 방법: `~/.claude/settings.json`(개인)·프로젝트 `.claude/settings.json`의 `env`에 `WORKFLOW_NOTIFY=off`·`WORKFLOW_NOTIFY_EVENTS`, 비대화형 실행, 방해 금지 모드·Windows 알림 설정에서 Windows PowerShell 알림이 꺼져 있으면 보이지 않음)을 넣고 `공통 파일` 표·시험 안내·`스크립트 CI` 줄을 고친다. `plugin.json`·`marketplace.json`(두 곳) 버전 1.25.0과 설명, CHANGELOG `[1.25.0]` 절(기본 켜짐과 끄는 방법 포함)
+### Phase 2. 시험 연결과 배포 문서 — 완료 (100%)
+- [V] 2.1 `scripts-test.yml`에 `push.paths`(`plugins/workflow/hooks/**`, `tools/notify-test/**`)와 단계 `notify.sh`(세 OS, `bash tools/ci-run.sh tools/notify-test/test.sh`)·`notify.ps1 (Windows)`(`powershell -NoProfile -ExecutionPolicy Bypass -File tools/notify-test/test.ps1`)를 더한다. `tools/flow-test/run.sh`·`init-run.sh`에 `export WORKFLOW_NOTIFY=off`를 더한다
+- [V] 2.2 README에 알림 hook 절(이벤트 4개와 제목·본문, Windows 11·Git Bash 필요, 기본 켜짐, 끄는 방법: `~/.claude/settings.json`(개인)·프로젝트 `.claude/settings.json`의 `env`에 `WORKFLOW_NOTIFY=off`·`WORKFLOW_NOTIFY_EVENTS`, 비대화형 실행, 방해 금지 모드·Windows 알림 설정에서 Windows PowerShell 알림이 꺼져 있으면 보이지 않음)을 넣고 `공통 파일` 표·시험 안내·`스크립트 CI` 줄을 고친다. `plugin.json`·`marketplace.json`(두 곳) 버전 1.25.0과 설명, CHANGELOG `[1.25.0]` 절(기본 켜짐과 끄는 방법 포함)
 
 ### Phase 3. 코드 정리 및 리뷰 — 대기 (0%)
 - [ ] 3.1 `/simplify`로 변경 코드 정리
@@ -177,3 +177,6 @@
 | 2026-12-07 14:56:44 | 항목 | 1.3 완료 — notify.sh와 test.sh 추가. 검증: test.sh 통과 18건, Windows 경로로 부른 notify.sh → 실제 powershell 실행 종료 코드 0 |
 | 2026-12-07 14:57:37 | 항목 | 1.4 완료 — hooks.json(네 이벤트, async, timeout 30)과 test.ps1 hooks.json 시험 추가. 검증: test.ps1 통과 35건, claude plugin validate 통과(경고는 라이선스 파일 없음뿐) |
 | 2026-12-07 14:57:37 | Phase | Phase 1 완료 (4/4) |
+| 2026-12-07 14:58:09 | 항목 | 2.1 완료 — scripts-test.yml에 push.paths 2개와 notify.sh(세 OS)·notify.ps1(Windows) 단계 추가, flow-test run.sh·init-run.sh에 WORKFLOW_NOTIFY=off. 검증: bash -n, ci-run.sh로 test.sh 통과 18건 |
+| 2026-12-07 14:59:16 | 항목 | 2.2 완료 — README 알림 hook 절(이벤트 표, 지원 범위, 비대화형, 보이지 않을 때, 끄기)·공통 파일 표·시험 안내·스크립트 CI 줄, plugin.json·marketplace.json 1.25.0과 설명, CHANGELOG [1.25.0]. 검증: JSON 읽기, claude plugin validate 통과 |
+| 2026-12-07 14:59:16 | Phase | Phase 2 완료 (2/2) |

@@ -17,6 +17,8 @@ set -uo pipefail
 
 [ $# -ge 2 ] || { echo "사용: bash $0 <기준 디렉토리> <시나리오> [이어서 보낼 말]" >&2; exit 2; }
 export MSYS_NO_PATHCONV=1
+# 이 플러그인의 알림 hook이 시험 중 토스트를 띄우지 않게 끈다. (claude -p는 비대화형이라 원래 알리지 않지만 확실히 끈다)
+export WORKFLOW_NOTIFY=off
 base=$(cd "$1" && (pwd -W 2>/dev/null || pwd)); sc=$2; more=${3:-}
 root=$(cd "$(dirname "$0")/../.." && (pwd -W 2>/dev/null || pwd))
 d="$base/fixtures/$sc"
