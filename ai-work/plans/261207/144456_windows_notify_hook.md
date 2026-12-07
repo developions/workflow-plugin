@@ -6,13 +6,13 @@
 | 작업 브랜치 | `feat/notify-hook` |
 | 커밋 방식 | 자동 |
 | 이슈 | - |
-| 작업상태 | 진행 |
-| 전체진행률 | 47% (8/17) |
-| 최종 갱신 | 2026-12-07 15:13:04 |
+| 작업상태 | 완료 |
+| 전체진행률 | 100% (17/17) |
+| 최종 갱신 | 2026-12-07 15:18:35 |
 
 ## 진행률
 
-`[■■■■□□□□□□] 47%`
+`[■■■■■■■■■■] 100%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -82,6 +82,12 @@
 | 8 | 2026-12-07 14:47:54 | plan · 상세 설계 | 알림을 본인 PC에서만 켜려면 어떻게 할까요? | 기본 꺼짐, 개인 설정에서 켬(추천) / 기본 켜짐, 팀원이 각자 끔 / 플러그인에 넣지 않음 | 기본 켜짐, 팀원이 각자 끔 | 사용자 지시 "팀원에게 저장하지 말고 해당 PC에만 알림을 하고싶어"에 알림은 각 PC에서만 뜬다고 설명한 뒤 물음. #3의 끄기 설정은 그대로 |
 | 9 | 2026-12-07 15:12:38 | do · 3.2 | code-review 지적 중 반영할 것 (1/2) | #1 stdin 비우기(추천) / #2 test.ps1 stderr 비동기(추천) / #3 대소문자 무시(추천) | #1, #2, #3 | 모두 이번 변경, nit |
 | 10 | 2026-12-07 15:12:38 | do · 3.2 | code-review 지적 중 반영할 것 (2/2) | #4 마크다운 기호 정리(추천) / #5 cli에서만 알림 / #6 WSL bash 대비 | #4, #5 | #6은 계획서와 충돌(결정 #7), 발생 조건 없음(1.1에서 hook이 Git Bash로 실행됨). #5로 비대화형 판단(1.1·1.2)을 `CLAUDE_CODE_ENTRYPOINT`가 있고 `cli`가 아니면 알리지 않음으로 바꿈 |
+| 11 | 2026-12-07 15:16:30 | do · DoD-3 | DoD-3 충족 여부 | 충족 — [V]로 표시 / 미충족 — 수정 작업항목 추가 / 나중에 확인 ([ ] 유지) | 충족 — [V]로 표시 | |
+| 12 | 2026-12-07 15:16:30 | do · DoD-4 | DoD-4 충족 여부 | 충족 — [V]로 표시 / 미충족 — 수정 작업항목 추가 / 나중에 확인 ([ ] 유지) | 충족 — [V]로 표시 | |
+| 13 | 2026-12-07 15:16:30 | do · DoD-5 | DoD-5 충족 여부 | 충족 — [V]로 표시 / 미충족 — 수정 작업항목 추가 / 나중에 확인 ([ ] 유지) | 충족 — [V]로 표시 | |
+| 14 | 2026-12-07 15:16:30 | do · DoD-6 | DoD-6 충족 여부 | 충족 — [V]로 표시 / 미충족 — 수정 작업항목 추가 / 나중에 확인 ([ ] 유지) | 충족 — [V]로 표시 | |
+| 15 | 2026-12-07 15:18:15 | do · DoD-7 | DoD-7 충족 여부 | 충족 — [V]로 표시 / 미충족 — 수정 작업항목 추가 / 나중에 확인 ([ ] 유지) | 충족 — [V]로 표시 | |
+| 16 | 2026-12-07 15:18:15 | do · DoD-8 | DoD-8 충족 여부 | 나중에 확인 ([ ] 유지)(추천) / 충족 — [V]로 표시 / 미충족 — 수정 작업항목 추가 | 충족 — [V]로 표시 | 질문 시점에 이 실행에서는 push하지 않았음 |
 
 ### 설계안 비교
 | 안 | 요약 | 변경 파일 | 장점 | 단점 / 리스크 | 작업량 | 성립 전제 |
@@ -147,15 +153,15 @@
 - [V] 3.2 `/code-review medium`으로 리뷰 후 선택한 지적 사항 반영
 
 ## 6. 완료 기준 (Definition of Done)
-- [ ] DoD-1 `notify.sh`가 macOS·Linux에서 powershell을 부르지 않고 0으로 끝나고, `WORKFLOW_NOTIFY=off`·`WORKFLOW_NOTIFY_EVENTS`에 따라 넘기거나 넘기지 않으며, 항상 0으로 끝난다 (확인: 명령 bash tools/notify-test/test.sh)
-- [ ] DoD-2 `notify.ps1`이 네 이벤트의 제목·본문을 만들고 자르기·특수문자·빈 값·깨진 입력·Windows 11 판단·`stop_hook_active`·비대화형을 처리하며, `hooks.json`이 네 이벤트를 `async`로 건다 (확인: 명령 powershell -NoProfile -ExecutionPolicy Bypass -File tools/notify-test/test.ps1)
-- [ ] DoD-3 Windows 11에서 플러그인을 로컬 경로로 설치하고(`/plugin marketplace add <저장소 경로>`, `/reload-plugins`) AskUserQuestion 질문·권한 승인 대기·응답 완료마다 토스트가 뜨고, 제목에 폴더 이름과 종류가 있으며 한글이 깨지지 않는다 (확인: 사용자)
-- [ ] DoD-4 AskUserQuestion 질문 한 번에 토스트가 하나만 뜬다 (NH-02) (확인: 사용자)
-- [ ] DoD-5 토스트를 클릭해도 새 PowerShell 창이 뜨지 않는다 (확인: 사용자)
-- [ ] DoD-6 `~/.claude/settings.json`의 `env`에 `WORKFLOW_NOTIFY=off`를 넣고 재시작하면 토스트가 뜨지 않고, `WORKFLOW_NOTIFY_EVENTS=question`이면 질문 토스트만 뜬다 (확인: 사용자)
-- [ ] DoD-7 1.1에서 비대화형을 가릴 값을 찾았으면 `claude -p` 실행에서 토스트가 뜨지 않고, 찾지 못했으면 README에 `claude -p`에서는 `WORKFLOW_NOTIFY=off`를 쓰라는 안내가 있다 (확인: 사용자)
-- [ ] DoD-8 push한 뒤 `scripts-test` CI가 Ubuntu·macOS·Windows에서 통과한다 (확인: 사용자)
-- [ ] DoD-9 버전 1.25.0이 `plugin.json`·`marketplace.json`(두 곳)·CHANGELOG에 같게 있다 (확인: 명령 grep -n "1.25.0" plugins/workflow/.claude-plugin/plugin.json .claude-plugin/marketplace.json CHANGELOG.md)
+- [V] DoD-1 `notify.sh`가 macOS·Linux에서 powershell을 부르지 않고 0으로 끝나고, `WORKFLOW_NOTIFY=off`·`WORKFLOW_NOTIFY_EVENTS`에 따라 넘기거나 넘기지 않으며, 항상 0으로 끝난다 (확인: 명령 bash tools/notify-test/test.sh)
+- [V] DoD-2 `notify.ps1`이 네 이벤트의 제목·본문을 만들고 자르기·특수문자·빈 값·깨진 입력·Windows 11 판단·`stop_hook_active`·비대화형을 처리하며, `hooks.json`이 네 이벤트를 `async`로 건다 (확인: 명령 powershell -NoProfile -ExecutionPolicy Bypass -File tools/notify-test/test.ps1)
+- [V] DoD-3 Windows 11에서 플러그인을 로컬 경로로 설치하고(`/plugin marketplace add <저장소 경로>`, `/reload-plugins`) AskUserQuestion 질문·권한 승인 대기·응답 완료마다 토스트가 뜨고, 제목에 폴더 이름과 종류가 있으며 한글이 깨지지 않는다 (확인: 사용자)
+- [V] DoD-4 AskUserQuestion 질문 한 번에 토스트가 하나만 뜬다 (NH-02) (확인: 사용자)
+- [V] DoD-5 토스트를 클릭해도 새 PowerShell 창이 뜨지 않는다 (확인: 사용자)
+- [V] DoD-6 `~/.claude/settings.json`의 `env`에 `WORKFLOW_NOTIFY=off`를 넣고 재시작하면 토스트가 뜨지 않고, `WORKFLOW_NOTIFY_EVENTS=question`이면 질문 토스트만 뜬다 (확인: 사용자)
+- [V] DoD-7 1.1에서 비대화형을 가릴 값을 찾았으면 `claude -p` 실행에서 토스트가 뜨지 않고, 찾지 못했으면 README에 `claude -p`에서는 `WORKFLOW_NOTIFY=off`를 쓰라는 안내가 있다 (확인: 사용자)
+- [V] DoD-8 push한 뒤 `scripts-test` CI가 Ubuntu·macOS·Windows에서 통과한다 (확인: 사용자)
+- [V] DoD-9 버전 1.25.0이 `plugin.json`·`marketplace.json`(두 곳)·CHANGELOG에 같게 있다 (확인: 명령 grep -n "1.25.0" plugins/workflow/.claude-plugin/plugin.json .claude-plugin/marketplace.json CHANGELOG.md)
 
 ## 7. 리스크 및 고려사항
 - **AskUserQuestion 중복**: AskUserQuestion이 `Notification`(`permission_prompt` 등)도 내는지 공식 문서로 확인하지 못했다. 내지 않는다는 전제로 `PreToolUse`에만 건다. DoD-4에서 두 개가 뜨면 `notify.ps1`의 `permission`에서 AskUserQuestion 관련 메시지를 건너뛰는 항목을 더한다.
@@ -187,3 +193,13 @@
 | 2026-12-07 15:13:04 | 계획 변경 | 결정 #10(code-review #5)으로 비대화형 판단을 대화형 CLI(CLAUDE_CODE_ENTRYPOINT=cli 또는 값 없음)에서만 알림으로 바꿈. 7. 리스크에 1줄 추가 |
 | 2026-12-07 15:13:04 | 항목 | 3.2 완료 — code-review: 지적 6건, 반영 5건(#1 일찍 끝낼 때 stdin 비우기, #2 test.ps1 stdout·stderr 비동기 읽기, #3 WORKFLOW_NOTIFY·EVENTS 대소문자 무시, #4 완료 본문 마크다운 기호 정리, #5 대화형 CLI에서만 알림) (미반영: #6 hooks.json WSL bash — 결정 #7, 1.1에서 Git Bash 실행 확인). README·CHANGELOG 문구 갱신. 검증: test.sh 27건·test.ps1 40건 통과(stdin 시험은 비우기를 빼면 실패함을 확인), 실제 토스트 호출 종료 코드 0 |
 | 2026-12-07 15:13:04 | Phase | Phase 3 완료 (2/2) |
+| 2026-12-07 15:14:02 | 항목 | DoD-1 확인 — bash tools/notify-test/test.sh 통과 27건 |
+| 2026-12-07 15:14:02 | 항목 | DoD-2 확인 — test.ps1 통과 40건 |
+| 2026-12-07 15:14:02 | 항목 | DoD-9 확인 — plugin.json·marketplace.json 두 곳·CHANGELOG에 1.25.0 |
+| 2026-12-07 15:18:35 | 항목 | DoD-3 확인 — 사용자 확인 |
+| 2026-12-07 15:18:35 | 항목 | DoD-4 확인 — 사용자 확인 |
+| 2026-12-07 15:18:35 | 항목 | DoD-5 확인 — 사용자 확인 |
+| 2026-12-07 15:18:35 | 항목 | DoD-6 확인 — 사용자 확인 |
+| 2026-12-07 15:18:35 | 항목 | DoD-7 확인 — 사용자 확인 |
+| 2026-12-07 15:18:35 | 항목 | DoD-8 확인 — 사용자 확인 |
+| 2026-12-07 15:18:36 | do 종료 | 완료 8건(1.1~3.2), 남음 0건, 완료 기준 9/9 / 변경 파일 12개 / test.sh 27건·test.ps1 40건 통과, claude plugin validate 통과 / 계획 변경 1건, 결정 8건 추가(#9~#16) / 커밋 5회 / 미커밋: 없음 |
