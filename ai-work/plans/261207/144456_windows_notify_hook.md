@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 35% (6/17) |
-| 최종 갱신 | 2026-12-07 14:59:16 |
+| 전체진행률 | 41% (7/17) |
+| 최종 갱신 | 2026-12-07 15:01:42 |
 
 ## 진행률
 
-`[■■■□□□□□□□] 35%`
+`[■■■■□□□□□□] 41%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -140,8 +140,8 @@
 - [V] 2.1 `scripts-test.yml`에 `push.paths`(`plugins/workflow/hooks/**`, `tools/notify-test/**`)와 단계 `notify.sh`(세 OS, `bash tools/ci-run.sh tools/notify-test/test.sh`)·`notify.ps1 (Windows)`(`powershell -NoProfile -ExecutionPolicy Bypass -File tools/notify-test/test.ps1`)를 더한다. `tools/flow-test/run.sh`·`init-run.sh`에 `export WORKFLOW_NOTIFY=off`를 더한다
 - [V] 2.2 README에 알림 hook 절(이벤트 4개와 제목·본문, Windows 11·Git Bash 필요, 기본 켜짐, 끄는 방법: `~/.claude/settings.json`(개인)·프로젝트 `.claude/settings.json`의 `env`에 `WORKFLOW_NOTIFY=off`·`WORKFLOW_NOTIFY_EVENTS`, 비대화형 실행, 방해 금지 모드·Windows 알림 설정에서 Windows PowerShell 알림이 꺼져 있으면 보이지 않음)을 넣고 `공통 파일` 표·시험 안내·`스크립트 CI` 줄을 고친다. `plugin.json`·`marketplace.json`(두 곳) 버전 1.25.0과 설명, CHANGELOG `[1.25.0]` 절(기본 켜짐과 끄는 방법 포함)
 
-### Phase 3. 코드 정리 및 리뷰 — 대기 (0%)
-- [ ] 3.1 `/simplify`로 변경 코드 정리
+### Phase 3. 코드 정리 및 리뷰 — 진행 (50%)
+- [V] 3.1 `/simplify`로 변경 코드 정리
 - [ ] 3.2 `/code-review medium`으로 리뷰 후 선택한 지적 사항 반영
 
 ## 6. 완료 기준 (Definition of Done)
@@ -180,3 +180,4 @@
 | 2026-12-07 14:58:09 | 항목 | 2.1 완료 — scripts-test.yml에 push.paths 2개와 notify.sh(세 OS)·notify.ps1(Windows) 단계 추가, flow-test run.sh·init-run.sh에 WORKFLOW_NOTIFY=off. 검증: bash -n, ci-run.sh로 test.sh 통과 18건 |
 | 2026-12-07 14:59:16 | 항목 | 2.2 완료 — README 알림 hook 절(이벤트 표, 지원 범위, 비대화형, 보이지 않을 때, 끄기)·공통 파일 표·시험 안내·스크립트 CI 줄, plugin.json·marketplace.json 1.25.0과 설명, CHANGELOG [1.25.0]. 검증: JSON 읽기, claude plugin validate 통과 |
 | 2026-12-07 14:59:16 | Phase | Phase 2 완료 (2/2) |
+| 2026-12-07 15:01:42 | 항목 | 3.1 완료 — simplify: notify.sh 값싼 확인(WORKFLOW_NOTIFY·비대화형·이벤트 목록)을 uname 앞으로, 비대화형 판단을 notify.sh에도 두어 powershell 실행 전에 끝냄, 이벤트 목록 판단을 trim·배열 대신 쉼표 case로, 경로 계산에서 cd·dirname 제거(Windows 경로면 cygpath 생략), test.sh run()·called/notcalled 중복 제거와 비대화형 시험 2건 추가. 미반영: flow-test의 WORKFLOW_NOTIFY=off 제거(작업항목 2.1이 정한 것), Get-FolderName의 Split-Path(경로 문자 오류 위험, 효과 작음), uname 대신 OSTYPE(시험용 WORKFLOW_NOTIFY_OS와 맞추기 위해 유지). 검증: test.sh 20건·test.ps1 35건 통과 |

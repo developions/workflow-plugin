@@ -27,18 +27,19 @@ input='{"cwd":"/w/프로젝트","message":"한글 메시지 <a> & \"b\""}'
 run() {
   local ev=$1; shift
   rm -f "$tmp/args" "$tmp/stdin"
-  if [ -n "$ev" ]; then
-    printf '%s' "$input" | env -u WORKFLOW_NOTIFY -u WORKFLOW_NOTIFY_EVENTS \
-      WORKFLOW_NOTIFY_OS=MINGW64_NT-10.0 WORKFLOW_NOTIFY_POWERSHELL="$tmp/fakeps" "$@" bash "$ns" "$ev"
-  else
-    printf '%s' "$input" | env -u WORKFLOW_NOTIFY -u WORKFLOW_NOTIFY_EVENTS \
-      WORKFLOW_NOTIFY_OS=MINGW64_NT-10.0 WORKFLOW_NOTIFY_POWERSHELL="$tmp/fakeps" "$@" bash "$ns"
-  fi
+  printf '%s' "$input" | env -u WORKFLOW_NOTIFY -u WORKFLOW_NOTIFY_EVENTS -u CLAUDE_CODE_ENTRYPOINT \
+    WORKFLOW_NOTIFY_OS=MINGW64_NT-10.0 WORKFLOW_NOTIFY_POWERSHELL="$tmp/fakeps" "$@" bash "$ns" ${ev:+"$ev"}
   code=$?
 }
 
-called()    { [ "$code" = 0 ] && [ -f "$tmp/args" ] && ok "$1" || bad "$1 — 종료 코드 $code, 불림 $([ -f "$tmp/args" ] && echo 예 || echo 아니오)"; }
-notcalled() { [ "$code" = 0 ] && [ ! -f "$tmp/args" ] && ok "$1" || bad "$1 — 종료 코드 $code, 불림 $([ -f "$tmp/args" ] && echo 예 || echo 아니오)"; }
+# 종료 코드가 0이고 가짜 powershell이 불렸는지(예/아니오)가 기대와 같은지 본다.
+expect_call() {
+  local want=$1 got=아니오
+  [ -f "$tmp/args" ] && got=예
+  [ "$code" = 0 ] && [ "$got" = "$want" ] && ok "$2" || bad "$2 — 종료 코드 $code, 불림 $got"
+}
+called()    { expect_call 예 "$1"; }
+notcalled() { expect_call 아니오 "$1"; }
 
 # 1. 지원하지 않는 OS는 부르지 않음
 run question WORKFLOW_NOTIFY_OS=Darwin;  notcalled 'macOS(Darwin)는 부르지 않음'
@@ -66,6 +67,10 @@ run done WORKFLOW_NOTIFY_EVENTS=question,done;        called 'EVENTS에 있는 �
 run done "WORKFLOW_NOTIFY_EVENTS= question , done ";  called 'EVENTS의 앞뒤 공백 무시'
 run error WORKFLOW_NOTIFY_EVENTS=errors;              notcalled 'EVENTS는 이름이 정확히 같아야 함'
 run done WORKFLOW_NOTIFY_EVENTS=;                     called 'EVENTS 빈 값은 전부'
+
+# 비대화형 실행은 powershell을 띄우기 전에 끝냄
+run done CLAUDE_CODE_ENTRYPOINT=sdk-cli;  notcalled '비대화형(CLAUDE_CODE_ENTRYPOINT=sdk-cli)은 부르지 않음'
+run done CLAUDE_CODE_ENTRYPOINT=cli;      called '대화형(CLAUDE_CODE_ENTRYPOINT=cli)은 부름'
 
 # 4. 이벤트 인자
 run foo;  notcalled '모르는 이벤트는 부르지 않음'

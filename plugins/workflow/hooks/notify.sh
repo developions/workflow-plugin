@@ -19,39 +19,41 @@ case "$ev" in
   *) exit 0 ;;
 esac
 
+# 값싼 확인부터 한다. (Git Bash에서는 외부 명령 하나가 수십 ms, powershell.exe는 수백 ms)
+[ "${WORKFLOW_NOTIFY:-}" = off ] && exit 0
+
+# 비대화형 실행(`claude -p`·SDK는 CLAUDE_CODE_ENTRYPOINT가 sdk로 시작)은 powershell을 띄우기 전에 끝낸다. (notify.ps1도 같은 판단을 한다)
+case "${CLAUDE_CODE_ENTRYPOINT:-}" in
+  sdk*) exit 0 ;;
+esac
+
+# 켤 이벤트 목록: 공백을 지우고 앞뒤에 쉼표를 붙여 `,<이벤트>,`가 있는지 본다. 비어 있으면 전부
+events=${WORKFLOW_NOTIFY_EVENTS:-}
+events=${events//[[:space:]]/}
+if [ -n "$events" ]; then
+  case ",$events," in
+    *",$ev,"*) ;;
+    *) exit 0 ;;
+  esac
+fi
+
 os=${WORKFLOW_NOTIFY_OS:-$(uname -s 2>/dev/null)}
 case "$os" in
   MINGW*|MSYS*|CYGWIN*) ;;
   *) exit 0 ;;
 esac
 
-[ "${WORKFLOW_NOTIFY:-}" = off ] && exit 0
-
-trim() {
-  local s=$1
-  s=${s#"${s%%[![:space:]]*}"}
-  s=${s%"${s##*[![:space:]]}"}
-  printf '%s' "$s"
-}
-
-events=$(trim "${WORKFLOW_NOTIFY_EVENTS:-}")
-if [ -n "$events" ]; then
-  found=
-  IFS=',' read -r -a list <<< "$events"
-  for e in "${list[@]}"; do
-    [ "$(trim "$e")" = "$ev" ] && { found=1; break; }
-  done
-  [ -n "$found" ] || exit 0
-fi
-
 ps=${WORKFLOW_NOTIFY_POWERSHELL:-powershell.exe}
 command -v "$ps" >/dev/null 2>&1 || exit 0
 
-dir=$(cd "$(dirname "$0")" 2>/dev/null && pwd) || exit 0
+# hooks.json은 `${CLAUDE_PLUGIN_ROOT}/hooks/notify.sh`(보통 Windows 경로)로 부른다. Windows 경로면 그대로 넘긴다.
+dir=${0%/*}
+[ "$dir" = "$0" ] && dir=.
 script="$dir/notify.ps1"
-if command -v cygpath >/dev/null 2>&1; then
-  script=$(cygpath -w "$script" 2>/dev/null) || script="$dir/notify.ps1"
-fi
+case "$script" in
+  [A-Za-z]:*) ;;
+  *) command -v cygpath >/dev/null 2>&1 && script=$(cygpath -w "$script" 2>/dev/null || printf '%s' "$script") ;;
+esac
 
 "$ps" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$script" "$ev" >/dev/null 2>&1
 exit 0
