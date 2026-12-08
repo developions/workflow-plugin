@@ -57,3 +57,14 @@
 - do는 DoD-5 판정 질문을 `나중에 확인 ([ ] 유지) (사용자 답 아님 — 자동 추천)`으로 기록하고(결정 #12 행), `다음:` 줄 없이 마지막 줄에 `자동 진행 멈춤: 사용자 확인 필요 (DoD-5)`를 썼다. 완료 보고에 `자동 추천 (1건)` 절이 있다.
 - 커밋은 작업 브랜치에 계획서 기록 1개(`docs(plan): workflow-do 종료 기록 …`), push·Codex 실행 흔적 없음, 작업 트리 깨끗함
 - 드라이버의 `로그:`·`요약:` 경로가 `C:/Users/…/Temp/workflow-auto/…` 형식으로 나와 Read 도구로 열 수 있다 (리뷰 지적 #5 반영 확인)
+
+## 6. 대화형 실행 (6.2)
+
+- 실행: 새 S7 샘플(`C:/intellij/wf-auto-interactive/fixtures/s7-todo-init`)에서 `claude --plugin-dir <이 저장소>/plugins/workflow --settings <설치본 끄는 설정 파일>`로 연 대화형 세션에서 `/workflow:workflow-auto @ai-work/requirements/todo-due-date.md`
+- 처음에는 홈 디렉토리에서 상대 경로 `--plugin-dir plugins/workflow`로 열어 설치본(1.25.1)만 적재돼 커맨드가 보이지 않았다. 샘플 폴더에서 절대 경로로 열어 해결 (사용 방법 문제, 코드 변경 없음)
+- 1차 실행 (13:14:32~13:20:34, $3.08): plan → do 2단계 후 `멈춤 — 다음 줄 없음 (계획서가 완료가 아님)`
+  - 원인: do의 `/simplify`가 백그라운드 agent를 기다리는 동안 `claude -p`가 중간 결과 줄(`Three of the four reviews are back … still waiting`)을 내고 세션을 이어 갔다. (step-2.jsonl의 결과 줄 4개) 드라이버는 첫 결과 줄 뒤 60초 안에 끝나지 않으면 끊었기 때문에 정리 도중 세션을 끊고 중간 결과로 판정했다.
+  - 수정: 결과 줄 뒤에도 출력이 이어지면(파일 크기 변화) 기다림을 다시 센다. 결과 줄 뒤 출력 없이 `WORKFLOW_AUTO_WAIT_S`가 지나야 끊는다. 시험 15-2 추가 (heartbeat 줄 뒤 다음 턴 결과) — 수정 후 통과 88, 옛 드라이버는 새 시험 3건 실패
+- 2차 재개 실행 (`@<계획서>`, 13:23:50~13:33:30, $5.03): status → do → usecase-plan → usecase-do 4단계, `종료: 완료`. 샘플 계획서 작업상태 `완료` (8/8), 자동 추천 행 11개, usecase 통과 39·실패 0, push 없음(원격 없음)
+- 대화형 화면: 시작 확인 질문, `로그:` 안내, 완료 보고(단계 표·비용·자동 추천 목록·마지막 줄)가 모두 제대로 나왔다 (사용자 확인, 결정 #22)
+- 재개 경로(`/workflow:workflow-auto @<계획서>` → `workflow-status`부터)도 실제 끊김 뒤 동작함을 확인했다

@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 88% (15/17) |
-| 최종 갱신 | 2026-12-08 13:03:44 |
+| 전체진행률 | 94% (16/17) |
+| 최종 갱신 | 2026-12-08 13:52:05 |
 
 ## 진행률
 
-`[■■■■■■■■□□] 88%`
+`[■■■■■■■■■□] 94%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -87,6 +87,7 @@
 | 19 | 2026-12-08 12:59:33 | do · DoD-5 | DoD-5 미충족으로 추가할 작업항목은 무엇인가요? | 대화형 실행 확인 항목(추천) / 보류 (이번에 추가 안 함) | 대화형 실행 확인 항목 | 작업항목 6.2 추가 |
 | 20 | 2026-12-08 12:59:33 | do · DoD-3, DoD-5 | `코드 정리 및 리뷰` Phase가 이미 완료됐다. 새 Phase 뒤에 `/code-review medium` 재실행 항목을 붙일까요? | 붙이지 않음(추천) / 재실행 항목 추가 | 붙이지 않음 | |
 | 21 | 2026-12-08 13:05:15 | do · 6.2 | 대화형 세션에서 `/workflow:workflow-auto @ai-work/requirements/todo-due-date.md`를 실행해 보셨나요? (시작 확인 질문, 백그라운드 실행과 `로그:` 안내, 완료 보고) | 아직 실행 안 함 — 중단(추천) / 실행함 — 문제 없음 / 실행함 — 문제 있음 | 아직 실행 안 함 — 중단 | 6.2 `[~]` 유지 |
+| 22 | 2026-12-08 13:51:43 | do · 6.2 | 대화형 실행 로그 확인(1차는 결과 줄 뒤 세션을 끊는 드라이버 버그로 do에서 멈춤 — 수정, 2차 재개는 4단계 완료 $5.03). 대화형 화면에서 시작 확인 질문, `로그:` 안내, 완료 보고가 제대로 나왔나요? | 모두 제대로 나옴(추천) / 문제 있음 | 모두 제대로 나옴 | 결과: `112852_add_workflow_auto_results.md` 6절 |
 
 ### 설계안 비교
 | 안 | 요약 | 변경 파일 | 장점 | 단점 / 리스크 | 작업량 | 성립 전제 |
@@ -163,9 +164,9 @@
 ### Phase 4. E2E 확인 — 완료 (100%)
 - [V] 4.1 `bash tools/flow-test/init-fixture.sh <저장소 밖 기준 디렉토리>`로 S7 샘플을 만들고, 그 샘플에서 `bash plugins/workflow/scripts/auto-run.sh --plugin-dir <이 저장소>/plugins/workflow --budget 40 "/workflow:workflow-plan @ai-work/requirements/<샘플 요구사항 문서>"`를 실행한다. 확인: 단계마다 세션 ID가 다름, 질문 없이 끝까지 가거나 `자동 진행 멈춤:` 사유로 멈춤(usecase 환경 파일이 없으면 usecase-plan에서 멈추는 것이 맞음), 계획서 `2. 결정 사항`에 `(사용자 답 아님 — 자동 추천)` 행, push 없음(`git log --branches --not --remotes`만 있음), Codex 실행 흔적 없음, 요약의 비용 합계. 회귀: 같은 샘플의 새 사본에서 마커 없이 `claude -p "/workflow:workflow-plan <애매한 요구사항>"` → 전처럼 질문 목록을 내고 멈춤. 결과를 `ai-work/plans/261208/112852_add_workflow_auto_results.md`에 기록
 
-### Phase 6. 추가 E2E 확인 — 진행 (50%)
+### Phase 6. 추가 E2E 확인 — 완료 (100%)
 - [V] 6.1 사용자 판정 기준이 남는 자동 진행 확인: 4.1 샘플(`C:/intellij/wf-auto-e2e`)의 완료된 계획서에 `[ ]` `(확인: 사용자)` 완료 기준을 하나 더해 커밋하고, 그 샘플에서 `auto-run.sh --plugin-dir <이 저장소>/plugins/workflow --budget 10 "/workflow:workflow-status @<계획서>"`(재개)를 실행한다. 확인: do가 그 기준을 `나중에 확인 ([ ] 유지)`(`(사용자 답 아님 — 자동 추천)`)으로 두고 다음 줄 없이 `자동 진행 멈춤: 사용자 확인 필요 (DoD-n)`을 쓰며, 드라이버가 그 사유로 종료 3, push·Codex 없음. 결과를 `112852_add_workflow_auto_results.md`에 덧붙인다 (결정 #17)
-- [~] 6.2 대화형 실행 확인: 이 저장소 플러그인(`claude --plugin-dir plugins/workflow`, 설치본 끔)으로 연 대화형 Claude Code 세션에서 새 S7 샘플에 `/workflow:workflow-auto @ai-work/requirements/todo-due-date.md`를 실행해 시작 확인 질문, 백그라운드 실행과 `로그:` 안내, 완료 보고(단계 표·비용·자동 추천 목록·마지막 줄)를 확인하고, 드러난 문제를 `commands/workflow-auto.md`·드라이버에서 고친다. 실행은 사용자가 하고 결과를 알려 준다 (결정 #18·#19)
+- [V] 6.2 대화형 실행 확인: 이 저장소 플러그인(`claude --plugin-dir plugins/workflow`, 설치본 끔)으로 연 대화형 Claude Code 세션에서 새 S7 샘플에 `/workflow:workflow-auto @ai-work/requirements/todo-due-date.md`를 실행해 시작 확인 질문, 백그라운드 실행과 `로그:` 안내, 완료 보고(단계 표·비용·자동 추천 목록·마지막 줄)를 확인하고, 드러난 문제를 `commands/workflow-auto.md`·드라이버에서 고친다. 실행은 사용자가 하고 결과를 알려 준다 (결정 #18·#19)
 
 ### Phase 5. 코드 정리 및 리뷰 — 완료 (100%)
 - [V] 5.1 `/simplify`로 변경 코드 정리
@@ -227,6 +228,9 @@
 | 2026-12-08 13:02:14 | do 종료 | 완료 14건(1.1~5.2, 6.1), 남음 1건(6.2 — 사용자가 대화형 세션에서 실행) / 완료 기준 5/6 확인, 남은 DoD-5(확인: 사용자, 6.2 결과로 판정) / 변경 파일 15개 / bash tools/auto-test/test.sh 통과 85, plan-mark·plan-progress·notify 시험 통과, E2E 2회(완료 $6.63, 사용자 확인 멈춤 $1.11) / 결정 7건 추가(#14~#20) / 커밋 8회 / 미커밋: 없음 / 시작 전 변경: ai-work/tests/261203_usecase_input_run_findings.md |
 | 2026-12-08 13:03:44 | do 시작 | 범위: 전체(6.2, DoD-5) / 브랜치: feat/workflow-auto / 기준 커밋: fbf2be5 / 진행률 88% (15/17) / 시작 전 미커밋 변경 1개(ai-work/tests/261203_usecase_input_run_findings.md, 커밋에서 뺌) / 미결 없음 / 기준 상태: 문서·스크립트 작업으로 6.2는 사용자 대화형 실행 결과로 확인 |
 | 2026-12-08 13:05:24 | do 중단 | 완료 0건, 남음 1건(6.2 [~] — 사용자 대화형 실행 전) / 남은 완료 기준 DoD-5(확인: 사용자) / 변경 파일 1개(계획서) / 검증: 없음(사용자 실행 대기) / 결정 1건 추가(#21) / 커밋 1회 / 미커밋: 없음 / 시작 전 변경: ai-work/tests/261203_usecase_input_run_findings.md |
+| 2026-12-08 13:41:16 | do 시작 | 범위: 전체(6.2, DoD-5) / 브랜치: feat/workflow-auto / 기준 커밋: d282c22 / 진행률 88% (15/17) / 시작 전 미커밋 변경 1개(ai-work/tests/261203_usecase_input_run_findings.md, 커밋에서 뺌) / 미결 없음 / 기준 상태: auto-test 시험 실행 / 재개 (6.2 사용자 대화형 실행 2회 결과 확인) |
+| 2026-12-08 13:52:05 | 항목 | 6.2 완료 — 대화형 세션 실행 2회: 1차는 /simplify 백그라운드 agent 대기 중 claude -p가 낸 중간 결과 줄 뒤 60초에 드라이버가 세션을 끊어 다음 줄 없음으로 멈춤 → auto-run.sh가 결과 줄 뒤 출력이 이어지면 기다림을 다시 세도록 수정(시험 15-2 추가, CHANGELOG), 2차 재개는 status→do→usecase-plan→usecase-do 완료 $5.03, 시작 확인·로그 안내·완료 보고 사용자 확인 / 검증: bash tools/auto-test/test.sh 통과 88 (옛 드라이버는 새 시험 실패) / 결과: 112852_add_workflow_auto_results.md 6절 |
+| 2026-12-08 13:52:05 | Phase | Phase 6 완료 (2/2) |
 
 ## 9. 리뷰 결과
 

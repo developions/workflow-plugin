@@ -24,7 +24,7 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 
 ### 추가
 - `workflow-auto`: 요구사항(문장·`@요구사항 문서`·`@로드맵 업무 파일`)부터 plan → (plan-review) → do → usecase-plan → usecase-do를 질문마다 추천안으로 정해 끝까지 자동으로 진행하는 커맨드. 시작 전에 한 번 확인한 뒤 드라이버 `scripts/auto-run.sh`를 세션의 백그라운드로 띄우고, 드라이버는 단계마다 새 `claude -p` 세션을 실행해 완료 보고의 `다음:` 줄로 잇는다. `@계획서`를 주면 `workflow-status`가 가리키는 다음 커맨드부터 이어 간다. 끝나면 단계별 표·비용 합계·자동 추천 결정 목록을 보고한다.
-- 드라이버는 멈춤 줄(`자동 진행 멈춤:`), 결과 없음·오류, 다음 줄이 없는데 계획서 미완료, 체인 밖 커맨드, 같은 프롬프트, usecase 실패 수정 횟수(`--fix-rounds`, 기본 2), 단계 수(`--max-steps`, 기본 12), 누적 비용(`--budget`, 기본 $100)에서 다음 단계를 시작하지 않는다. 로그는 저장소 밖 `${TMPDIR:-/tmp}/workflow-auto/`에 남긴다. 시험: `tools/auto-test/test.sh` (CI 등록)
+- 드라이버는 멈춤 줄(`자동 진행 멈춤:`), 결과 없음·오류, 다음 줄이 없는데 계획서 미완료, 체인 밖 커맨드, 같은 프롬프트, usecase 실패 수정 횟수(`--fix-rounds`, 기본 2), 단계 수(`--max-steps`, 기본 12), 누적 비용(`--budget`, 기본 $100)에서 다음 단계를 시작하지 않는다. 결과 줄 뒤에도 출력이 이어지는 세션(`/simplify`처럼 백그라운드 agent를 기다려 다음 턴이 이어지는 경우)은 끊지 않고 마지막 결과 줄을 쓰며, 결과 줄 뒤 출력 없이 60초(`WORKFLOW_AUTO_WAIT_S`)가 지나야 세션을 끝낸다. 로그는 저장소 밖 `${TMPDIR:-/tmp}/workflow-auto/`에 남긴다. 시험: `tools/auto-test/test.sh` (CI 등록)
 
 ### 변경
 - `workflow-plan`·`workflow-plan-review`·`workflow-do`·`workflow-usecase-plan`·`workflow-usecase-do`: AskUserQuestion이 없고 시스템 프롬프트에 `WORKFLOW_AUTO=recommend` 줄이 있을 때(자동 추천 모드, `references/auto-mode.md`) 질문 목록을 내고 멈추는 대신 추천안으로 정해 계속한다. 결정은 `2. 결정 사항`에 `(사용자 답 아님 — 자동 추천)`으로 남는다. 추천이 없거나 사용자만 아는 값이 필요한 질문, 기본 브랜치 커밋은 멈춘다. `(확인: 사용자)` 완료 기준은 `[ ]`로 두고 다음 줄 판정에서 남은 것으로 치지 않는다. Codex 교차 리뷰는 보내지 않는다. 마커가 없는 비대화형 실행은 전과 같다.

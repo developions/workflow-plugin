@@ -27,6 +27,11 @@ printf '%s\n' "$@" > "$d/args-$n"
 echo $$ > "$d/pid-$n"
 [ -f "$d/pre-$n" ] && sleep "$(cat "$d/pre-$n")"
 [ -f "$d/out-$n" ] && cat "$d/out-$n"
+# more-N: 결과 줄 뒤 1초마다 heartbeat 줄을 beats-N번(기본 3) 내고(백그라운드 agent 대기) 다음 턴의 결과를 낸다
+if [ -f "$d/more-$n" ]; then
+  for _ in $(seq 1 "$(cat "$d/beats-$n" 2> /dev/null || echo 3)"); do sleep 1; echo '{"type":"tool_progress","heartbeat":true}'; done
+  cat "$d/more-$n"
+fi
 [ -f "$d/post-$n" ] && sleep "$(cat "$d/post-$n")"
 exit "$(cat "$d/exit-$n" 2> /dev/null || echo 0)"
 EOF
@@ -268,6 +273,17 @@ WORKFLOW_AUTO_WAIT_S=2 run hang "/workflow:workflow-plan 요구"
 eq "$code" 0 "끝나지 않는 세션: 결과로 계속해 완료"
 [ $((SECONDS - t0)) -lt 20 ] && ok "끝나지 않는 세션: 기다리지 않음 ($((SECONDS - t0))초)" || bad "끝나지 않는 세션: $((SECONDS - t0))초 걸림"
 has "$log" "끝나지 않아 세션을 끝낸다" "끝나지 않는 세션: 알림"
+
+# 15-2. 결과 줄 뒤에도 출력이 이어지는 세션(백그라운드 agent 대기 후 다음 턴) → 끊지 않고 마지막 결과를 씀
+scen cont
+out 1 "agent를 기다립니다"
+res "둘${NL}다음: \`/workflow:workflow-do @ai-work/plans/p.md\`" > "$FAKE_DIR/more-1"
+echo 4 > "$FAKE_DIR/beats-1"
+out 2 "끝"
+WORKFLOW_AUTO_WAIT_S=2 run cont "/workflow:workflow-plan 요구"
+eq "$code" 0 "이어지는 세션: 마지막 결과로 계속해 완료"
+eq "$(calls)" 2 "이어지는 세션: 2단계 실행"
+lacks "$log" "끝나지 않아 세션을 끝낸다" "이어지는 세션: 끊지 않음"
 
 # 15-1. HUP(세션·터미널 닫힘) → 자식 종료, 잠금 삭제, 진행 중 단계를 요약에 남김
 scen hup

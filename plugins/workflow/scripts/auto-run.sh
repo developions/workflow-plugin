@@ -19,7 +19,8 @@
 #   결과 줄 없음·is_error / `자동 진행 멈춤:` 줄 / 다음 줄이 없는데 계획서 작업상태가 `완료`가 아님(계획서 경로를 모름 포함)
 #   / 체인 밖 커맨드 / 직전과 같은 프롬프트 / usecase-do → do 전환이 --fix-rounds 초과 / --max-steps 도달 / 누적 비용 ≥ --budget
 #   다음 줄이 없고 계획서(지금까지 프롬프트에 나온 마지막 `@ai-work/plans/…`)가 `완료`면 완료(0).
-# 환경 변수: WORKFLOW_AUTO_WAIT_S(결과 줄 뒤 세션이 끝나기를 기다리는 초, 기본 60. 넘으면 끝내고 결과는 쓴다)
+# 환경 변수: WORKFLOW_AUTO_WAIT_S(결과 줄 뒤 출력 없이 세션이 끝나기를 기다리는 초, 기본 60. 넘으면 끝내고 마지막 결과 줄을 쓴다.
+#           결과 줄 뒤에도 출력이 이어지면 백그라운드 agent를 기다려 다음 턴이 이어지는 것이므로 다시 센다)
 #           WORKFLOW_AUTO_STEP_MAX_S(단계 최대 초, 기본 7200)
 #           WORKFLOW_AUTO_POLL_S(세션이 끝났는지 보는 간격 초, 기본 1. 시험에서 줄인다)
 # 로그: ${TMPDIR:-/tmp}/workflow-auto/<저장소 이름>-<YYMMDD_HHMMSS>/ (step-N.jsonl·step-N.err·step-N.txt, summary.txt)
@@ -242,8 +243,12 @@ while :; do
     --append-system-prompt "$sysline" --output-format stream-json --verbose "$prompt" \
     > "$base.jsonl" 2> "$base.err" < /dev/null &
   child=$!
-  seen=0; why=""
+  seen=0; why=""; size=0
   while kill -0 "$child" 2> /dev/null; do
+    # 결과 줄 뒤에도 출력이 이어지면(백그라운드 agent를 기다리다 다음 턴이 이어지는 경우) 기다림을 다시 센다
+    now=$(wc -c < "$base.jsonl" 2> /dev/null | tr -d ' ')
+    if [ "$seen" != 0 ] && [ "${now:-0}" != "$size" ]; then seen=$SECONDS; fi
+    size=${now:-0}
     if [ "$seen" = 0 ] && grep -q '"type":"result"' "$base.jsonl" 2> /dev/null; then seen=$SECONDS; fi
     if [ "$seen" != 0 ] && [ $((SECONDS - seen)) -ge "$wait_s" ]; then
       echo "[$step] 결과 뒤 ${wait_s}초 안에 끝나지 않아 세션을 끝낸다"
