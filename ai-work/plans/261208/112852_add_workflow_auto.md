@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 13% (2/15) |
-| 최종 갱신 | 2026-12-08 11:52:36 |
+| 전체진행률 | 26% (4/15) |
+| 최종 갱신 | 2026-12-08 12:01:29 |
 
 ## 진행률
 
-`[■□□□□□□□□□] 13%`
+`[■■□□□□□□□□] 26%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -128,8 +128,8 @@
 - [V] 1.1 `references/auto-mode.md` 작성: (1) 켜지는 조건 — AskUserQuestion이 없고 시스템 프롬프트에 `WORKFLOW_AUTO=recommend` 줄이 있을 때만. (2) 추천 선택 — 물을 질문마다 `(Recommended)` 선택지를 고르고 `2. 결정 사항`에 원래 묻던 질문·선택지와 `선택` = `<선택지> (사용자 답 아님 — 자동 추천)`으로 기록. (3) 멈추는 경우 — 추천이 없거나 자유 입력이 필요한 질문, 추천 선택지가 사용자 행동을 전제(`accounts.yaml을 채웠음, 계속`, `직접 띄운 뒤 계속`), 추천이 `중단`, 작업 브랜치가 기본 브랜치여서 생긴 커밋 질문(결정 #9). 예외: do 3단계의 사람이 판정할 완료 기준(`(확인: 사용자)`) 질문은 추천이 없어도 멈추지 않고 `나중에 확인 ([ ] 유지)`로 정한다 (결정 #12). 멈출 때는 비대화형 규칙대로 질문 목록을 내고, 완료 보고의 `다음:` 줄 바로 앞에 `자동 진행 멈춤: <사유>` 한 줄. (4) 지키는 안전 규칙 — Codex는 묻지도 보내지도 않음, usecase 되돌리기 어려운 단계·계정·브랜치 불일치는 `비대화형 대체 동작` 그대로, push 없음. (5) 커맨드별 처리 표 (기준 브랜치 질문은 기존 추천 기준 = 결정 #1). (5-1) 다음 줄 — do·usecase-do가 다음 줄을 정할 때 원본 계획서에 남은 `(확인: 사용자)` 기준은 남은 것으로 치지 않는다. 그 기준만 남아 체인이 끝나면 다음 줄을 쓰지 않고 `자동 진행 멈춤: 사용자 확인 필요 (DoD-n, …)`를 쓴다 (결정 #12). (6) 완료 보고에 이번 실행의 자동 추천 목록(`질문 → 선택`)
 - [V] 1.2 커맨드 5개 절대 규칙에 분기 추가: "AskUserQuestion이 없고 자동 추천 모드(`자동 추천 모드`)면 `${CLAUDE_PLUGIN_ROOT}/references/auto-mode.md`를 Read해 따른다. 이 문서의 비대화형 멈춤·건너뜀 규칙보다 우선한다." plan-review는 Codex 줄, usecase-do는 `비대화형 대체 동작` 표 앞, do는 65·69·133·173·252행과 마지막 줄 규칙(307~316행), usecase-do는 마지막 줄 규칙(304~313행)이 이 분기와 어긋나지 않게 문구를 맞춘다. 마커가 없으면 기존 동작 그대로임을 같은 문장에 적는다
 
-### Phase 2. 드라이버 스크립트 — 대기 (0%)
-- [ ] 2.1 `scripts/auto-run.sh`와 `tools/auto-test/test.sh` 작성. 사용: `auto-run.sh [--budget USD] [--max-steps N] [--fix-rounds N] [--plugin-dir DIR] <첫 프롬프트>`. 단계마다 `claude -p --permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep Skill Agent TodoWrite mcp__plugin_playwright_playwright" --append-system-prompt "WORKFLOW_AUTO=recommend …" --output-format stream-json --verbose`를 env `WORKFLOW_AUTO=recommend`·`WORKFLOW_NOTIFY=off`·`MSYS_NO_PATHCONV=1`로 실행하고, `--plugin-dir`를 받으면 그 디렉토리를 넘기고 설치본(`workflow@workflow-tools`)은 `--settings`로 끈다. 결과 줄(`"type":"result"`)에서 마지막 `` 다음: `/workflow:…` ``·`자동 진행 멈춤:`·`total_cost_usd`·`is_error`를 jq·node 없이 grep/sed/awk로 읽는다. 멈춤: 다음 줄 없음 — 지금까지 프롬프트에 나온 마지막 `@ai-work/plans/…` 계획서를 같은 디렉토리의 `plan-progress.sh`로 읽어 작업상태 `완료`면 완료(0), 아니거나 계획서 경로가 없으면 멈춤(3) `다음 줄 없음` (결정 #13) / 멈춤 줄 / 결과 없음·`is_error` / 체인 밖 커맨드(plan·plan-review·do·usecase-plan·usecase-do·status 외) / 직전과 같은 프롬프트 / usecase-do → do 전환이 `--fix-rounds`(기본 2) 초과 / `--max-steps`(기본 12) 초과 / 누적 비용 ≥ `--budget`(기본 100, 결정 #8). 결과 줄 뒤 `WORKFLOW_AUTO_WAIT_S`(기본 60)초 안에 끝나지 않으면 종료시키고 결과는 쓴다. 단계 최대 시간 `WORKFLOW_AUTO_STEP_MAX_S`(기본 7200). 로그는 저장소 밖 `${TMPDIR:-/tmp}/workflow-auto/<저장소 이름>-<YYMMDD_HHMMSS>/`(`step-N.jsonl`, `summary.txt`). 잠금은 `$(git rev-parse --git-dir)/workflow-auto.lock`(PID). INT·TERM이면 자식 claude를 끝내고 잠금을 지운다. 종료 코드 0 완료 / 3 멈춤 / 1 실행 오류 / 2 인자 오류. macOS bash 3.2·BSD 도구 규칙(README `공통 파일`)을 지킨다. 시험(가짜 claude를 PATH 앞에, 인자·env를 파일로 남김):
+### Phase 2. 드라이버 스크립트 — 완료 (100%)
+- [V] 2.1 `scripts/auto-run.sh`와 `tools/auto-test/test.sh` 작성. 사용: `auto-run.sh [--budget USD] [--max-steps N] [--fix-rounds N] [--plugin-dir DIR] <첫 프롬프트>`. 단계마다 `claude -p --permission-mode acceptEdits --allowedTools "Bash PowerShell Read Write Edit Glob Grep Skill Agent TodoWrite mcp__plugin_playwright_playwright" --append-system-prompt "WORKFLOW_AUTO=recommend …" --output-format stream-json --verbose`를 env `WORKFLOW_AUTO=recommend`·`WORKFLOW_NOTIFY=off`·`MSYS_NO_PATHCONV=1`로 실행하고, `--plugin-dir`를 받으면 그 디렉토리를 넘기고 설치본(`workflow@workflow-tools`)은 `--settings`로 끈다. 결과 줄(`"type":"result"`)에서 마지막 `` 다음: `/workflow:…` ``·`자동 진행 멈춤:`·`total_cost_usd`·`is_error`를 jq·node 없이 grep/sed/awk로 읽는다. 멈춤: 다음 줄 없음 — 지금까지 프롬프트에 나온 마지막 `@ai-work/plans/…` 계획서를 같은 디렉토리의 `plan-progress.sh`로 읽어 작업상태 `완료`면 완료(0), 아니거나 계획서 경로가 없으면 멈춤(3) `다음 줄 없음` (결정 #13) / 멈춤 줄 / 결과 없음·`is_error` / 체인 밖 커맨드(plan·plan-review·do·usecase-plan·usecase-do·status 외) / 직전과 같은 프롬프트 / usecase-do → do 전환이 `--fix-rounds`(기본 2) 초과 / `--max-steps`(기본 12) 초과 / 누적 비용 ≥ `--budget`(기본 100, 결정 #8). 결과 줄 뒤 `WORKFLOW_AUTO_WAIT_S`(기본 60)초 안에 끝나지 않으면 종료시키고 결과는 쓴다. 단계 최대 시간 `WORKFLOW_AUTO_STEP_MAX_S`(기본 7200). 로그는 저장소 밖 `${TMPDIR:-/tmp}/workflow-auto/<저장소 이름>-<YYMMDD_HHMMSS>/`(`step-N.jsonl`, `summary.txt`). 잠금은 `$(git rev-parse --git-dir)/workflow-auto.lock`(PID). INT·TERM이면 자식 claude를 끝내고 잠금을 지운다. 종료 코드 0 완료 / 3 멈춤 / 1 실행 오류 / 2 인자 오류. macOS bash 3.2·BSD 도구 규칙(README `공통 파일`)을 지킨다. 시험(가짜 claude를 PATH 앞에, 인자·env를 파일로 남김):
   - 연결: 1단계 결과 `` 다음: `/workflow:workflow-do @p.md` ``, 2단계 결과 다음 줄 없음, `p.md` 작업상태 완료 → 2단계 실행, 종료 0, `summary.txt`에 `종료: 완료`
   - 다음 줄 없음인데 계획서가 완료가 아님(`[ ]` 남음) → 3 `다음 줄 없음`, 첫 단계(plan)에서 다음 줄 없음(계획서 경로 없음) → 3 (결정 #13)
   - 본문 중간의 다른 `다음:`은 무시하고 마지막 줄만 씀, `\"` 이스케이프 풀림, 한글 수정 지시(`UC-02 잠금 해제 후 로그인 실패 — 해제 API 수정`) 그대로 다음 프롬프트로
@@ -146,7 +146,7 @@
   - 실행 중 드라이버에 TERM → 가짜 claude 프로세스가 끝나고 잠금이 지워짐
   - 결과 뒤 끝나지 않는 가짜 claude, `WORKFLOW_AUTO_WAIT_S=2` → 종료시키고 그 단계 결과로 계속
   - 인자 없음·`--budget abc` → 2, `claude` 없음 → 1, git 저장소 밖 → 1
-- [ ] 2.2 `.github/workflows/scripts-test.yml`에 `tools/auto-test/**` 경로와 `auto-run.sh` 시험 단계(`bash tools/ci-run.sh tools/auto-test/test.sh`) 추가 (`plugins/workflow/scripts/**`는 이미 경로에 있음)
+- [V] 2.2 `.github/workflows/scripts-test.yml`에 `tools/auto-test/**` 경로와 `auto-run.sh` 시험 단계(`bash tools/ci-run.sh tools/auto-test/test.sh`) 추가 (`plugins/workflow/scripts/**`는 이미 경로에 있음)
 
 ### Phase 3. 커맨드와 문서 — 대기 (0%)
 - [ ] 3.1 `commands/workflow-auto.md` 작성 (`disable-model-invocation: true`, 지시문 영어·출력 한국어, frontmatter `description`·`argument-hint` 한국어): 입력 판정(빈 입력 → 요구사항을 문장으로 달라고 하고 끝 / `@ai-work/plans/…` → 첫 프롬프트 `/workflow:workflow-status @<계획서>` / `@ai-work/roadmaps/…/NN_*.md` → plan / 로드맵 `README.md` → 업무 파일을 고르라고 안내하고 끝 / 그 밖 → `/workflow:workflow-plan <입력>`, 앞의 `--budget <USD>` 등 옵션 분리), 사전 확인(git 저장소, `claude` 명령, Git Bash — Bash 도구 또는 `run-bash.ps1 --find`), 시작 확인 한 번(결정 #7: 실행할 단계, 예상 시간·비용, 셸 전체 허용·자동 커밋·push 없음, 비용 한도; `시작 (Recommended)` / `중단`. 대화 기록할 계획서가 아직 없으므로 결정에 남기지 않음), 드라이버를 `--plugin-dir ${CLAUDE_PLUGIN_ROOT}`로 `run_in_background` 실행(Bash 도구가 없으면 PowerShell + `run-bash.ps1`), 시작 직후 로그·요약 경로 안내, 완료 알림을 받으면 `summary.txt`로 단계별 표(커맨드·결과·시간·비용), 종료 사유, 계획서 `2. 결정 사항`의 `자동 추천` 행 목록, 남은 `(확인: 사용자)` 기준(결정 #12), 남은 일을 보고하고 마지막 줄은 드라이버가 멈춘 단계의 `다음:` 줄(완료면 쓰지 않음)
@@ -192,6 +192,9 @@
 | 2026-12-08 11:51:23 | 항목 | 1.1 완료 — references/auto-mode.md 작성 (켜지는 조건, 추천 선택·기록, 멈춤 조건·멈춤 줄, 안전 규칙, 커맨드별 처리, 다음 줄 규칙) / 검증: 문서 — 5개 커맨드의 질문·추천 문구와 대조 |
 | 2026-12-08 11:52:36 | 항목 | 1.2 완료 — 커맨드 5개 절대 규칙에 자동 추천 모드 분기 (plan 40행, plan-review Codex 줄·2단계, do 65·69·133·173·252행·마지막 줄, usecase-plan 41행, usecase-do 대체 동작 앞·마지막 줄) / 검증: 문서 — 마커 없으면 기존 동작임을 각 문장에 적음 |
 | 2026-12-08 11:52:36 | Phase | Phase 1 완료 (2/2) |
+| 2026-12-08 12:01:18 | 항목 | 2.1 완료 — scripts/auto-run.sh(단계 연결·멈춤 조건·비용·잠금·로그·신호 처리)와 tools/auto-test/test.sh(가짜 claude) 작성 / 검증: bash tools/auto-test/test.sh 통과 72 |
+| 2026-12-08 12:01:29 | 항목 | 2.2 완료 — scripts-test.yml에 tools/auto-test/** 경로와 auto-run.sh 시험 단계 추가 / 검증: diff 확인 (CI 실행은 push 후) |
+| 2026-12-08 12:01:29 | Phase | Phase 2 완료 (2/2) |
 
 ## 9. 리뷰 결과
 
