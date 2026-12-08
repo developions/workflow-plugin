@@ -127,9 +127,9 @@ function Show-Toast([string]$title, [string]$body, [string]$tag) {
   [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
   [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
   # activationType="background": 클릭해도 Windows PowerShell 새 창을 띄우지 않고 알림만 닫는다.
-  # duration="long": 화면에 약 25초 떠 있는다. (기본 short는 약 5~7초)
+  # duration="short"(약 5~7초): 같은 보낸 곳의 토스트는 쌓이지 않고 하나씩 차례로 뜨므로, 길게 두면 뒤 알림이 늦게 나온다.
   $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
-  $xml.LoadXml('<toast activationType="background" duration="long"><visual><binding template="ToastGeneric"><text></text><text></text></binding></visual></toast>')
+  $xml.LoadXml('<toast activationType="background" duration="short"><visual><binding template="ToastGeneric"><text></text><text></text></binding></visual></toast>')
   # 문자열로 XML을 조립하지 않고 텍스트 노드로 넣는다. (`<`·`&`·`"`가 그대로 보인다)
   $nodes = $xml.GetElementsByTagName('text')
   [void]$nodes.Item(0).AppendChild($xml.CreateTextNode($title))
