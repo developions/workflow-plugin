@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 40% (6/15) |
-| 최종 갱신 | 2026-12-08 12:04:07 |
+| 전체진행률 | 46% (7/15) |
+| 최종 갱신 | 2026-12-08 12:17:20 |
 
 ## 진행률
 
-`[■■■■□□□□□□] 40%`
+`[■■■■□□□□□□] 46%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -152,8 +152,8 @@
 - [V] 3.1 `commands/workflow-auto.md` 작성 (`disable-model-invocation: true`, 지시문 영어·출력 한국어, frontmatter `description`·`argument-hint` 한국어): 입력 판정(빈 입력 → 요구사항을 문장으로 달라고 하고 끝 / `@ai-work/plans/…` → 첫 프롬프트 `/workflow:workflow-status @<계획서>` / `@ai-work/roadmaps/…/NN_*.md` → plan / 로드맵 `README.md` → 업무 파일을 고르라고 안내하고 끝 / 그 밖 → `/workflow:workflow-plan <입력>`, 앞의 `--budget <USD>` 등 옵션 분리), 사전 확인(git 저장소, `claude` 명령, Git Bash — Bash 도구 또는 `run-bash.ps1 --find`), 시작 확인 한 번(결정 #7: 실행할 단계, 예상 시간·비용, 셸 전체 허용·자동 커밋·push 없음, 비용 한도; `시작 (Recommended)` / `중단`. 대화 기록할 계획서가 아직 없으므로 결정에 남기지 않음), 드라이버를 `--plugin-dir ${CLAUDE_PLUGIN_ROOT}`로 `run_in_background` 실행(Bash 도구가 없으면 PowerShell + `run-bash.ps1`), 시작 직후 로그·요약 경로 안내, 완료 알림을 받으면 `summary.txt`로 단계별 표(커맨드·결과·시간·비용), 종료 사유, 계획서 `2. 결정 사항`의 `자동 추천` 행 목록, 남은 `(확인: 사용자)` 기준(결정 #12), 남은 일을 보고하고 마지막 줄은 드라이버가 멈춘 단계의 `다음:` 줄(완료면 쓰지 않음)
 - [V] 3.2 문서·버전: README(커맨드 표 행, `## 자동 진행 (workflow-auto)` 절 — 흐름·입력·멈춤 조건·권한·비용·로그 위치·재개·리스크, `공통 파일` 표에 `scripts/auto-run.sh`·`references/auto-mode.md`, `흐름` 절의 다음 줄 설명 옆에 드라이버가 이 줄 형식에 기대는 의존(7. 리스크), 드라이버 시험 안내, `문서 언어` 절의 `disable-model-invocation` 설명에 새 커맨드 포함), QUICKSTART(짧은 `자동으로 끝까지` 절), CHANGELOG `[1.26.0] - 2026-12-08`, `plugin.json`·`marketplace.json`(`metadata.version`·`plugins[].version`) 1.26.0과 description에 workflow-auto
 
-### Phase 4. E2E 확인 — 대기 (0%)
-- [ ] 4.1 `bash tools/flow-test/init-fixture.sh <저장소 밖 기준 디렉토리>`로 S7 샘플을 만들고, 그 샘플에서 `bash plugins/workflow/scripts/auto-run.sh --plugin-dir <이 저장소>/plugins/workflow --budget 40 "/workflow:workflow-plan @ai-work/requirements/<샘플 요구사항 문서>"`를 실행한다. 확인: 단계마다 세션 ID가 다름, 질문 없이 끝까지 가거나 `자동 진행 멈춤:` 사유로 멈춤(usecase 환경 파일이 없으면 usecase-plan에서 멈추는 것이 맞음), 계획서 `2. 결정 사항`에 `(사용자 답 아님 — 자동 추천)` 행, push 없음(`git log --branches --not --remotes`만 있음), Codex 실행 흔적 없음, 요약의 비용 합계. 회귀: 같은 샘플의 새 사본에서 마커 없이 `claude -p "/workflow:workflow-plan <애매한 요구사항>"` → 전처럼 질문 목록을 내고 멈춤. 결과를 `ai-work/plans/261208/112852_add_workflow_auto_results.md`에 기록
+### Phase 4. E2E 확인 — 완료 (100%)
+- [V] 4.1 `bash tools/flow-test/init-fixture.sh <저장소 밖 기준 디렉토리>`로 S7 샘플을 만들고, 그 샘플에서 `bash plugins/workflow/scripts/auto-run.sh --plugin-dir <이 저장소>/plugins/workflow --budget 40 "/workflow:workflow-plan @ai-work/requirements/<샘플 요구사항 문서>"`를 실행한다. 확인: 단계마다 세션 ID가 다름, 질문 없이 끝까지 가거나 `자동 진행 멈춤:` 사유로 멈춤(usecase 환경 파일이 없으면 usecase-plan에서 멈추는 것이 맞음), 계획서 `2. 결정 사항`에 `(사용자 답 아님 — 자동 추천)` 행, push 없음(`git log --branches --not --remotes`만 있음), Codex 실행 흔적 없음, 요약의 비용 합계. 회귀: 같은 샘플의 새 사본에서 마커 없이 `claude -p "/workflow:workflow-plan <애매한 요구사항>"` → 전처럼 질문 목록을 내고 멈춤. 결과를 `ai-work/plans/261208/112852_add_workflow_auto_results.md`에 기록
 
 ### Phase 5. 코드 정리 및 리뷰 — 대기 (0%)
 - [ ] 5.1 `/simplify`로 변경 코드 정리
@@ -198,6 +198,8 @@
 | 2026-12-08 12:02:37 | 항목 | 3.1 완료 — commands/workflow-auto.md 작성 (입력 판정, 사전 확인, 시작 확인 1회, 백그라운드 실행, 완료 보고·마지막 줄) / 검증: 문서 — auto-run.sh 인자·출력(로그:·종료:·요약:)과 대조 |
 | 2026-12-08 12:04:07 | 항목 | 3.2 완료 — README(커맨드 표, 자동 진행 절, 공통 파일 표, 흐름의 다음 줄 계약, 드라이버 시험 안내, 문서 언어), QUICKSTART 자동 절, CHANGELOG [1.26.0], plugin.json·marketplace.json 1.26.0 / 검증: 버전 grep 일치 |
 | 2026-12-08 12:04:07 | Phase | Phase 3 완료 (2/2) |
+| 2026-12-08 12:17:20 | 항목 | 4.1 완료 — S7 샘플 E2E: 4단계(plan→do→usecase-plan→usecase-do) 완료 종료 0, $6.63, 세션 4개 모두 다름, 자동 추천 결정 9행, push·Codex 없음 / 회귀: 마커 없는 plan은 질문 목록 내고 멈춤 / 결과: 112852_add_workflow_auto_results.md |
+| 2026-12-08 12:17:20 | Phase | Phase 4 완료 (1/1) |
 
 ## 9. 리뷰 결과
 
