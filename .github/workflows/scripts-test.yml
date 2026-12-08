@@ -1,4 +1,4 @@
-# 플러그인 스크립트(plan-progress.sh, plan-mark.sh, codex-review의 run.sh, init 템플릿, 알림 hook)를 세 OS에서 시험한다.
+# 플러그인 스크립트(plan-progress.sh, plan-mark.sh, codex-review의 run.sh, init 템플릿, 알림 hook, workflow-auto 드라이버 auto-run.sh)를 세 OS에서 시험한다.
 # macOS는 기본 도구(/bin/bash 3.2, BSD awk·grep·sed)를 PATH 앞에 둔다. 러너에 Homebrew bash·gawk가 있어도 쓰는 사람의 기본 환경으로 확인하기 위해서다.
 name: scripts-test
 
@@ -15,6 +15,7 @@ on:
       - 'tools/run-bash-test/**'
       - 'plugins/workflow/hooks/**'
       - 'tools/notify-test/**'
+      - 'tools/auto-test/**'
       - 'tools/ci-run.sh'
       - '.github/workflows/scripts-test.yml'
   pull_request:
@@ -76,6 +77,10 @@ jobs:
       - name: notify.sh
         if: success() || failure()
         run: bash tools/ci-run.sh tools/notify-test/test.sh
+
+      - name: auto-run.sh
+        if: success() || failure()
+        run: bash tools/ci-run.sh tools/auto-test/test.sh
 
       - name: notify.ps1 (Windows)
         if: runner.os == 'Windows' && (success() || failure())

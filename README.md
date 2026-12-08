@@ -84,7 +84,7 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workflo
 - 다른 문서가 이름으로 가리키는 장·이름표는 정의한 곳에 한글 이름을 괄호로 함께 둔다. (예: `**Editing the plan** (\`계획서 고치기\`)`) 다른 문서의 이름표를 가리킬 때는 그 문서에 있는 이름을 그대로 쓴다.
 - frontmatter의 `description`·`argument-hint`는 `/` 메뉴에 보이므로 한국어로 둔다.
 - 커맨드 문서는 실행하는 내내 모든 턴의 입력에 들어간다. 드물게만 쓰는 분기(다른 브랜치의 계획서 찾기, 예전 형식 올리기, 추가 지시 반영, 이전 실행 정리, 병렬 그룹, `코드 정리 및 리뷰` Phase, 로드맵 업무)는 `references/<커맨드>/`로 빼고, 본문에는 "언제 그 파일을 읽는지"만 남긴다. 빼낸 파일은 그 분기에 들어설 때만 Read로 읽는다. (1.22.0: `workflow-do` 124KB → 약 75KB. 첫 턴 지시문 적재 83.0K → 66.7K 토큰. 분리한 문서를 그 분기에서만 읽는 것을 E2E로 확인했다)
-- 파일·브랜치·git 상태를 바꾸는 커맨드는 `/`로 직접 입력했을 때만 실행된다. (`disable-model-invocation: true` — Claude가 대화 맥락만 보고 스스로 실행하지 않는다) 예외는 두 가지다.
+- 파일·브랜치·git 상태를 바꾸는 커맨드는 `/`로 직접 입력했을 때만 실행된다. (`disable-model-invocation: true` — Claude가 대화 맥락만 보고 스스로 실행하지 않는다) 셸 명령을 승인 없이 실행하는 세션을 띄우는 `workflow-auto`도 여기에 든다. 예외는 두 가지다.
   - `workflow-status`: 읽기 전용이라 Claude가 부를 수 있게 열어 두었다. "어디까지 했지?", "다음에 뭐 하면 돼?"처럼 진행 상황을 말로 물으면 Claude가 이 커맨드로 답한다.
   - skill 네 개(`db-design`, `api-design`, `ui-design`, `codex-review`): 커맨드가 Skill 도구로 불러야 하므로 열어 두었다. (아래 `skill` 참고)
 
@@ -100,6 +100,7 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workflo
 | `/workflow:workflow-usecase-plan @<계획서>` | Playwright MCP용 usecase 계획서 생성 | `ai-work/usecases/YYMMDD/HHMISS_[summary].md` |
 | `/workflow:workflow-usecase-do @<usecase> [UC-01,...]` | usecase를 Playwright MCP로 실행하고 결과 체크 | usecase 계획서 갱신, `<usecase 파일명>_evidence/<실행 YYMMDD_HHMISS>/` 증적 |
 | `/workflow:workflow-status [@<계획서> \| all]` | 로드맵·계획서·usecase 진행 현황(브랜치, 진행률, 진행중·미결 항목)과 다음에 실행할 커맨드. 다른 브랜치의 계획서도 브랜치를 바꾸지 않고 읽는다 | 없음 (읽기 전용) |
+| `/workflow:workflow-auto [--budget USD] <요구사항 \| @문서 \| @업무 파일 \| @계획서>` | plan부터 usecase-do까지 질문을 추천안으로 정해 끝까지 자동 진행. 단계마다 새 `claude -p` 세션으로 실행하고, 시작 전에 한 번 확인한다. `@계획서`면 이어 간다 (아래 `자동 진행 (workflow-auto)`) | 각 커맨드의 산출물, 저장소 밖 실행 로그·요약 |
 
 ## skill
 
@@ -222,6 +223,8 @@ Claude Code는 플러그인 hook 하나만 끄는 설정이 없으므로 환경 
 | `templates/plan-template.md` | 작업계획서 템플릿 (`진행 관리 규칙`·`결정 · 이력 기록 규칙` 블록 포함) | `workflow-plan`(작성), `workflow-do`·`workflow-plan-review`(예전 형식 계획서 올리기) |
 | `scripts/plan-progress.sh` | 체크 표기를 세어 진행률·진행률 바·작업상태·Phase/UC 제목이 맞는지 확인한다. 다른 곳만 `적힌 값 → 맞는 값`으로 출력한다. 기본은 파일을 고치지 않고, `--fix`를 주면 그 값으로 고친다 (체크 표기의 상태와 `최종 갱신`은 고치지 않음. 종료 코드 1은 실행 오류일 때만). `--rules`를 주면 먼저 `<!-- 규칙 블록 -->` 줄을 템플릿의 규칙 블록으로 바꾼다 (작업계획서는 `plan-template.md`, 로드맵 README는 `roadmap-template.md`) | 계획서를 고치는 커맨드 모두와 `usecase-runner` (`진행 표시 확인`), `workflow-status`(현황 조회). `--rules`는 `workflow-plan`·`workflow-roadmap`이 새 문서를 쓴 직후 |
 | `scripts/plan-mark.sh` | 작업계획서의 체크 표기 바꾸기(`--start`·`--done`·`--reset <ID,...>`)와 `8. 작업 이력` 행 추가(`--log <구분> <내용>`, 여러 번)를 한 번에 한다. 체크 표기를 바꾸면 `최종 갱신`을 같은 시각으로 고치고 `plan-progress.sh --fix`까지 돌린다. 첫 줄에 쓴 시각(`시각 <값>`)을 출력한다. 내용의 `\|`는 `\\|`로 바꾼다. 틀린 ID 등 하나라도 틀리면 파일을 고치지 않고 `실행 오류`·종료 코드 1 | `workflow-do` (`계획서 표시`) |
+| `references/auto-mode.md` | 자동 추천 모드 규칙: 켜지는 조건(AskUserQuestion이 없고 시스템 프롬프트에 `WORKFLOW_AUTO=recommend` 줄), 추천 선택과 `(사용자 답 아님 — 자동 추천)` 기록, 멈추는 경우와 `자동 진행 멈춤:` 줄, 지키는 안전 규칙, 커맨드별 처리, 다음 줄 규칙 | `workflow-plan`·`workflow-plan-review`·`workflow-do`·`workflow-usecase-plan`·`workflow-usecase-do` (마커가 있을 때만 읽음) |
+| `scripts/auto-run.sh` | `workflow-auto`의 드라이버. 단계마다 새 `claude -p`(`--permission-mode acceptEdits`, 셸·Playwright 허용, `--append-system-prompt "WORKFLOW_AUTO=recommend …"`)를 실행하고 결과 줄의 마지막 `다음:` 줄로 다음 단계를 잇는다. 멈춤 조건·비용 합계·잠금(`<git dir>/workflow-auto.lock`)·로그(`${TMPDIR:-/tmp}/workflow-auto/<저장소>-<시각>/`)·INT·TERM 처리. 종료 코드 0 완료 / 3 멈춤 / 1 실행 오류 / 2 인자 오류 | `workflow-auto` (백그라운드). 터미널에서 직접 실행할 수도 있다 |
 | `references/workflow-do/*.md` | `workflow-do`에서 드물게 쓰는 분기를 뺀 문서 (`plan-location`·`additional-instruction`·`plan-format`·`uncommitted-changes`·`parallel-group`·`cleanup-review`·`roadmap`) | `workflow-do` (그 분기에 들어설 때만 읽음) |
 | `scripts/run-bash.ps1` | Bash 도구가 없는 Windows 세션에서 bash 스크립트(`plan-progress.sh`, `plan-mark.sh`, codex-review의 `run.sh`)를 실행하는 래퍼. Git Bash를 `git --exec-path`에서 Git 루트까지 거슬러 `bin\bash.exe` → `usr\bin\bash.exe`로 찾고, 없으면 `Get-Command bash -All` 중 `System32`(WSL)·`WindowsApps`가 아닌 것을 쓴다. 한글 출력이 깨지지 않게 출력 인코딩을 UTF-8로 두고, 스크립트의 종료 코드를 그대로 돌려준다. 못 찾으면 `bash 없음`·127, `--find`는 고른 경로만 출력 | `plan-progress.sh`·`plan-mark.sh`·`run.sh`를 부르는 커맨드 모두와 `usecase-runner` (Bash 도구가 없을 때) |
 | `hooks/hooks.json`, `hooks/notify.sh`, `hooks/notify.ps1` | 알림 hook. `hooks.json`이 네 이벤트에 `notify.sh <이벤트>`를 `async`로 건다. `notify.sh`는 Windows(Git Bash)이고 `WORKFLOW_NOTIFY`·`WORKFLOW_NOTIFY_EVENTS`·알리지 않는 실행(진입점 값)으로 꺼져 있지 않을 때만 `powershell.exe -File notify.ps1`로 hook 입력을 넘긴다. `notify.ps1`이 입력 JSON으로 제목·본문을 만들고 Windows 11·진입점·`stop_hook_active`·질문 직후의 승인 대기를 가린 뒤 WinRT 토스트를 띄운다(같은 폴더·종류는 대체, 1시간 뒤 만료). 둘 다 항상 0으로 끝난다 | Claude Code (플러그인 hook. 위 `알림 hook` 절) |
@@ -235,8 +238,9 @@ Claude Code는 플러그인 hook 하나만 끄는 설정이 없으므로 환경 
   - awk: POSIX 문법만 쓴다. (`gensub`·`asort`·`IGNORECASE`, 정규식의 `\s`·`{n}` 같은 gawk 확장 금지. `-v BINMODE=3`은 다른 awk에서 그냥 변수라 괜찮다)
   - 명령 출력: macOS `wc -l`은 숫자 앞에 공백을 붙이므로 문자열로 비교할 때는 `| tr -d ' '`를 붙인다.
   - 명령 옵션: `sed -i`(BSD는 `-i ''`), `date -d`, `readlink -f`, `grep -P`, `stat -c`를 쓰지 않는다. `timeout`은 있을 때만 쓰고 없으면 대신할 방법을 둔다. (codex-review `run.sh`의 bash 타이머)
-- **스크립트 CI** (`.github/workflows/scripts-test.yml`): 스크립트·템플릿·시험을 바꿔 push하면 Ubuntu·macOS·Windows에서 `plan-mark`·`plan-progress`·init 템플릿·codex-review·`notify.sh` 시험을 돌린다. (Windows는 `run-bash.ps1`·`notify.ps1` 시험도) macOS는 Homebrew 도구가 있어도 `/bin/bash`와 `/usr/bin`의 awk·grep·sed를 PATH 앞에 두고 돌린다.
+- **스크립트 CI** (`.github/workflows/scripts-test.yml`): 스크립트·템플릿·시험을 바꿔 push하면 Ubuntu·macOS·Windows에서 `plan-mark`·`plan-progress`·init 템플릿·codex-review·`notify.sh`·`auto-run.sh` 시험을 돌린다. (Windows는 `run-bash.ps1`·`notify.ps1` 시험도) macOS는 Homebrew 도구가 있어도 `/bin/bash`와 `/usr/bin`의 awk·grep·sed를 PATH 앞에 두고 돌린다.
 - codex-review `run.sh`를 고치면 `bash tools/codex-test/test-run.sh`로 확인한다. (가짜 codex로 성공·형식 오류·인증 실패·사용량 한도·시간 초과·모델 재실행, `WORKFLOW_CODEX_TIMER=builtin`으로 bash 타이머)
+- `auto-run.sh`를 고치면 `bash tools/auto-test/test.sh`로 확인한다. (가짜 claude를 PATH 앞에 두고: 다음 줄로 연결·완료, 계획서 미완료·경로 없음, 마지막 다음 줄만 씀·이스케이프·한글 수정 지시, 멈춤 줄, 결과 없음·`is_error`, 체인 밖 커맨드, 같은 프롬프트, 수정 횟수, 단계 수, 비용 한도, 넘긴 인자·env, 재개, 잠금(재사용된 PID 포함), TERM·HUP, 끝나지 않는 세션, 로드맵 업무 완료, 설치본 키·AskUserQuestion 차단, 하위 폴더에서 상대 경로 실행, 인자·실행 오류) 실제 모델로 하는 E2E는 `tools/flow-test/init-fixture.sh`로 만든 샘플에서 드라이버를 실행한다. ($10~40가 든다)
 - `plan-progress.sh --fix`는 Phase·UC 제목 끝이 상태 꼬리(`— 대기 (0%)` 형식)일 때만 바꾸고, 꼬리가 없으면 제목 이름을 지우지 않고 끝에 붙인다. 상태 단어 뒤가 공백이나 `(`일 때만 꼬리로 보므로 `### Phase 1. 통계 — 완료율 계산 (100%)`처럼 상태 단어에 다른 글자가 바로 붙은 이름은 지우지 않는다. (손으로 쓴 `진행중`·`완료됨`·`대기중`은 꼬리로 본다) (`완료 건수 (100%)`처럼 상태 단어 뒤에 공백이 오는 이름은 설명이 붙은 꼬리와 구별할 수 없어 꼬리로 본다) 스크립트를 고치면 `bash tools/plan-progress-test/test.sh`로 확인한다. (제목 네 경우와 상태 단어로 시작하는 이름, 개수·`[x]`·상단 표·바·CRLF, `--rules`의 작업계획서·로드맵 README·CRLF·표시 줄 없음)
 - `plan-mark.sh`를 고치면 `bash tools/plan-mark-test/test.sh`로 확인한다. (착수·완료·되돌리기, 쉼표 ID, 이력 여러 행의 순서와 위치, `|` 이스케이프, 이력만 붙이기, 틀린 ID·중복 ID·이력 표 없음이면 파일 그대로, 코드 블록·규칙 블록 줄 제외, CRLF) PowerShell에서 래퍼로 부를 때 인자의 큰따옴표 `"`는 PowerShell 5.1이 지우므로, 커맨드는 내용을 작은따옴표로 넘기고 큰따옴표를 쓰지 않는다.
 - **커맨드 E2E 시험** (`tools/flow-test/`): `bash tools/flow-test/fixtures.sh <기준 디렉토리>`로 memo·auth 샘플 앱과 시나리오 S1~S6(UC 사이 세션, `(정리)` 단계, 비대화형 삭제 승인 없음, 서버 꺼짐, 원인별 다음 커맨드, 이슈 조회·보고 말투) 저장소를 만들고, `bash tools/flow-test/run.sh <기준 디렉토리> <시나리오> [이어서 보낼 말]`로 이 저장소의 커맨드를 `claude -p --plugin-dir`로 실행한다. 결과는 `<기준 디렉토리>/out/<시나리오>-N.jsonl`과 판정용 요약 `.txt`(마지막 보고, 도구 호출 순서, 비용, 끝난 뒤 health·남은 데이터)다. 시나리오당 $1~$10이 들고, 기준 디렉토리는 Claude Code 세션의 scratchpad 밖에 둔다. 1.17.0 확인 결과는 `ai-work/plans/261201/190951_usecase_run_plan_do_results.md`.
@@ -262,6 +266,7 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
   - `workflow-status`는 init 기록 파일이 현재 브랜치에 없고 다른 로컬 브랜치에만 있으면 알림 한 줄을 적는다. (다음 커맨드 판정에는 쓰지 않는다)
 - 어디까지 했는지 모르겠으면 언제든 `/workflow:workflow-status`로 계획서별 진행 현황과 다음 커맨드를 본다.
 - 커맨드는 완료 보고를 `` 다음: `<커맨드>` `` 한 줄로 끝낸다. 실제 경로를 넣은 커맨드 하나이고, Claude Code의 prompt suggestion이 이 줄을 다음 프롬프트로 제안하게 해 Tab으로 받아 실행할 수 있게 한다. (제안은 Claude Code가 대화를 보고 정하므로 뜨지 않을 수 있다. `/config`의 Prompt suggestions가 꺼져 있거나 plan mode면 뜨지 않는다) 그대로 실행할 수 없으면(브랜치 전환이 먼저 필요하거나 할 일이 없으면) 이 줄을 쓰지 않는다.
+  - 이 줄은 `workflow-auto` 드라이버(`scripts/auto-run.sh`)와의 계약이기도 하다. 드라이버는 결과 글에서 `` 다음: `/workflow:…` `` 형식의 마지막 줄과 그 앞의 `자동 진행 멈춤: <사유>` 줄을 읽어 다음 단계를 정한다. 이 형식을 바꾸면 드라이버와 `tools/auto-test/test.sh`도 함께 고친다.
 - `workflow-do`·`workflow-usecase-do`·`workflow-status`의 다음 커맨드는 같은 상태에서 같은 것을 가리키고 서로를 되돌려 가리키지 않는다.
   - 작업항목은 모두 `[V]`이고 `(확인: usecase)` 기준만 남았으면: usecase 문서가 그 기준을 매핑하면 `workflow-usecase-do`, 매핑하지 않으면(또는 문서가 없으면) `workflow-usecase-plan`.
   - usecase 실행이 실패하면 원인으로 나눈다. 실제 화면이 정의와 같아 usecase 문서 쪽(단계 누락, 대상 이름, 전제)이면 `workflow-usecase-plan @<원본 계획서>`(기존 문서 갱신), 코드 쪽이면 `workflow-do @<원본 계획서> <수정 지시>`.
@@ -270,6 +275,30 @@ workflow-plan ─▶ (복잡하면) workflow-plan-review ─▶ workflow-do ─�
 - `workflow-plan`은 리뷰 권장 조건(Phase 3개 이상, 작업항목 10개 이상, DB·API·화면 변경 모두 있음, 전제 불일치로 요구사항 줄임. `코드 정리 및 리뷰` Phase는 빼고 센다)에 맞으면 `workflow-plan-review`를, 아니면 `workflow-do`를 마지막 줄에 둔다. 판정은 `8. 작업 이력` 첫 행에 `리뷰 권장: <조건>`(또는 `없음`)으로 남기고, `workflow-status`·`workflow-roadmap`도 이 표시로 같은 권장을 낸다.
 - `workflow-plan-review`는 지적의 근거를 소스·문서·git 기록으로만 확인한다. 서버를 띄우거나 브라우저로 동작을 확인하지 않는다. (띄운 프로세스·데이터가 남고, 화면 동작 확인은 usecase가 맡는다) 소스로 확인할 수 없는 동작을 근거로 한 지적에는 `(동작 미확인)`이 붙고, 그런 전제에 기댄 선택지는 설명에 확인하지 못했다고 적는다.
 - `workflow-status`·`workflow-roadmap`의 미결·회귀·다음 커맨드 판정은 `workflow-do`·`workflow-usecase-do`와 같은 기준을 쓴다. 미결은 `workflow-do` 준비 3번과 같은 표현(`(미결)`, `미정`·`TBD`·`확인 필요`·`결정 필요`·`추후 결정`, 리뷰 조치 `미결`·`보류`)과 섹션으로 세고, `이전 문서`로 교체된 usecase 문서, 마지막 실행이 `브랜치 불일치`인 UC, 확인 방법이 `usecase`에서 바뀐 완료 기준, `취소`로 시작하는 로드맵 업무는 판정에서 뺀다.
+
+## 자동 진행 (workflow-auto)
+
+사람이 답하지 않고 위 흐름을 끝까지 잇는다. 각 질문은 추천안으로 정하고, 어느 정도 잘못된 추천의 리스크는 감수한다.
+
+```
+/workflow:workflow-auto 로그인 5회 실패 시 계정 잠금
+  └ 시작 확인 한 번 → 드라이버(auto-run.sh)를 이 세션의 백그라운드로 실행
+       단계 1: claude -p "/workflow:workflow-plan …"        ─ 마지막 줄 다음: `/workflow:workflow-plan-review @…`
+       단계 2: claude -p "/workflow:workflow-plan-review @…" ─ 다음: `/workflow:workflow-do @…`
+       …                                                     (단계마다 새 세션 = /clear와 같은 효과)
+  └ 끝나면 단계별 표·비용·자동 추천 결정 목록을 보고
+```
+
+- **입력**: 요구사항 문장 또는 `@요구사항 문서` → plan부터. `@ai-work/roadmaps/<로드맵>/NN_*.md`(업무 파일 하나) → plan부터. 로드맵 `README.md`는 받지 않고 업무 파일을 고르라고 안내한다. `@ai-work/plans/<계획서>` → `workflow-status`가 가리키는 다음 커맨드부터 이어 간다. 앞에 `--budget <USD>`(기본 100), `--max-steps <N>`(기본 12), `--fix-rounds <N>`(기본 2)를 붙일 수 있다.
+- **자동 추천 모드**: 드라이버는 단계마다 시스템 프롬프트에 `WORKFLOW_AUTO=recommend` 줄을 붙인다. 이 줄이 있고 AskUserQuestion이 없을 때만 다섯 커맨드가 `references/auto-mode.md`대로 질문의 `(Recommended)` 선택지를 골라 계속한다. 결정은 계획서 `2. 결정 사항`에 `<선택지> (사용자 답 아님 — 자동 추천)`으로 남아 사람의 답과 구분된다. 마커가 없는 비대화형 실행(`claude -p`)은 전처럼 질문 목록을 내고 멈춘다.
+- **멈추는 경우**: 추천이 없거나 사용자만 아는 값이 필요한 질문(usecase의 URL·서버 기동 방법·계정 값 등), 추천이 사용자 행동을 전제하거나 `중단`인 질문, 작업 브랜치가 기본 브랜치여서 생긴 커밋 질문. 커맨드는 완료 보고의 `다음:` 줄 앞에 `자동 진행 멈춤: <사유>`를 쓰고 드라이버는 거기서 멈춘다. 드라이버는 이 밖에 결과 없음·오류, 다음 줄이 없는데 계획서가 `완료`가 아님, 체인 밖 커맨드(예: `workflow-roadmap`), 같은 프롬프트 반복, usecase 실패 수정(usecase-do → do) 횟수 초과, 단계 수 한도, 누적 비용 한도에서 다음 단계를 시작하지 않는다.
+- **사람이 판정할 완료 기준**: `(확인: 사용자)` 기준은 `[ ]`로 두고 이어 간다. 그런 기준만 남으면 `자동 진행 멈춤: 사용자 확인 필요 (DoD-n)`로 끝나고 계획서는 `진행`으로 남는다. 대화형 세션의 `/workflow:workflow-do @<계획서>`에서 판정한다.
+- **지키는 것**: Codex 교차 리뷰는 묻지도 보내지도 않는다. usecase의 되돌리기 어려운 단계, 계정 파일, 브랜치 불일치는 비대화형 규칙 그대로 처리한다. push·PR은 하지 않는다. 커밋은 계획서의 `커밋 방식`(새 계획서는 `자동`)을 따른다.
+- **권한**: 각 단계 세션은 `--permission-mode acceptEdits`와 `Bash PowerShell Read Write Edit Glob Grep Skill Agent TodoWrite mcp__plugin_playwright_playwright` 허용, `--disallowedTools AskUserQuestion`으로 실행한다. 셸 명령을 승인 없이 실행하므로 **신뢰하는 저장소에서만 쓴다.** 플러그인은 `workflow-auto`를 부른 플러그인 디렉토리를 `--plugin-dir`로 넘기고, 설치본은 `workflow@workflow-tools`와 사용자·프로젝트 설정(`~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json`)에 있는 `workflow@<marketplace>` 키를 모두 꺼서 두 벌이 함께 적재되지 않게 한다.
+- **비용·시간**: 작은 샘플 전 과정이 약 22분·$12였다. (`ai-work/tests/261202_full_flow_speed.md`, 세션 기동은 단계당 약 6초) 비용 한도는 다음 단계를 시작하지 않는 기준이라 마지막 단계에서 넘을 수 있다.
+- **로그**: 저장소 밖 `${TMPDIR:-/tmp}/workflow-auto/<저장소 이름>-<YYMMDD_HHMMSS>/`에 단계별 `step-N.jsonl`(stream-json)·`step-N.txt`(결과 글)와 `summary.txt`(단계 표·비용 합계·종료 사유)를 남긴다. 저장소 안에 두면 커맨드가 미커밋 변경으로 잡기 때문이다. 임시 폴더 정리로 지워질 수 있어 완료 보고에 요약을 옮긴다.
+- **재개·리스크**: 드라이버는 Claude Code 세션의 백그라운드 작업이라 세션을 닫으면 멈춘다. (INT·TERM·HUP이면 자식 claude와 그 하위 프로세스를 끝내고, 진행 중이던 단계를 요약에 남기고, 잠금을 지운다) 계획서가 진행 상태를 들고 있으므로 `/workflow:workflow-auto @<계획서>`로 이어 간다. 같은 저장소에서 두 번 실행하지 않도록 `<git dir>/workflow-auto.lock`으로 막는다. (원자적으로 만들고, 적힌 PID가 살아 있어도 `/proc`으로 `auto-run.sh`가 아님을 알 수 있으면 죽은 잠금으로 본다) 요구사항이 애매하면 plan의 추천이 틀리고 그 위에서 뒤 단계가 진행될 수 있으니 완료 보고의 자동 추천 목록을 검토한다.
+- 터미널에서 직접 실행할 수도 있다: `bash plugins/workflow/scripts/auto-run.sh --plugin-dir <플러그인 경로> "/workflow:workflow-plan <요구사항>"` (Claude Code 세션이 필요 없다)
 
 ## 코드 규칙 설치 (workflow-init)
 

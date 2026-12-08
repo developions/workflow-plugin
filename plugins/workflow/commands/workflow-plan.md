@@ -38,6 +38,7 @@ If the input is empty, do not create a plan. Ask the user to enter the work requ
     - Write `(미결: 결정 #n)` exactly as is, mixing no other words inside the parentheses. Put explanations outside the parentheses. (E.g. `회차를 취소한 뒤의 표시 방식 (미결: 결정 #7)`. Written like `(표시 방식은 미결: 결정 #7)`, `workflow-do`·`workflow-status` cannot find it.)
     - When calling design skills in step 4, pass undecided matters along with the draft. (`When to ask about undecided matters` in `DB·API·screen design skills`)
   - In an environment where AskUserQuestion cannot be used (non-interactive run, etc.), do not proceed by guessing; print the list of questions and stop.
+    - **Auto-recommend mode** (`자동 추천 모드`): if AskUserQuestion is unavailable and the system prompt has the line `WORKFLOW_AUTO=recommend` (`workflow-auto` runs), Read `${CLAUDE_PLUGIN_ROOT}/references/auto-mode.md` and follow it. It overrides this document's non-interactive rules; its `5. Per command` says what changes here. Without that line, nothing here changes.
 - This command does **only branch creation, plan writing and the plan commit**. Implementation is done with `workflow-do`. Commits follow the `커밋 방식` set in step 5 (step 8); do not push. (For a roadmap task plan, it also updates this task's row in the roadmap README — see `Roadmap tasks` below. If there is an untracked requirements document, it also commits that document — step 5, or step 8 if `끝에 한꺼번에`.)
 
 ## Roadmap tasks
