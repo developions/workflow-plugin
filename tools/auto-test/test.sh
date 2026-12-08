@@ -96,7 +96,7 @@ has "$sum" "종료: 완료" "연결: 요약에 완료"
 has "$FAKE_DIR/args-2" "/workflow:workflow-do @ai-work/plans/p.md" "연결: 2단계 프롬프트"
 has "$sum" "sess-" "연결: 요약에 세션 ID"
 gone "$lockf" "연결: 끝나면 잠금 없음"
-case "$sum" in "$tmp/logs/workflow-auto/repo-"*) ok "연결: 로그는 저장소 밖 TMPDIR/workflow-auto/<저장소>-…" ;; *) bad "연결: 로그 위치 $sum" ;; esac
+case "$sum" in */workflow-auto/repo-*/summary.txt) [ -f "$sum" ] && ok "연결: 로그는 저장소 밖 TMPDIR/workflow-auto/<저장소>-…" || bad "연결: 요약 경로를 열 수 없음 $sum" ;; *) bad "연결: 로그 위치 $sum" ;; esac
 
 # 2. 다음 줄 없음인데 계획서 미완료 → 3, 첫 단계에서 다음 줄 없음 → 3
 scen notdone
@@ -145,7 +145,7 @@ has "$sum" "is_error" "is_error: 사유"
 # 6. 체인 밖 커맨드
 scen outside
 out 1 "업무 완료${NL}다음: \`/workflow:workflow-roadmap @r/README.md\`"
-run outside "/workflow:workflow-do @ai-work/plans/p.md"
+run outside "/workflow:workflow-do @ai-work/plans/q.md"
 eq "$code" 3 "체인 밖: 종료 코드 3"
 has "$sum" "체인 밖 커맨드: /workflow:workflow-roadmap @r/README.md" "체인 밖: 요약에 커맨드"
 
@@ -223,7 +223,7 @@ has "$FAKE_DIR/args-1" "/workflow:workflow-status @ai-work/plans/p.md" "재개: 
 # 13. 잠금
 scen lock
 out 1 "끝"
-sleep 60 & live=$!
+bash -c 'sleep 60; :' auto-run.sh & live=$!
 echo "$live" > "$lockf"
 run locklive "/workflow:workflow-do @ai-work/plans/p.md"
 eq "$code" 1 "잠금: 살아 있는 PID면 1"
@@ -234,6 +234,15 @@ echo 999999 > "$lockf"
 run lockdead "/workflow:workflow-do @ai-work/plans/p.md"
 eq "$code" 0 "잠금: 죽은 PID면 이어받음"
 gone "$lockf" "잠금: 끝나면 잠금 없음"
+# PID가 재사용돼 다른 프로세스가 쓰고 있으면 죽은 잠금으로 본다 (/proc/<PID>/cmdline이 있을 때만)
+sleep 60 & other=$!
+if [ -r "/proc/$other/cmdline" ]; then
+  echo "$other" > "$lockf"
+  out 2 "끝"
+  run lockreuse "/workflow:workflow-do @ai-work/plans/p.md"
+  eq "$code" 0 "잠금: 재사용된 PID면 이어받음"
+else ok "잠금: 재사용된 PID (건너뜀: /proc 없음)"; fi
+kill "$other" 2> /dev/null; wait "$other" 2> /dev/null
 
 # 14. TERM → 자식 종료, 잠금 삭제
 scen term
@@ -259,6 +268,54 @@ WORKFLOW_AUTO_WAIT_S=2 run hang "/workflow:workflow-plan 요구"
 eq "$code" 0 "끝나지 않는 세션: 결과로 계속해 완료"
 [ $((SECONDS - t0)) -lt 20 ] && ok "끝나지 않는 세션: 기다리지 않음 ($((SECONDS - t0))초)" || bad "끝나지 않는 세션: $((SECONDS - t0))초 걸림"
 has "$log" "끝나지 않아 세션을 끝낸다" "끝나지 않는 세션: 알림"
+
+# 15-1. HUP(세션·터미널 닫힘) → 자식 종료, 잠금 삭제, 진행 중 단계를 요약에 남김
+scen hup
+echo 30 > "$FAKE_DIR/pre-1"
+( cd "$repo" && PATH="$bin:$PATH" TMPDIR="$tmp/logs" exec bash "$drv" "/workflow:workflow-do @ai-work/plans/p.md" ) > "$tmp/hup.log" 2>&1 &
+dp=$!
+for _ in $(seq 1 50); do [ -s "$FAKE_DIR/pid-1" ] && break; sleep 0.2; done
+fp=$(cat "$FAKE_DIR/pid-1" 2> /dev/null)
+kill -HUP "$dp"; wait "$dp"; code=$?
+eq "$code" 1 "HUP: 종료 코드 1"
+for _ in $(seq 1 30); do [ -n "$fp" ] && kill -0 "$fp" 2> /dev/null || break; sleep 0.1; done
+if [ -n "$fp" ] && kill -0 "$fp" 2> /dev/null; then bad "HUP: 가짜 claude가 끝남"; kill "$fp"; else ok "HUP: 가짜 claude가 끝남"; fi
+gone "$lockf" "HUP: 잠금 지움"
+hs=$(sed -n 's/^요약: //p' "$tmp/hup.log" | tail -n 1)
+has "${hs:-$tmp/none}" "| 1 | /workflow:workflow-do @ai-work/plans/p.md | 신호로 중단 (HUP) |" "HUP: 진행 중 단계가 요약에 남음"
+
+# 15-2. 로드맵 업무 계획서: 끝나면 workflow-roadmap을 가리켜도 계획서가 완료면 완료
+scen roadmap
+out 1 "업무 완료${NL}다음: \`/workflow:workflow-roadmap @ai-work/roadmaps/r/README.md\`"
+run roadmap "/workflow:workflow-do @ai-work/plans/p.md"
+eq "$code" 0 "로드맵 업무: 계획서 완료면 0"
+has "$sum" "완료 (로드맵 업무 — 다음: /workflow:workflow-roadmap @ai-work/roadmaps/r/README.md)" "로드맵 업무: 요약에 로드맵 커맨드"
+
+# 15-3. 설치본 키: 사용자 설정의 다른 marketplace 이름도 끔, AskUserQuestion 차단
+scen keys
+out 1 "끝"
+mkdir -p "$tmp/home/.claude"
+printf '{"enabledPlugins":{"workflow@my-fork":true,"other@x":true}}\n' > "$tmp/home/.claude/settings.json"
+HOME="$tmp/home" run keys --plugin-dir "X:/p" "/workflow:workflow-do @ai-work/plans/p.md"
+has "$FAKE_DIR/args-1" '"workflow@my-fork":false' "설치본 키: 다른 marketplace 이름도 끔"
+has "$FAKE_DIR/args-1" '"workflow@workflow-tools":false' "설치본 키: 기본 이름도 끔"
+lacks "$FAKE_DIR/args-1" 'other@x' "설치본 키: 다른 플러그인은 건드리지 않음"
+has "$FAKE_DIR/args-1" "--disallowedTools" "인자: --disallowedTools"
+has "$FAKE_DIR/args-1" "AskUserQuestion" "인자: AskUserQuestion 차단"
+
+# 15-4. 저장소 하위 폴더에서 상대 경로로 실행해도 완료를 알아봄
+scen relpath
+out 1 "끝"
+mkdir -p "$repo/sub"
+rel=$(cd "$repo/sub" && node -e 'console.log(require("path").relative(process.argv[1], process.argv[2]))' "$(pwd)" "$drv" 2> /dev/null)
+if [ -n "$rel" ]; then
+  ( cd "$repo/sub" && PATH="$bin:$PATH" TMPDIR="$tmp/logs" bash "$rel" "/workflow:workflow-do @ai-work/plans/p.md" ) > "$tmp/rel.log" 2>&1
+  eq "$?" 0 "상대 경로 실행: 완료 0"
+else
+  cp -R "$root/plugins" "$repo/sub/plugins"
+  ( cd "$repo/sub" && PATH="$bin:$PATH" TMPDIR="$tmp/logs" bash plugins/workflow/scripts/auto-run.sh "/workflow:workflow-do @ai-work/plans/p.md" ) > "$tmp/rel.log" 2>&1
+  eq "$?" 0 "상대 경로 실행: 완료 0"
+fi
 
 # 16. 인자 오류·실행 오류
 scen errs

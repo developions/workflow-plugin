@@ -9,7 +9,7 @@
 #   --fix-rounds  usecase-do → do(코드 쪽 실패 수정) 전환을 허용하는 횟수. 기본 2
 #   --plugin-dir  자식 세션에 이 플러그인 디렉토리를 넘기고, 설치본 `workflow@workflow-tools`는 끈다
 #
-# 단계마다: claude -p --permission-mode acceptEdits --allowedTools "…" --append-system-prompt "WORKFLOW_AUTO=recommend …"
+# 단계마다: claude -p --permission-mode acceptEdits --allowedTools "…" --disallowedTools AskUserQuestion --append-system-prompt "WORKFLOW_AUTO=recommend …"
 #   --output-format stream-json --verbose <프롬프트>  (env WORKFLOW_AUTO=recommend, WORKFLOW_NOTIFY=off, MSYS_NO_PATHCONV=1)
 #   커맨드는 시스템 프롬프트의 `WORKFLOW_AUTO=recommend` 줄을 보고 질문을 추천안으로 정한다. (references/auto-mode.md)
 # 결과 줄(`"type":"result"`)에서 읽는 것: 결과 글의 마지막 `다음: `/workflow:…`` 줄, `자동 진행 멈춤: <사유>` 줄,
@@ -25,7 +25,7 @@
 # 로그: ${TMPDIR:-/tmp}/workflow-auto/<저장소 이름>-<YYMMDD_HHMMSS>/ (step-N.jsonl·step-N.err·step-N.txt, summary.txt)
 #   저장소 안에 두면 각 커맨드가 미커밋 변경으로 잡으므로 밖에 둔다. 첫 출력 줄이 `로그: <경로>`다.
 # 잠금: $(git rev-parse --absolute-git-dir)/workflow-auto.lock (PID). 살아 있는 PID면 실행하지 않고, 죽은 PID면 이어받는다.
-# INT·TERM: 자식 claude를 끝내고 잠금을 지운 뒤 요약을 남기고 끝낸다.
+# INT·TERM·HUP: 자식 claude(와 하위 프로세스)를 끝내고 진행 중이던 단계를 요약에 남긴 뒤 잠금을 지우고 끝낸다.
 # 종료 코드: 0 완료 / 3 멈춤 / 1 실행 오류(claude 없음, git 저장소 밖, 이미 실행 중, 신호) / 2 인자 오류
 # macOS bash 3.2·BSD 도구에서도 돈다. (README `공통 파일`의 스크립트 규칙)
 
@@ -73,20 +73,33 @@ chain_cmd "$first_cmd" || { echo "첫 프롬프트는 workflow 체인 커맨드�
 command -v claude > /dev/null 2>&1 || { echo "실행 오류: claude 명령이 없다" >&2; exit 1; }
 top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "실행 오류: git 저장소 안에서 실행해야 한다" >&2; exit 1; }
 gitdir=$(git rev-parse --absolute-git-dir 2>/dev/null) || { echo "실행 오류: git 디렉토리를 찾지 못했다" >&2; exit 1; }
+# 스크립트 디렉토리는 cd 전에 구한다 (상대 경로로 실행했을 때)
+here=$(cd "$(dirname "$0")" && pwd)
+progress_sh="$here/plan-progress.sh"
 cd "$top" || exit 1
-progress_sh="$(cd "$(dirname "$0")" && pwd)/plan-progress.sh"
 
-# 잠금
+# 화면에 알리는 경로: Git Bash면 Read 도구가 여는 Windows 형식(C:/…)으로 바꾼다
+showpath() { if command -v cygpath > /dev/null 2>&1; then cygpath -m "$1"; else printf '%s\n' "$1"; fi; }
+
+# 잠금: noclobber로 원자적으로 만든다. 있으면 그 PID가 살아 있고 이 드라이버인지 본다
+# (/proc/<PID>/cmdline을 읽을 수 있으면 auto-run.sh인지까지 확인해 재사용된 PID를 가린다. macOS는 PID만 본다)
 lock="$gitdir/workflow-auto.lock"
-if [ -f "$lock" ]; then
-  old=$(tr -dc '0-9' < "$lock")
-  if [ -n "$old" ] && kill -0 "$old" 2> /dev/null; then
+lock_alive() {
+  [ -n "$1" ] && kill -0 "$1" 2> /dev/null || return 1
+  [ -r "/proc/$1/cmdline" ] || return 0
+  tr '\0' ' ' < "/proc/$1/cmdline" | grep -q 'auto-run\.sh'
+}
+take_lock() { ( set -C; echo $$ > "$lock" ) 2> /dev/null; }
+if ! take_lock; then
+  old=$(tr -dc '0-9' < "$lock" 2> /dev/null)
+  if lock_alive "$old"; then
     echo "실행 오류: 이 저장소에서 workflow-auto가 이미 실행 중이다 (PID $old, 잠금 $lock)" >&2
     exit 1
   fi
   echo "죽은 잠금을 이어받는다 (PID ${old:-없음})"
+  rm -f "$lock"
+  take_lock || { echo "실행 오류: 잠금을 잡지 못했다 (동시에 시작한 다른 실행): $lock" >&2; exit 1; }
 fi
-echo $$ > "$lock" || { echo "실행 오류: 잠금 파일을 쓰지 못했다: $lock" >&2; exit 1; }
 
 # 로그 디렉토리
 repo=$(basename "$top")
@@ -96,21 +109,25 @@ n=2; while [ -e "$logdir" ]; do logdir="${TMPDIR:-/tmp}/workflow-auto/$repo-$sta
 mkdir -p "$logdir" || { rm -f "$lock"; echo "실행 오류: 로그 디렉토리를 만들지 못했다: $logdir" >&2; exit 1; }
 rows="$logdir/rows.txt"; : > "$rows"
 started=$(date '+%Y-%m-%d %H:%M:%S')
-echo "로그: $logdir"
+echo "로그: $(showpath "$logdir")"
 
-cost=0; step=0; plan=""; child=""
+cost=0; step=0; plan=""; child=""; t0=$SECONDS
 
-# 자식 claude(와 그 하위 프로세스)를 끝낸다. Windows는 taskkill로 프로세스 트리를, 그 밖은 자식부터 끝낸다
-# (codex-review run.sh의 kill_tree와 같은 순서)
+# 프로세스 트리를 손자까지 끝낸다 (macOS·Linux. 자식부터 거슬러 올라온다)
+kill_tree() {
+  local c
+  for c in $(pgrep -P "$1" 2> /dev/null); do kill_tree "$c"; done
+  kill "$1" 2> /dev/null
+}
+
+# 자식 claude(와 그 하위 프로세스)를 끝낸다. Windows는 taskkill로 프로세스 트리를 끝낸다
 kill_child() {
   [ -n "$child" ] || return 0
   if kill -0 "$child" 2> /dev/null; then
     if [ -r "/proc/$child/winpid" ] && command -v taskkill > /dev/null 2>&1; then
       taskkill /PID "$(cat "/proc/$child/winpid")" /T /F > /dev/null 2>&1
-    else
-      pkill -P "$child" 2> /dev/null
     fi
-    kill "$child" 2> /dev/null
+    kill_tree "$child"
   fi
   wait "$child" 2> /dev/null
   child=""
@@ -137,17 +154,23 @@ finish() {
   } > "$logdir/summary.txt"
   rm -f "$lock"
   echo "종료: $2"
-  echo "요약: $logdir/summary.txt"
+  echo "요약: $(showpath "$logdir/summary.txt")"
   exit "$1"
 }
 
 on_signal() {
-  trap '' INT TERM
-  kill_child
+  trap '' INT TERM HUP
+  if [ -n "$child" ]; then
+    kill_child
+    secs=$((SECONDS - t0)); c2="-"; sid="-"
+    add_row "신호로 중단 ($1)"
+  fi
   finish 1 "멈춤 — 신호로 중단 ($1)"
 }
 trap 'on_signal INT' INT
 trap 'on_signal TERM' TERM
+# 세션·터미널이 닫힐 때(HUP)도 자식을 끝내고 잠금을 지운다
+trap 'on_signal HUP' HUP
 
 # stream-json의 마지막 결과 줄에서 result 문자열을 꺼내 JSON 이스케이프를 푼다
 result_text() {
@@ -199,7 +222,13 @@ allowed="Bash PowerShell Read Write Edit Glob Grep Skill Agent TodoWrite mcp__pl
 sysline="WORKFLOW_AUTO=recommend
 This session is one unattended step of workflow-auto. AskUserQuestion is not available: follow references/auto-mode.md of the workflow plugin (decide by the recommended option, or stop with a \`자동 진행 멈춤:\` line). Never push."
 extra=()
-[ -n "$plugin_dir" ] && extra=(--plugin-dir "$plugin_dir" --settings '{"enabledPlugins":{"workflow@workflow-tools":false}}')
+# --plugin-dir를 주면 설치본은 끈다. 설치한 marketplace 이름이 달라도 끄도록 사용자·프로젝트 설정의 `workflow@…` 키를 모두 모은다
+plugin_keys() {
+  { echo '"workflow@workflow-tools"'
+    grep -oh '"workflow@[^"]*"' "$HOME/.claude/settings.json" .claude/settings.json .claude/settings.local.json 2> /dev/null
+  } | sort -u | sed 's/$/:false/' | paste -sd, -
+}
+[ -n "$plugin_dir" ] && extra=(--plugin-dir "$plugin_dir" --settings "{\"enabledPlugins\":{$(plugin_keys)}}")
 
 prompt=$first; fixes=0
 while :; do
@@ -209,7 +238,7 @@ while :; do
   base="$logdir/step-$step"
   echo "[$step] 시작: $prompt"
   t0=$SECONDS
-  claude -p ${extra[@]+"${extra[@]}"} --permission-mode acceptEdits --allowedTools "$allowed" \
+  claude -p ${extra[@]+"${extra[@]}"} --permission-mode acceptEdits --allowedTools "$allowed" --disallowedTools AskUserQuestion \
     --append-system-prompt "$sysline" --output-format stream-json --verbose "$prompt" \
     > "$base.jsonl" 2> "$base.err" < /dev/null &
   child=$!
@@ -264,6 +293,8 @@ while :; do
   echo "[$step] 끝 (${secs}초, \$$c2) → $next"
 
   next_cmd=${next%% *}
+  # 로드맵 업무 계획서는 끝나면 workflow-roadmap을 가리킨다. 계획서가 완료면 완료로 끝낸다
+  [ "$next_cmd" = /workflow:workflow-roadmap ] && plan_done "$plan" && finish 0 "완료 (로드맵 업무 — 다음: $next)"
   chain_cmd "$next_cmd" || finish 3 "멈춤 — 체인 밖 커맨드: $next"
   [ "$next" = "$prompt" ] && finish 3 "멈춤 — 진행 없음 (같은 프롬프트: $next)"
   if [ "$cmd" = /workflow:workflow-usecase-do ] && [ "$next_cmd" = /workflow:workflow-do ]; then

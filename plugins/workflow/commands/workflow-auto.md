@@ -57,11 +57,11 @@ Options: `시작 (Recommended)` / `중단`. If `중단`, end.
 ### 3. Start the driver
 - Run it in the background (`run_in_background: true`), from the repository root:
   - Bash tool: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/auto-run.sh" --plugin-dir "${CLAUDE_PLUGIN_ROOT}" [옵션] '<첫 프롬프트>'`. Put the first prompt in single quotes; write a `'` inside it as `'\''`.
-  - Without the Bash tool, PowerShell: `[Console]::OutputEncoding = [Text.Encoding]::UTF8; powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" "${CLAUDE_PLUGIN_ROOT}/scripts/auto-run.sh" --plugin-dir "${CLAUDE_PLUGIN_ROOT}" [옵션] '<첫 프롬프트>'`. Write a `'` inside the prompt as `''`, and replace `"` with `'` (PowerShell 5.1 drops double quotes in arguments to programs).
+  - Without the Bash tool, PowerShell: `[Console]::OutputEncoding = [Text.Encoding]::UTF8; powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" "${CLAUDE_PLUGIN_ROOT}/scripts/auto-run.sh" --plugin-dir "${CLAUDE_PLUGIN_ROOT}" [옵션] '<첫 프롬프트>'`. Write a `'` inside the prompt as `''`, and a `"` as `\"` (PowerShell 5.1 drops unescaped double quotes in arguments to programs; `\"` reaches the driver as `"`, so the requirement is passed unchanged).
 - Right after starting, tell the user: it has started; the driver's first output line is `로그: <경로>` (logs outside the repository: `step-N.jsonl`, `step-N.txt`, `summary.txt`); progress lines `[N] 시작: …` / `[N] 끝 …` appear in the background task's output; you will report when it ends. Do not poll or wait in a loop; the completion notification wakes you up.
 
 ### 4. When it ends
-On the completion notification, read the task output. Its last lines are `종료: <…>` and `요약: <summary.txt 경로>`. Exit code 0 = done, 3 = stopped, 1 = run error (another run holds the lock, `claude` missing, signal), 2 = argument error. For 1·2, report the output and end.
+On the completion notification, read the task output. Its last lines are `종료: <…>` and `요약: <summary.txt 경로>` (on Windows the driver prints the paths as `C:/…`, so the Read tool can open them). Exit code 0 = done, 3 = stopped, 1 = run error (another run holds the lock, `claude` missing, signal), 2 = argument error. For 1·2, report the output and end.
 
 Read `summary.txt` and the plan it names (`계획서:`), and check `git log --format='%h %s' <시작 커밋>..HEAD` and `git status --short`. Then report:
 - Step table from the summary: step, command, result, time, cost; and the total cost
@@ -70,4 +70,4 @@ Read `summary.txt` and the plan it names (`계획서:`), and check `git log --fo
 - Completion criteria still `[ ]` with `(확인: 사용자)`: a person judges them with `/workflow:workflow-do @<계획서>` in an interactive session.
 - Remaining work (작업상태, progress), commits made during the run, uncommitted changes, the usecase result if any
 - How to resume after a stop: `/workflow:workflow-auto @<계획서>` once the cause is fixed
-- **Last line**: if stopped, the `` 다음: `<커맨드>` `` line of the step where it stopped (the last such line in `<로그>/step-<N>.txt` of the last step), written as is. If done, or that step had no `다음:` line, do not write this line.
+- **Last line**: if stopped, the `` 다음: `<커맨드>` `` line of the step where it stopped (the last such line in `<로그>/step-<N>.txt` of the last step), written as is. If done as a roadmap task (`종료: 완료 (로드맵 업무 — 다음: <커맨드>)`), write that `/workflow:workflow-roadmap …` command as `` 다음: `<커맨드>` `` (put a `/clear` suggestion in the body above it). If otherwise done, or that step had no `다음:` line, do not write this line.
