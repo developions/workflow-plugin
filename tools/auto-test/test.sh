@@ -14,6 +14,7 @@ bad() { fail=$((fail+1)); echo "FAIL $1"; }
 has()   { grep -qF -- "$2" "$1" 2> /dev/null && ok "$3" || bad "$3 — 없음: $2 (${1##*/})"; }
 lacks() { grep -qF -- "$2" "$1" 2> /dev/null && bad "$3 — 남아 있음: $2 (${1##*/})" || ok "$3"; }
 eq()    { [ "$1" = "$2" ] && ok "$3" || bad "$3 — 기대 $2, 실제 $1"; }
+gone()  { [ -e "$1" ] && bad "$2 — 남아 있음: ${1##*/}" || ok "$2"; }
 
 # 가짜 claude
 bin="$tmp/bin"; mkdir -p "$bin"
@@ -81,6 +82,8 @@ run() {
 }
 calls() { cat "$FAKE_DIR/count" 2> /dev/null || echo 0; }
 mkdir -p "$tmp/logs"
+# 시험에서는 세션 종료 확인 간격을 줄인다
+export WORKFLOW_AUTO_POLL_S=0.2
 
 # 1. 연결 → 완료
 scen link
@@ -92,7 +95,7 @@ eq "$(calls)" 2 "연결: 2단계 실행"
 has "$sum" "종료: 완료" "연결: 요약에 완료"
 has "$FAKE_DIR/args-2" "/workflow:workflow-do @ai-work/plans/p.md" "연결: 2단계 프롬프트"
 has "$sum" "sess-" "연결: 요약에 세션 ID"
-[ -f "$lockf" ] && bad "연결: 끝나면 잠금 없음" || ok "연결: 끝나면 잠금 없음"
+gone "$lockf" "연결: 끝나면 잠금 없음"
 case "$sum" in "$tmp/logs/workflow-auto/repo-"*) ok "연결: 로그는 저장소 밖 TMPDIR/workflow-auto/<저장소>-…" ;; *) bad "연결: 로그 위치 $sum" ;; esac
 
 # 2. 다음 줄 없음인데 계획서 미완료 → 3, 첫 단계에서 다음 줄 없음 → 3
@@ -230,7 +233,7 @@ kill "$live" 2> /dev/null; wait "$live" 2> /dev/null
 echo 999999 > "$lockf"
 run lockdead "/workflow:workflow-do @ai-work/plans/p.md"
 eq "$code" 0 "잠금: 죽은 PID면 이어받음"
-[ -f "$lockf" ] && bad "잠금: 끝나면 잠금 없음" || ok "잠금: 끝나면 잠금 없음"
+gone "$lockf" "잠금: 끝나면 잠금 없음"
 
 # 14. TERM → 자식 종료, 잠금 삭제
 scen term
@@ -241,9 +244,9 @@ for _ in $(seq 1 50); do [ -s "$FAKE_DIR/pid-1" ] && break; sleep 0.2; done
 fp=$(cat "$FAKE_DIR/pid-1" 2> /dev/null)
 kill -TERM "$dp"; wait "$dp"; code=$?
 eq "$code" 1 "TERM: 종료 코드 1"
-sleep 1
+for _ in $(seq 1 30); do [ -n "$fp" ] && kill -0 "$fp" 2> /dev/null || break; sleep 0.1; done
 if [ -n "$fp" ] && kill -0 "$fp" 2> /dev/null; then bad "TERM: 가짜 claude가 끝남"; kill "$fp"; else ok "TERM: 가짜 claude가 끝남"; fi
-[ -f "$lockf" ] && bad "TERM: 잠금 지움" || ok "TERM: 잠금 지움"
+gone "$lockf" "TERM: 잠금 지움"
 has "$tmp/term.log" "신호로 중단 (TERM)" "TERM: 사유"
 
 # 15. 결과 뒤 끝나지 않는 세션
@@ -268,7 +271,7 @@ eq "$code" 2 "체인 밖 첫 프롬프트 → 2"
 mkdir -p "$tmp/nobin"
 ( cd "$repo" && PATH="$tmp/nobin:/usr/bin:/bin" bash "$drv" "/workflow:workflow-do @ai-work/plans/p.md" ) > "$tmp/noclaude.log" 2>&1
 code=$?
-if command -v -p claude > /dev/null 2>&1 || PATH="/usr/bin:/bin" command -v claude > /dev/null 2>&1; then
+if PATH="/usr/bin:/bin" command -v claude > /dev/null 2>&1; then
   ok "claude 없음 → 1 (건너뜀: /usr/bin·/bin에 claude가 있음)"
 else
   eq "$code" 1 "claude 없음 → 1"

@@ -21,6 +21,7 @@
 #   다음 줄이 없고 계획서(지금까지 프롬프트에 나온 마지막 `@ai-work/plans/…`)가 `완료`면 완료(0).
 # 환경 변수: WORKFLOW_AUTO_WAIT_S(결과 줄 뒤 세션이 끝나기를 기다리는 초, 기본 60. 넘으면 끝내고 결과는 쓴다)
 #           WORKFLOW_AUTO_STEP_MAX_S(단계 최대 초, 기본 7200)
+#           WORKFLOW_AUTO_POLL_S(세션이 끝났는지 보는 간격 초, 기본 1. 시험에서 줄인다)
 # 로그: ${TMPDIR:-/tmp}/workflow-auto/<저장소 이름>-<YYMMDD_HHMMSS>/ (step-N.jsonl·step-N.err·step-N.txt, summary.txt)
 #   저장소 안에 두면 각 커맨드가 미커밋 변경으로 잡으므로 밖에 둔다. 첫 출력 줄이 `로그: <경로>`다.
 # 잠금: $(git rev-parse --absolute-git-dir)/workflow-auto.lock (PID). 살아 있는 PID면 실행하지 않고, 죽은 PID면 이어받는다.
@@ -52,11 +53,12 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$first" ] || usage
-echo "$budget" | grep -Eq '^[0-9]+([.][0-9]+)?$' || { echo "--budget은 숫자여야 한다: $budget" >&2; usage; }
-echo "$max_steps" | grep -Eq '^[1-9][0-9]*$' || { echo "--max-steps는 1 이상의 정수여야 한다: $max_steps" >&2; usage; }
-echo "$fix_rounds" | grep -Eq '^[0-9]+$' || { echo "--fix-rounds는 0 이상의 정수여야 한다: $fix_rounds" >&2; usage; }
+case $budget in ''|.*|*.|*[!0-9.]*|*.*.*) echo "--budget은 숫자여야 한다: $budget" >&2; usage ;; esac
+case $max_steps in ''|0*|*[!0-9]*) echo "--max-steps는 1 이상의 정수여야 한다: $max_steps" >&2; usage ;; esac
+case $fix_rounds in ''|*[!0-9]*) echo "--fix-rounds는 0 이상의 정수여야 한다: $fix_rounds" >&2; usage ;; esac
 wait_s=${WORKFLOW_AUTO_WAIT_S:-60}
 step_max_s=${WORKFLOW_AUTO_STEP_MAX_S:-7200}
+poll_s=${WORKFLOW_AUTO_POLL_S:-1}
 
 # 체인 커맨드: 이 목록 밖의 커맨드로 이어지면 멈춘다
 chain_cmd() {
@@ -98,12 +100,15 @@ echo "로그: $logdir"
 
 cost=0; step=0; plan=""; child=""
 
-# 자식 claude(와 그 하위 프로세스)를 끝낸다. Windows는 taskkill로 프로세스 트리를 끝낸다
+# 자식 claude(와 그 하위 프로세스)를 끝낸다. Windows는 taskkill로 프로세스 트리를, 그 밖은 자식부터 끝낸다
+# (codex-review run.sh의 kill_tree와 같은 순서)
 kill_child() {
   [ -n "$child" ] || return 0
   if kill -0 "$child" 2> /dev/null; then
     if [ -r "/proc/$child/winpid" ] && command -v taskkill > /dev/null 2>&1; then
       taskkill /PID "$(cat "/proc/$child/winpid")" /T /F > /dev/null 2>&1
+    else
+      pkill -P "$child" 2> /dev/null
     fi
     kill "$child" 2> /dev/null
   fi
@@ -125,7 +130,7 @@ finish() {
     echo "|---|---|---|---|---|---|"
     cat "$rows"
     echo
-    echo "비용 합계: $(awk -v c="$cost" 'BEGIN { printf "%.2f", c }')"
+    echo "비용 합계: $(fmt2 "$cost")"
     echo "계획서: ${plan:-없음}"
     echo "종료: $2"
     echo "로그: $logdir"
@@ -173,18 +178,21 @@ plan_done() {
   bash "$progress_sh" "$1" 2> /dev/null | grep -q '작업상태 완료$'
 }
 
+fmt2() { awk -v c="$1" 'BEGIN { printf "%.2f", c }'; }
+
 remember_plan() {
-  local p
-  p=$(printf '%s\n' "$1" | grep -o '@ai-work/plans/[^ `]*' | tail -n 1)
-  [ -n "$p" ] && plan=${p#@}
-  return 0
+  # 프롬프트의 마지막 `@ai-work/plans/…`를 계획서로 기억한다
+  local p=$1
+  case $p in *@ai-work/plans/*) ;; *) return 0 ;; esac
+  p=${p##*@ai-work/plans/}
+  plan="ai-work/plans/${p%% *}"
 }
 
 add_row() {
-  # $1 결과, $2 시간, $3 비용, $4 세션
+  # $1 결과. 시간·비용·세션은 이 단계의 secs·c2·sid
   local p=$prompt
   [ ${#p} -gt 120 ] && p="${p:0:117}..."
-  echo "| $step | $p | $1 | $2 | $3 | $4 |" >> "$rows"
+  echo "| $step | $p | $1 | $secs | $c2 | $sid |" >> "$rows"
 }
 
 allowed="Bash PowerShell Read Write Edit Glob Grep Skill Agent TodoWrite mcp__plugin_playwright_playwright"
@@ -194,9 +202,9 @@ extra=()
 [ -n "$plugin_dir" ] && extra=(--plugin-dir "$plugin_dir" --settings '{"enabledPlugins":{"workflow@workflow-tools":false}}')
 
 prompt=$first; fixes=0
-remember_plan "$prompt"
 while :; do
   step=$((step+1))
+  remember_plan "$prompt"
   cmd=${prompt%% *}
   base="$logdir/step-$step"
   echo "[$step] 시작: $prompt"
@@ -205,7 +213,7 @@ while :; do
     --append-system-prompt "$sysline" --output-format stream-json --verbose "$prompt" \
     > "$base.jsonl" 2> "$base.err" < /dev/null &
   child=$!
-  seen=0; timed_out=0
+  seen=0; why=""
   while kill -0 "$child" 2> /dev/null; do
     if [ "$seen" = 0 ] && grep -q '"type":"result"' "$base.jsonl" 2> /dev/null; then seen=$SECONDS; fi
     if [ "$seen" != 0 ] && [ $((SECONDS - seen)) -ge "$wait_s" ]; then
@@ -214,48 +222,45 @@ while :; do
     fi
     if [ $((SECONDS - t0)) -ge "$step_max_s" ]; then
       echo "[$step] 단계 최대 시간 ${step_max_s}초를 넘겨 세션을 끝낸다"
-      timed_out=1; kill_child; break
+      why="결과 없음 (단계 최대 시간 ${step_max_s}초 초과)"; kill_child; break
     fi
-    sleep 1
+    sleep "$poll_s"
   done
   rc=0
   if [ -n "$child" ]; then wait "$child"; rc=$?; child=""; fi
-  secs=$((SECONDS - t0))
+  secs=$((SECONDS - t0)); c2="-"; sid="-"
 
   grep '"type":"result"' "$base.jsonl" 2> /dev/null | tail -n 1 > "$base.result"
   if [ ! -s "$base.result" ]; then
-    why="결과 없음 (claude 종료 코드 $rc)"
-    [ "$timed_out" = 1 ] && why="결과 없음 (단계 최대 시간 ${step_max_s}초 초과)"
-    add_row "$why" "$secs" "-" "-"
+    why=${why:-"결과 없음 (claude 종료 코드 $rc)"}
+    add_row "$why"
     finish 3 "멈춤 — $why"
   fi
   c=$(sed -n 's/.*"total_cost_usd":\([0-9.eE+-]*\).*/\1/p' "$base.result")
   [ -n "$c" ] || c=0
   cost=$(awk -v a="$cost" -v b="$c" 'BEGIN { printf "%.6f", a + b }')
-  c2=$(awk -v c="$c" 'BEGIN { printf "%.2f", c }')
+  c2=$(fmt2 "$c")
   sid=$(sed -n 's/.*"session_id":"\([^"]*\)".*/\1/p' "$base.result")
+  sid=${sid:--}
   result_text "$base.result" | tr -d '\r' > "$base.txt"
 
   if grep -q '"is_error":true' "$base.result"; then
-    add_row "오류 (is_error)" "$secs" "$c2" "${sid:--}"
+    add_row "오류 (is_error)"
     finish 3 "멈춤 — 단계 오류 (is_error, 단계 $step)"
   fi
   stop=$(grep '^자동 진행 멈춤: ' "$base.txt" | tail -n 1)
   next=$(grep '^다음: `/workflow:.*`[[:space:]]*$' "$base.txt" | tail -n 1 | sed 's/^다음: `//; s/`[[:space:]]*$//')
   if [ -n "$stop" ]; then
-    add_row "$stop" "$secs" "$c2" "${sid:--}"
+    add_row "$stop"
     finish 3 "멈춤 — ${stop#자동 진행 멈춤: }"
   fi
   if [ -z "$next" ]; then
-    if plan_done "$plan"; then
-      add_row "다음 줄 없음 (계획서 완료)" "$secs" "$c2" "${sid:--}"
-      finish 0 "완료"
-    fi
-    add_row "다음 줄 없음" "$secs" "$c2" "${sid:--}"
-    if [ -z "$plan" ]; then finish 3 "멈춤 — 다음 줄 없음 (계획서 경로를 모름)"; fi
-    finish 3 "멈춤 — 다음 줄 없음 (계획서가 완료가 아님: $plan)"
+    plan_done "$plan" && { add_row "다음 줄 없음 (계획서 완료)"; finish 0 "완료"; }
+    add_row "다음 줄 없음"
+    [ -n "$plan" ] && finish 3 "멈춤 — 다음 줄 없음 (계획서가 완료가 아님: $plan)"
+    finish 3 "멈춤 — 다음 줄 없음 (계획서 경로를 모름)"
   fi
-  add_row "다음: $next" "$secs" "$c2" "${sid:--}"
+  add_row "다음: $next"
   echo "[$step] 끝 (${secs}초, \$$c2) → $next"
 
   next_cmd=${next%% *}
@@ -266,8 +271,7 @@ while :; do
     [ "$fixes" -gt "$fix_rounds" ] && finish 3 "멈춤 — 수정 ${fix_rounds}회 초과 (usecase 실패 수정 ${fixes}번째: $next)"
   fi
   [ "$step" -ge "$max_steps" ] && finish 3 "멈춤 — 단계 수 한도 ${max_steps} (다음: $next)"
-  awk -v a="$cost" -v b="$budget" 'BEGIN { exit !(a >= b) }' && finish 3 "멈춤 — 비용 한도 \$$budget (누적 \$$(awk -v c="$cost" 'BEGIN { printf "%.2f", c }'), 다음: $next)"
+  awk -v a="$cost" -v b="$budget" 'BEGIN { exit !(a >= b) }' && finish 3 "멈춤 — 비용 한도 \$$budget (누적 \$$(fmt2 "$cost"), 다음: $next)"
 
   prompt=$next
-  remember_plan "$prompt"
 done

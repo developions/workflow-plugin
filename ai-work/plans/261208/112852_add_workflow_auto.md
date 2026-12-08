@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 46% (7/15) |
-| 최종 갱신 | 2026-12-08 12:17:20 |
+| 전체진행률 | 53% (8/15) |
+| 최종 갱신 | 2026-12-08 12:23:46 |
 
 ## 진행률
 
-`[■■■■□□□□□□] 46%`
+`[■■■■■□□□□□] 53%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -155,8 +155,8 @@
 ### Phase 4. E2E 확인 — 완료 (100%)
 - [V] 4.1 `bash tools/flow-test/init-fixture.sh <저장소 밖 기준 디렉토리>`로 S7 샘플을 만들고, 그 샘플에서 `bash plugins/workflow/scripts/auto-run.sh --plugin-dir <이 저장소>/plugins/workflow --budget 40 "/workflow:workflow-plan @ai-work/requirements/<샘플 요구사항 문서>"`를 실행한다. 확인: 단계마다 세션 ID가 다름, 질문 없이 끝까지 가거나 `자동 진행 멈춤:` 사유로 멈춤(usecase 환경 파일이 없으면 usecase-plan에서 멈추는 것이 맞음), 계획서 `2. 결정 사항`에 `(사용자 답 아님 — 자동 추천)` 행, push 없음(`git log --branches --not --remotes`만 있음), Codex 실행 흔적 없음, 요약의 비용 합계. 회귀: 같은 샘플의 새 사본에서 마커 없이 `claude -p "/workflow:workflow-plan <애매한 요구사항>"` → 전처럼 질문 목록을 내고 멈춤. 결과를 `ai-work/plans/261208/112852_add_workflow_auto_results.md`에 기록
 
-### Phase 5. 코드 정리 및 리뷰 — 대기 (0%)
-- [ ] 5.1 `/simplify`로 변경 코드 정리
+### Phase 5. 코드 정리 및 리뷰 — 진행 (50%)
+- [V] 5.1 `/simplify`로 변경 코드 정리
 - [ ] 5.2 `/code-review medium`으로 리뷰 후 선택한 지적 사항 반영
 
 ## 6. 완료 기준 (Definition of Done)
@@ -200,6 +200,7 @@
 | 2026-12-08 12:04:07 | Phase | Phase 3 완료 (2/2) |
 | 2026-12-08 12:17:20 | 항목 | 4.1 완료 — S7 샘플 E2E: 4단계(plan→do→usecase-plan→usecase-do) 완료 종료 0, $6.63, 세션 4개 모두 다름, 자동 추천 결정 9행, push·Codex 없음 / 회귀: 마커 없는 plan은 질문 목록 내고 멈춤 / 결과: 112852_add_workflow_auto_results.md |
 | 2026-12-08 12:17:20 | Phase | Phase 4 완료 (1/1) |
+| 2026-12-08 12:23:46 | 항목 | 5.1 완료 — simplify: auto-run.sh(인자 검사 case로, add_row 인자 줄임, fmt2·remember_plan 정리, timed_out 제거, 비Windows에서 pkill -P로 자식 먼저 종료, WORKFLOW_AUTO_POLL_S), test.sh(gone 도우미, TERM 뒤 고정 대기 제거, 시험 폴링 0.2초 — 2분27초→1분35초), 커맨드 5개의 자동 추천 분기를 같은 한 줄 안내로 통일하고 do의 중복 괄호 설명 제거, QUICKSTART 시간 22분으로 맞춤 / 미반영: --fix-rounds 제거(결정 #3), 로드맵 업무 완료 판정(동작 변경 — code-review 대상), workflow-auto.md 옵션 사전 검사(시작 확인 전에 알리려고 유지), kill_tree 공용 파일화(범위 밖) / 검증: bash tools/auto-test/test.sh 통과 72 |
 
 ## 9. 리뷰 결과
 
