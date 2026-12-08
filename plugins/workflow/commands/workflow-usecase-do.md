@@ -37,6 +37,7 @@ $ARGUMENTS
   - When the actual screen behavior differs from the expected result and you need to judge whether it is a bug or a plan error
   - When you must run an action that is hard to undo, such as deleting data, payment or sending mail
   - In an environment where AskUserQuestion is unavailable (non-interactive run, etc.), follow `Non-interactive fallback` below.
+  - **Auto-recommend mode** (`자동 추천 모드`): if AskUserQuestion is unavailable and the system prompt has the line `WORKFLOW_AUTO=recommend` (`workflow-auto` runs), Read `${CLAUDE_PLUGIN_ROOT}/references/auto-mode.md` first. Its `5. Per command` row for this command says which rows of the table below take the recommendation instead (starting a server with `start`, reflecting into the source plan, commit, `확인 필요`); every other row stays as in the table. It takes precedence over the table for those rows, and its `6. The next line` changes the **Last line** of the completion report. Without that line, the table applies as before.
 - **Non-interactive fallback** (`비대화형 대체 동작`) — when AskUserQuestion is unavailable, handle each question as below. Do not guess and make a different choice. If the user directly instructed something via arguments or conversation (e.g. `서버는 기동`), follow that instruction and record it as `usecase-do · 대화 지시`.
 
   | Question | Handling |
@@ -310,4 +311,5 @@ Run UCs in the order they appear in `3. Usecase`, not in number order. (A UC add
   - The original plan has work items or other completion criteria left (including mapped criteria whose check method changed from `usecase`): `/workflow:workflow-do @<원본 계획서>`
   - The roadmap README was updated to `완료`: `/workflow:workflow-roadmap @<README>`
   - Everything is done: do not write this line.
+  - In auto-recommend mode (`자동 추천 모드`), `(확인: 사용자)` criteria still `[ ]` in the original plan do not count as remaining in the branches above, and the `자동 진행 멈춤:` line goes right before this line (`6. The next line` and `3. When to stop instead` of `auto-mode.md`). Without the marker, nothing here changes.
   - Write only one command, with real paths, so it can be run as is. Do not add an explanation after it, and write nothing after this line. (So that Claude Code's prompt suggestion offers this line as the next prompt. This is not guaranteed.)
