@@ -28,6 +28,7 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 
 ### 변경
 - `scripts/service-monitor.sh`: SESSION 열(세션 id 앞 8자리)을 PROJECT 열(세션 작업 폴더 이름, 홈 폴더는 `~`)로 바꾸고, 띄운 뒤 지난 시간을 보여 주는 UPTIME 열을 더했다. 한글 폴더 이름도 열이 어긋나지 않는다.
+- `scripts/service-monitor.sh`: 주소를 IPv4 형태로 보여 준다. `::`는 `0.0.0.0`, `::1`은 `127.0.0.1`, `::ffff:a.b.c.d`는 `a.b.c.d`로 바꾸고, 같은 포트의 `0.0.0.0`·`::`는 `0.0.0.0, ::` 대신 `0.0.0.0` 한 줄이 된다.
 - `scripts/service-monitor.sh`: 갱신 주기를 2초에서 3초로 바꿨다. (`SERVICE_MONITOR_INTERVAL`로 바꿈) 전에는 매번 `powershell.exe`를 새로 띄우느라(약 3초) 실제로는 5초쯤마다 갱신됐다. 이제 PowerShell 하나를 계속 띄워 두고 조회 시간을 뺀 만큼만 기다려 정해진 주기대로 갱신한다.
 
 ## [1.27.0] - 2026-12-09

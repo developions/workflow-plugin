@@ -172,18 +172,20 @@ PS_SCRIPT='
                     }
                 } catch {}
 
-                # Listener keys, used to merge 0.0.0.0 + :: on the same PID/port
-                $keys = @{}
-                foreach ($conn in $connections) {
-                    $keys["{0}|{1}|{2}" -f $conn.OwningProcess, $conn.LocalPort, $conn.LocalAddress] = $true
-                }
+                # Show addresses in IPv4 form: :: -> 0.0.0.0, ::1 -> 127.0.0.1,
+                # ::ffff:a.b.c.d -> a.b.c.d (other IPv6 addresses stay as they are).
+                # Then 0.0.0.0 + :: on the same PID/port become one row.
+                $seen = @{}
 
                 foreach ($conn in $connections) {
-                    $addr = $conn.LocalAddress
-                    $pair = "{0}|{1}|" -f $conn.OwningProcess, $conn.LocalPort
+                    $addr = [string]$conn.LocalAddress
+                    if ($addr -eq "::") { $addr = "0.0.0.0" }
+                    elseif ($addr -eq "::1") { $addr = "127.0.0.1" }
+                    elseif ($addr -match "^::ffff:([0-9.]+)$") { $addr = $Matches[1] }
 
-                    if ($addr -eq "::" -and $keys.ContainsKey($pair + "0.0.0.0")) { continue }
-                    if ($addr -eq "0.0.0.0" -and $keys.ContainsKey($pair + "::")) { $addr = "0.0.0.0, ::" }
+                    $key = "{0}|{1}|{2}" -f $conn.OwningProcess, $conn.LocalPort, $addr
+                    if ($seen.ContainsKey($key)) { continue }
+                    $seen[$key] = $true
 
                     $p = $processMap[[int]$conn.OwningProcess]
 
