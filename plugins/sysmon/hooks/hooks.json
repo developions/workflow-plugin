@@ -1,0 +1,12 @@
+{
+  "description": "플러그인을 업데이트하면 세션 시작 때 ~/.claude/scripts/system-monitor.sh 설치본을 새 버전으로 바꾼다. 설치한 적이 없으면 아무것도 하지 않는다",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/install.sh\" --update-only", "timeout": 30 }
+        ]
+      }
+    ]
+  }
+}
