@@ -28,6 +28,7 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 ### 수정
 - `scripts/service-monitor.sh`: 서버를 띄운 Claude Code 세션이 끝나면 서버가 떠 있는데도 목록에서 사라지던 것을 고쳤다. 세션의 claude.exe가 끝나면 서버의 부모 PID가 없는 프로세스를 가리켜 자손 추적이 끊기고, 세션 파일도 지워지기 때문이다. 한 번 추적한 프로세스를 `~/.claude/service-monitor/tracked.txt`에 PID·생성 시각·프로젝트로 남겨 계속 추적하고, 프로젝트 이름 뒤에 `(ended)`를 붙인다. 모니터를 켜기 전에 세션이 끝난 서버는 여전히 보이지 않는다.
 - `scripts/service-monitor.sh`: 화면이 갱신될 때마다 깜빡이던 것을 고쳤다. 화면 전체를 지우고 다시 그리던 것을 제자리에 덮어쓰도록 바꿨다. 종료하면 원래 터미널 화면으로 돌아간다.
+- `scripts/service-monitor.sh`: psmux 창의 Git Bash에서 Ctrl+C로 꺼지지 않던 것을 고쳤다. 함께 띄운 PowerShell이 콘솔 입력을 넘겨받아 콘솔 입력 모드를 바꾸면 Ctrl+C가 SIGINT가 되지 않는다. PowerShell의 입력을 `/dev/null`로 떼어 내고, 글자로 들어온 Ctrl+C(`\003`)도 `q`처럼 종료한다.
 
 ### 변경
 - `scripts/service-monitor.sh`: SESSION 열(세션 id 앞 8자리)을 PROJECT 열(세션 작업 폴더 이름, 홈 폴더는 `~`)로 바꾸고, 띄운 뒤 지난 시간을 보여 주는 UPTIME 열을 더했다. 한글 폴더 이름도 열이 어긋나지 않는다.

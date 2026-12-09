@@ -384,7 +384,8 @@ handle_key() {
         $'\033[6~'|' ') ((OFFSET += page)) ;;
         $'\033[H'|$'\033OH'|$'\033[1~'|g) OFFSET=0 ;;
         $'\033[F'|$'\033OF'|$'\033[4~'|G) OFFSET=$COUNT ;;
-        q|Q) exit 0 ;;
+        # Ctrl+C that arrives as a character instead of SIGINT also quits
+        q|Q|$'\003') exit 0 ;;
         *) return 1 ;;
     esac
     return 0
@@ -408,7 +409,9 @@ UPDATED=$(date '+%H:%M:%S')
 render
 
 while true; do
-    exec 3< <(powershell.exe -NoProfile -Command "$PS_SCRIPT" 2>/dev/null)
+    # stdin from /dev/null: PowerShell attached to the console input changes the console mode,
+    # and then Ctrl+C no longer becomes SIGINT (seen in psmux panes) and keys can be taken from bash
+    exec 3< <(powershell.exe -NoProfile -NonInteractive -Command "$PS_SCRIPT" < /dev/null 2>/dev/null)
     PS_PID=$!
 
     # Rows of the round being received; shown only when the round ends.
