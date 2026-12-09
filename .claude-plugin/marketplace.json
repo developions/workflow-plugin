@@ -5,14 +5,14 @@
   },
   "metadata": {
     "description": "프로젝트 코드 규칙 설치, 로드맵 작성, 작업계획서 생성/리뷰/구현 및 Playwright MCP 기반 usecase 계획·실행 워크플로우와 추천안 자동 진행, Windows 11 데스크톱 알림, Git Bash용 CPU·메모리 터미널 모니터(sysmon)",
-    "version": "1.26.3"
+    "version": "1.27.0"
   },
   "plugins": [
     {
       "name": "workflow",
       "source": "./plugins/workflow",
-      "description": "workflow-init / workflow-roadmap / workflow-plan / workflow-plan-review / workflow-do / workflow-usecase-plan / workflow-usecase-do / workflow-status / workflow-auto 커맨드, db-design / api-design / ui-design / codex-review skill, usecase-runner · item-implementer agent, Windows 11 데스크톱 알림 hook 제공",
-      "version": "1.26.3"
+      "description": "workflow-init / workflow-roadmap / workflow-plan / workflow-plan-review / workflow-do / workflow-usecase-plan / workflow-usecase-do / workflow-status / workflow-auto 커맨드, db-design / api-design / ui-design / codex-review skill, usecase-runner · item-implementer agent, Windows 11 데스크톱 알림 hook, 서비스 포트 모니터 스크립트 제공",
+      "version": "1.27.0"
     },
     {
       "name": "sysmon",

@@ -20,6 +20,11 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 
 ---
 
+## [1.27.0] - 2026-12-09
+
+### 추가
+- `scripts/service-monitor.sh`: Claude Code 세션과 그 자식 프로세스가 LISTEN 중인 TCP 포트를 서비스 이름·띄운 세션 id·주소·포트·PID로 2초마다 보여 준다. 별도 터미널에서 실행하고 Ctrl+C로 끝낸다. Windows(Git Bash) 전용. README `공통 파일` 참고.
+
 ## [1.26.3] - 2026-12-09
 
 ### 수정
