@@ -2,7 +2,8 @@
 # Claude Code 세션(claude.exe·claude-code node)과 그 자식 프로세스가 LISTEN 중인 TCP 포트를
 # 3초마다 한 화면에 보여 준다. 서비스 종류(Vite·Next.js·Spring Boot 등), 띄운 세션의 프로젝트
 # (작업 폴더 이름), 주소, 포트, PID, 띄운 뒤 지난 시간(UPTIME)을 표시한다. Windows(Git Bash) 전용: powershell.exe로 프로세스·포트를 읽는다.
-# 사용: 별도 터미널(분할 창)에서 bash service-monitor.sh. Ctrl+C로 끝낸다.
+# 사용: 별도 터미널(분할 창)에서 bash service-monitor.sh. q나 Ctrl+C로 끝낸다.
+# 목록이 화면을 넘으면 위/아래·PgUp/PgDn·Home/End(또는 k/j·g/G)로 스크롤한다.
 # 한 번 추적한 프로세스는 ~/.claude/service-monitor/tracked.txt(SERVICE_MONITOR_STATE로 바꿈)에 남겨,
 # 세션이 끝난 뒤에도 그 세션이 띄운 서버를 계속 보여 준다 (프로젝트 이름 뒤 (ended)).
 
@@ -243,8 +244,16 @@ PS_SCRIPT='
 '
 
 PS_PID=
+# Keys are read only when stdin is a terminal. Echo and line buffering are turned off
+# so arrow keys arrive at once and do not print on the screen.
+TTY_SAVED=
+if [[ -t 0 ]]; then
+    TTY_SAVED=$(stty -g 2>/dev/null)
+    stty -echo -icanon min 1 time 0 2>/dev/null
+fi
 cleanup() {
     [[ -n "$PS_PID" ]] && kill "$PS_PID" 2>/dev/null
+    [[ -n "$TTY_SAVED" ]] && stty "$TTY_SAVED" 2>/dev/null
     printf '\033[0m\033[?25h\033[?1049l'
 }
 trap 'cleanup; exit 0' INT TERM
@@ -290,6 +299,20 @@ render() {
 
     LINE=$(printf '%*s' "$WIDTH" '' | tr ' ' '-')
 
+    # Rows that fit, and the scroll position (first shown row) kept inside the list.
+    # One line is kept for the scroll hint when the list does not fit.
+    COUNT=0
+    if [[ "$RC" == 0 ]]; then
+        while IFS='|' read -r _ _ PORT _; do
+            [[ -n "$PORT" ]] && ((COUNT++))
+        done <<< "$DATA"
+    fi
+    LIMIT=$((HEIGHT - 6))
+    ((COUNT > LIMIT)) && LIMIT=$((HEIGHT - 7))
+    ((LIMIT < 1)) && LIMIT=1
+    ((OFFSET > COUNT - LIMIT)) && OFFSET=$((COUNT - LIMIT))
+    ((OFFSET < 0)) && OFFSET=0
+
     FRAME=$(
         printf '\033[36mSERVICE MONITOR\033[0m\n'
         printf '\033[90m%s\033[0m\n' "$LINE"
@@ -297,10 +320,7 @@ render() {
         printf '\033[90m  %-*s %-*s %-*s %5s %7s %6s\033[0m\n' \
             "$NAME_WIDTH" "SERVICE" "$OWNER_WIDTH" "PROJECT" "$IP_WIDTH" "IP" "PORT" "PID" "UPTIME"
 
-        COUNT=0
-        SHOWN=0
-        LIMIT=$((HEIGHT - 7))
-        ((LIMIT < 0)) && LIMIT=0
+        ROW_NO=0
 
         if [[ "$RC" == loading ]]; then
             printf '\033[90mLoading...\033[0m\n'
@@ -310,15 +330,13 @@ render() {
             while IFS='|' read -r NAME IP PORT PROC_ID OWNER AGE; do
                 [[ -z "$PORT" ]] && continue
 
-                ((COUNT++))
+                ((ROW_NO++))
 
-                if ((SHOWN < LIMIT)); then
+                if ((ROW_NO > OFFSET && ROW_NO <= OFFSET + LIMIT)); then
                     disp_width "$OWNER"
                     printf '\033[32m*\033[0m %-*.*s \033[33m%s%*s\033[0m \033[90m%-*s\033[0m \033[36m%5s\033[0m %7s \033[90m%6s\033[0m\n' \
                         "$NAME_WIDTH" "$NAME_WIDTH" \
                         "$NAME" "$OWNER" "$((OWNER_WIDTH - DW))" "" "$IP_WIDTH" "$IP" "$PORT" "$PROC_ID" "$(format_age "$AGE")"
-
-                    ((SHOWN++))
                 fi
             done <<< "$DATA"
 
@@ -326,15 +344,19 @@ render() {
                 printf '\033[90mNo running services\033[0m\n'
             fi
 
-            if ((COUNT > SHOWN)); then
-                printf '\033[90m+%d more\033[0m\n' \
-                    "$((COUNT - SHOWN))"
+            # Scroll hint; the key list is added only when it fits on one line
+            if ((COUNT > LIMIT)); then
+                HINT=$(printf '%d-%d of %d  \342\206\221%d \342\206\223%d' \
+                    "$((OFFSET + 1))" "$((OFFSET + LIMIT))" "$COUNT" "$OFFSET" "$((COUNT - OFFSET - LIMIT))")
+                KEYS="  Up/Down PgUp/PgDn Home/End q"
+                ((${#HINT} + ${#KEYS} + 2 <= WIDTH)) && HINT+=$KEYS
+                printf '\033[90m%s\033[0m\n' "$HINT"
             fi
         fi
 
         printf '\033[90m%s\033[0m\n' "$LINE"
         printf '\033[32mListening: %d\033[0m\n' "$COUNT"
-        printf '\033[90mUpdated: %s\033[0m' "$(date '+%H:%M:%S')"
+        printf '\033[90mUpdated: %s\033[0m' "$UPDATED"
     )
 
     # Overwrite in place instead of clearing the screen (clearing makes it flicker):
@@ -343,27 +365,79 @@ render() {
     printf '\033[H%s\033[K\033[J' "$FRAME"
 }
 
+# Scroll by a key: arrow keys, j/k, PgUp/PgDn, Home/End (g/G). q quits.
+# Escape sequences come in one burst, so the rest is read with a short timeout.
+handle_key() {
+    local k=$1 rest= page=$((LIMIT > 1 ? LIMIT - 1 : 1))
+    if [[ "$k" == $'\033' ]]; then
+        IFS= read -rsn2 -t 0.05 rest
+        k+=$rest
+        if [[ "$rest" == "[5" || "$rest" == "[6" || "$rest" == "[1" || "$rest" == "[4" ]]; then
+            IFS= read -rsn1 -t 0.05 rest
+            k+=$rest
+        fi
+    fi
+    case "$k" in
+        $'\033[A'|$'\033OA'|k) ((OFFSET--)) ;;
+        $'\033[B'|$'\033OB'|j) ((OFFSET++)) ;;
+        $'\033[5~') ((OFFSET -= page)) ;;
+        $'\033[6~'|' ') ((OFFSET += page)) ;;
+        $'\033[H'|$'\033OH'|$'\033[1~'|g) OFFSET=0 ;;
+        $'\033[F'|$'\033OF'|$'\033[4~'|G) OFFSET=$COUNT ;;
+        q|Q) exit 0 ;;
+        *) return 1 ;;
+    esac
+    return 0
+}
+
+# Read waiting keys and redraw once if the scroll position changed
+read_keys() {
+    [[ -n "$TTY_SAVED" ]] || return 0
+    local key changed=
+    while IFS= read -rsn1 -t 0.05 key; do
+        handle_key "$key" && changed=1
+    done
+    [[ -n "$changed" ]] && render
+    return 0
+}
+
 DATA=
 RC=loading
+OFFSET=0
+UPDATED=$(date '+%H:%M:%S')
 render
 
 while true; do
     exec 3< <(powershell.exe -NoProfile -Command "$PS_SCRIPT" 2>/dev/null)
     PS_PID=$!
 
-    DATA=
-    while IFS= read -r -u 3 ROW; do
-        ROW=${ROW%$'\r'}
-        case "$ROW" in
-            __END__\|*)
-                RC=${ROW#__END__|}
-                render
-                DATA=
-                ;;
-            *)
-                DATA+="$ROW"$'\n'
-                ;;
-        esac
+    # Rows of the round being received; shown only when the round ends.
+    # read on the pipe waits at most 0.2 s, so keys are handled while PowerShell is quiet.
+    # A timed-out read keeps the part of the line it got, which is joined to the next read.
+    BUF=
+    PART=
+    while true; do
+        if IFS= read -r -t 0.2 -u 3 ROW; then
+            ROW=${PART}${ROW%$'\r'}
+            PART=
+            case "$ROW" in
+                __END__\|*)
+                    DATA=$BUF
+                    RC=${ROW#__END__|}
+                    UPDATED=$(date '+%H:%M:%S')
+                    render
+                    BUF=
+                    ;;
+                *)
+                    BUF+="$ROW"$'\n'
+                    ;;
+            esac
+        elif (($? > 128)); then
+            PART+=$ROW
+            read_keys
+        else
+            break
+        fi
     done
 
     # PowerShell exited: show the failure and start it again
@@ -371,6 +445,10 @@ while true; do
     PS_PID=
     DATA=
     RC=1
+    UPDATED=$(date '+%H:%M:%S')
     render
-    sleep "$INTERVAL"
+    for _ in $(seq $((INTERVAL * 5))); do
+        sleep 0.2
+        read_keys
+    done
 done
