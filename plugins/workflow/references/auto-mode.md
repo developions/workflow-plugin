@@ -15,7 +15,7 @@ Shared by `workflow-plan`, `workflow-plan-review`, `workflow-do`, `workflow-usec
 ## 2. Choosing the recommendation
 
 - At each point where the command would ask with AskUserQuestion, build the question and options exactly as the command says (text, option order, the `(Recommended)` option), then take the `(Recommended)` option and continue as if the user had chosen it. Apply the command's handling for that answer as is.
-- Up to 4 questions at once, multi-select questions and questions bundled into one call are handled the same way, question by question. For a multi-select question, take every option marked `(Recommended)`; if none is marked, it has no recommendation (see 3).
+- Up to 4 questions at once, multi-select questions and questions bundled into one call are handled the same way, question by question. For a multi-select question, take every option marked `(Recommended)`; if none is marked, it has no recommendation (see 3; finding selection of `workflow-do` is an exception there).
 - **Record**: write one row in `2. 결정 사항` wherever the command would record that answer, with the same `단계` value. `질문`·`선택지` are what would have been asked (`(추천)` on the recommended option, per `결정 · 이력 기록 규칙`). `선택` is `<선택지> (사용자 답 아님 — 자동 추천)`. `일시` is the time you decided. Where the command says not to record an answer (no plan to record it in yet, auto commits, etc.), do not record it here either, but keep it for the completion report.
 - **Completion report**: before the last line, add a section `자동 추천 (N건)` listing every question decided this way in this run as `<단계> — <질문 요지> → <선택>`. If none, write `자동 추천: 없음`.
 
@@ -23,13 +23,15 @@ Shared by `workflow-plan`, `workflow-plan-review`, `workflow-do`, `workflow-usec
 
 Stop at the question (do not take any option) when any of the following applies.
 
-- No option is marked `(Recommended)`, or the command says to ask without a recommendation. Exception below.
+- No option is marked `(Recommended)`, or the command says to ask without a recommendation. Exceptions below.
 - The answer needs free input: URLs, how to start a server and its health URL, login procedure, account values, the value of an environment variable, a build·test command that could not be found, a requirement only the user can state.
 - The recommended option presupposes something the user does first: `accounts.yaml을 채웠음, 계속`, `직접 띄운 뒤 계속`, `… 먼저 커밋·stash한 뒤 다시 실행`.
 - The recommended option is `중단` (or starts with `중단`). Do what that option does (stop as the command says).
 - A commit question that is asked because the work branch is a default branch, or is `해당 없음 (detached HEAD)` (auto mode never commits on a default branch). This includes the plan commit of `workflow-plan` when `생성 안 함` was decided on a default branch.
 
-**Exception** — `workflow-do` step 3, criteria a person must judge (`(확인: 사용자)`, or criteria classified that way): do not stop. Take `나중에 확인 ([ ] 유지)` for each, record it as above, and continue.
+**Exceptions** — do not stop in these cases:
+- `workflow-do` step 3, criteria a person must judge (`(확인: 사용자)`, or criteria classified that way): take `나중에 확인 ([ ] 유지)` for each, record it as above, and continue.
+- `workflow-do` finding selection of the `/simplify`·`/code-review` items (`references/workflow-do/cleanup-review.md`): a question with no `(Recommended)` option there means no finding in it is recommended (`Do not attach it to a question with no finding to recommend`), so the recommendation is to apply none of them. This holds for each of several split questions and for the single-choice `#n 반영` / `반영하지 않음`. Take `반영하지 않음` for that question, record it as above (`선택`: `반영하지 않음 (사용자 답 아님 — 자동 추천)`), apply only the findings chosen in the other questions, and continue. Write the unapplied findings in the item's history row as `미반영: 위치·사유` as the command says.
 
 **How to stop**: handle the question as the command's non-interactive rule for it says (print the question list and stop; in `workflow-do`, leave the item `[~]` and stop per **Stop**, with no commit at points where a commit question would be asked; in `workflow-usecase-do`, the handling in `비대화형 대체 동작`). Questions already decided by recommendation in this run stay decided and recorded. Then, in the completion report, put one line right before the last line `` 다음: `<커맨드>` `` (as the last line if there is no `다음:` line):
 
@@ -52,7 +54,7 @@ Stop at the question (do not take any option) when any of the following applies.
 |---|---|
 | `workflow-plan` | All questions of steps 1–5 take the recommendation. Base branch (`plan · 기준 브랜치`): the command's own recommendation (current branch when the requirement continues its unmerged work, otherwise the default branch). Ambiguous matters of step 2: make the options and a recommendation from the code and requirements as the command says; if a matter has no defensible recommendation, stop. Design option: the recommended one. Branch: the recommended new branch. |
 | `workflow-plan-review` | Questions about reflecting findings (including changes to `[V]`·`[~]` items) take the recommendation and the plan is edited. No Codex (**4**). A finding with only one sensible fix is reflected as the command already does. |
-| `workflow-do` | Every question takes the recommendation, including undecided matters (`(미결)`), plan changes, review findings to reflect, and commit questions (`커밋 (Recommended)` except where the command recommends otherwise). Commit questions on a default branch stop (**3**). Criteria a person must judge stay `[ ]` (**3** exception). |
+| `workflow-do` | Every question takes the recommendation, including undecided matters (`(미결)`), plan changes, review findings to reflect, and commit questions (`커밋 (Recommended)` except where the command recommends otherwise). Commit questions on a default branch stop (**3**). Criteria a person must judge stay `[ ]` (**3** exception). A finding-selection question with no recommended finding takes `반영하지 않음` (**3** exception). |
 | `workflow-usecase-plan` | Questions with a recommendation take it. Questions that need values only the user knows (web·api URL, server start command and health URL, login procedure, account role when the plan·code do not settle it) stop. |
 | `workflow-usecase-do` | These rows of `비대화형 대체 동작` change: `Server is not up` with `start` → `기동` (without `start`, stop); `확인 필요` during a run → the recommendation the main conversation decides (no recommendation → the table's handling); `Whether to reflect in the source plan` → the recommended option (`[V]`로 반영 for items verified in this run, `반영하지 않음` for items relying on an earlier run with source commits since); `Commit` → follow the recommendation (default branch → stop per **3**; branch mismatch → as the table says). Every other row stays as in the table (**4**). |
 
