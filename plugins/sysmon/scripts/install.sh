@@ -1,25 +1,34 @@
 #!/usr/bin/env bash
-# system-monitor.sh를 $HOME/.claude/scripts/에 설치한다.
+# system-monitor.sh(CPU·메모리)와 service-monitor.sh(세션별 서비스 포트)를 $HOME/.claude/scripts/에 설치한다.
 #
 # 사용법: install.sh [--alias] [--psmux] [--update-only]
-#   --alias        ~/.bashrc에 `sysmon` alias를 추가한다 (이미 있으면 그대로 둔다)
+#   --alias        ~/.bashrc에 `sysmon`·`svcmon` alias를 추가한다 (이미 있으면 그대로 둔다)
 #   --psmux        ~/.psmux.conf를 플러그인의 config/psmux.conf로 설정한다
 #                  (기존 파일이 다르면 ~/.psmux.conf.bak으로 백업한 뒤 바꾼다)
-#   --update-only  설치본이 이미 있을 때만 갱신하고 아무것도 출력하지 않는다 (SessionStart hook용)
+#   --update-only  설치본이 이미 있는 스크립트만 갱신하고 아무것도 출력하지 않는다 (SessionStart hook용)
 #                  ~/.psmux.conf는 건드리지 않는다
+#
+# 설치본은 임시 파일에 쓴 뒤 이름을 바꿔 교체한다. bash는 실행 중인 스크립트를 조금씩 읽으므로,
+# 그 자리에서 덮어쓰면 돌고 있는 모니터가 깨진다. 이름을 바꾸면 실행 중인 모니터는 예전 파일을 계속 읽는다.
 #
 # 종료 코드: 0 성공·변경 없음, 1 실패
 
 set -u
 
 PLUGIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC="$PLUGIN_DIR/scripts/system-monitor.sh"
 PSMUX_SRC="$PLUGIN_DIR/config/psmux.conf"
 PSMUX_DEST="$HOME/.psmux.conf"
 DEST_DIR="$HOME/.claude/scripts"
-DEST="$DEST_DIR/system-monitor.sh"
 BASHRC="$HOME/.bashrc"
-ALIAS_LINE="alias sysmon='\"\$HOME/.claude/scripts/system-monitor.sh\"'"
+
+# 설치할 스크립트와 alias 이름
+SCRIPTS="system-monitor.sh service-monitor.sh"
+alias_name() {
+    case "$1" in
+        system-monitor.sh) printf 'sysmon' ;;
+        service-monitor.sh) printf 'svcmon' ;;
+    esac
+}
 
 add_alias=0
 set_psmux=0
@@ -33,45 +42,62 @@ for arg in "$@"; do
     esac
 done
 
-if [[ ! -f "$SRC" ]]; then
-    [[ $update_only -eq 1 ]] && exit 0
-    printf '원본 스크립트가 없습니다: %s\n' "$SRC" >&2
-    exit 1
-fi
+# $1 원본을 $2로 바꿔 넣는다 (같은 폴더의 임시 파일 → 이름 바꾸기)
+replace_file() {
+    local tmp="$2.new.$$"
+    cp "$1" "$tmp" 2>/dev/null && chmod +x "$tmp" 2>/dev/null && mv -f "$tmp" "$2" 2>/dev/null && return 0
+    rm -f "$tmp" 2>/dev/null
+    return 1
+}
 
-# hook: 설치한 적이 없으면 건드리지 않고, 같으면 그대로 둔다. 실패해도 세션을 막지 않는다.
+# hook: 설치한 적이 없는 스크립트는 건드리지 않고, 같으면 그대로 둔다. 실패해도 세션을 막지 않는다.
 if [[ $update_only -eq 1 ]]; then
-    if [[ -f "$DEST" ]] && ! cmp -s "$SRC" "$DEST"; then
-        cp "$SRC" "$DEST" 2>/dev/null && chmod +x "$DEST" 2>/dev/null
-    fi
+    for name in $SCRIPTS; do
+        src="$PLUGIN_DIR/scripts/$name"
+        dest="$DEST_DIR/$name"
+        if [[ -f "$src" && -f "$dest" ]] && ! cmp -s "$src" "$dest"; then
+            replace_file "$src" "$dest"
+        fi
+    done
     exit 0
 fi
 
 mkdir -p "$DEST_DIR" || exit 1
 
-if [[ -f "$DEST" ]] && cmp -s "$SRC" "$DEST"; then
-    printf '설치본이 이미 최신입니다: %s\n' "$DEST"
-else
-    if [[ -f "$DEST" ]]; then
-        cp "$DEST" "$DEST.bak" || exit 1
-        printf '기존 파일을 백업했습니다: %s.bak\n' "$DEST"
+for name in $SCRIPTS; do
+    src="$PLUGIN_DIR/scripts/$name"
+    dest="$DEST_DIR/$name"
+    if [[ ! -f "$src" ]]; then
+        printf '원본 스크립트가 없습니다: %s\n' "$src" >&2
+        exit 1
     fi
-    cp "$SRC" "$DEST" || exit 1
-    printf '설치했습니다: %s\n' "$DEST"
-fi
-chmod +x "$DEST"
+    if [[ -f "$dest" ]] && cmp -s "$src" "$dest"; then
+        printf '설치본이 이미 최신입니다: %s\n' "$dest"
+    else
+        if [[ -f "$dest" ]]; then
+            cp "$dest" "$dest.bak" || exit 1
+            printf '기존 파일을 백업했습니다: %s.bak\n' "$dest"
+        fi
+        replace_file "$src" "$dest" || { printf '설치하지 못했습니다: %s\n' "$dest" >&2; exit 1; }
+        printf '설치했습니다: %s\n' "$dest"
+    fi
+done
 
 if [[ $add_alias -eq 1 ]]; then
-    if [[ -f "$BASHRC" ]] && grep -qE '^[[:space:]]*alias[[:space:]]+sysmon=' "$BASHRC"; then
-        printf '~/.bashrc에 sysmon alias가 이미 있어 그대로 둡니다.\n'
-    else
-        # 파일 끝에 줄바꿈이 없으면 붙여 쓰지 않도록 먼저 넣는다
-        if [[ -s "$BASHRC" ]] && [[ -n "$(tail -c1 "$BASHRC")" ]]; then
-            printf '\n' >> "$BASHRC"
+    for name in $SCRIPTS; do
+        a=$(alias_name "$name")
+        line="alias $a='\"\$HOME/.claude/scripts/$name\"'"
+        if [[ -f "$BASHRC" ]] && grep -qE "^[[:space:]]*alias[[:space:]]+$a=" "$BASHRC"; then
+            printf '~/.bashrc에 %s alias가 이미 있어 그대로 둡니다.\n' "$a"
+        else
+            # 파일 끝에 줄바꿈이 없으면 붙여 쓰지 않도록 먼저 넣는다
+            if [[ -s "$BASHRC" ]] && [[ -n "$(tail -c1 "$BASHRC")" ]]; then
+                printf '\n' >> "$BASHRC"
+            fi
+            printf '%s\n' "$line" >> "$BASHRC" || exit 1
+            printf '~/.bashrc에 alias를 추가했습니다: %s\n' "$line"
         fi
-        printf '%s\n' "$ALIAS_LINE" >> "$BASHRC" || exit 1
-        printf '~/.bashrc에 alias를 추가했습니다: %s\n' "$ALIAS_LINE"
-    fi
+    done
 fi
 
 if [[ $set_psmux -eq 1 ]]; then

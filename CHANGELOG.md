@@ -20,6 +20,11 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 
 ---
 
+## [1.29.0] - 2026-12-09
+
+### 변경
+- `scripts/service-monitor.sh`를 workflow 플러그인에서 sysmon 플러그인(1.2.0)으로 옮겼다. `/sysmon:install`로 `~/.claude/scripts/`에 설치하고(alias `svcmon`), 플러그인이 업데이트되면 세션 시작 때 설치본도 바뀐다. README `sysmon 플러그인` 참고.
+
 ## [1.28.0] - 2026-12-09
 
 ### 추가
