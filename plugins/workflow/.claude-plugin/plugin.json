@@ -1,6 +1,6 @@
 {
   "name": "workflow",
-  "version": "1.27.0",
+  "version": "1.28.0",
   "description": "프로젝트 코드 규칙(rules) 설치, 큰 작업 로드맵, 요구사항 → 작업계획서 생성, 계획서 리뷰, 구현, Playwright MCP usecase 계획·실행, 진행 현황 커맨드와 DB·API·화면 설계 skill, Codex 계획서 교차 리뷰 skill, usecase 실행·병렬 구현 agent, Windows 11 데스크톱 알림 hook, 추천안 자동 진행(workflow-auto), 세션별 서비스 포트 모니터 스크립트",
   "keywords": ["workflow", "init", "rules", "roadmap", "plan", "usecase", "playwright", "db-design", "api-design", "ui-design", "codex", "notification", "hooks", "auto"]
 }
