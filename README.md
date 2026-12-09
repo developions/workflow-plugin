@@ -52,6 +52,20 @@ codex login
 
 - 플러그인을 설치한 뒤에는 Claude Code를 재시작하거나 `/reload-plugins`를 실행한다. 팀 프로젝트에 함께 넣으려면 위 `.claude/settings.json` 예시의 `enabledPlugins`에 `"playwright@claude-plugins-official": true`를 더한다.
 
+### sysmon 플러그인 (Git Bash 시스템 모니터)
+
+같은 marketplace에 있는 별도 플러그인이다. 터미널에서 CPU·메모리 사용률을 그래프로 보여 주는 `system-monitor.sh`를 설치한다. workflow와는 따로 설치하고 버전도 따로 올린다. (`plugins/sysmon/.claude-plugin/plugin.json`과 `marketplace.json`의 `sysmon` 항목)
+
+```
+/plugin install sysmon@workflow-tools
+/sysmon:install
+```
+
+- `/sysmon:install`은 스크립트를 `~/.claude/scripts/system-monitor.sh`로 복사하고, 원하면 `~/.bashrc`에 `sysmon` alias를 추가한다. 이후에는 새 터미널에서 `sysmon`으로 실행하고 `Ctrl+C`로 끝낸다.
+- 플러그인이 업데이트되면 다음 세션을 시작할 때 SessionStart hook이 설치본을 새 버전으로 바꾼다. 설치한 적이 없으면 아무것도 하지 않는다. 설치본을 직접 고쳐 썼다면 이때 덮어쓰인다.
+- Windows Git Bash(Bash 5.0 이상)에서만 동작한다. `powershell.exe`로 자원을 수집하고 `cygpath`를 쓰므로 Linux·macOS·WSL에서는 실행되지 않는다.
+- 플러그인 없이 쓰려면 `bash plugins/sysmon/scripts/install.sh --alias`를 Git Bash에서 실행해도 된다.
+
 ## 버전 올리기 (GitHub로 배포할 때)
 
 GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workflow-tools/workflow/<버전>/`에 **버전별로 복사**된다. 버전 번호가 같으면 파일을 고쳐 push하고 marketplace를 업데이트해도 설치본이 바뀌지 않는다. (`/plugin update`가 `already at the latest version`이라고 나온다)
