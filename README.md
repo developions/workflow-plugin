@@ -62,9 +62,10 @@ codex login
 ```
 
 - `/sysmon:install`은 스크립트를 `~/.claude/scripts/system-monitor.sh`로 복사하고, 원하면 `~/.bashrc`에 `sysmon` alias를 추가한다. 이후에는 새 터미널에서 `sysmon`으로 실행하고 `Ctrl+C`로 끝낸다.
-- 플러그인이 업데이트되면 다음 세션을 시작할 때 SessionStart hook이 설치본을 새 버전으로 바꾼다. 설치한 적이 없으면 아무것도 하지 않는다. 설치본을 직접 고쳐 썼다면 이때 덮어쓰인다.
+- 같은 커맨드에서 `~/.psmux.conf`도 설정할 수 있다. (`/sysmon:install --psmux`, 묻는 질문에서 고를 수도 있다) 설정 원본은 `plugins/sysmon/config/psmux.conf`이고, `default-shell`에는 이 PC의 Git Bash 경로가 들어간다. 기존 파일이 다르면 `~/.psmux.conf.bak`으로 백업한 뒤 바꾼다. 새 psmux 세션부터 적용된다.
+- 플러그인이 업데이트되면 다음 세션을 시작할 때 SessionStart hook이 설치본을 새 버전으로 바꾼다. 설치한 적이 없으면 아무것도 하지 않는다. 설치본을 직접 고쳐 썼다면 이때 덮어쓰인다. `~/.psmux.conf`는 건드리지 않는다.
 - Windows Git Bash(Bash 5.0 이상)에서만 동작한다. `powershell.exe`로 자원을 수집하고 `cygpath`를 쓰므로 Linux·macOS·WSL에서는 실행되지 않는다.
-- 플러그인 없이 쓰려면 `bash plugins/sysmon/scripts/install.sh --alias`를 Git Bash에서 실행해도 된다.
+- 플러그인 없이 쓰려면 `bash plugins/sysmon/scripts/install.sh --alias [--psmux]`를 Git Bash에서 실행해도 된다.
 
 ## 버전 올리기 (GitHub로 배포할 때)
 
