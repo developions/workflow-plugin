@@ -20,6 +20,26 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 
 ---
 
+## [1.28.0] - 2026-12-09
+
+### 추가
+- `scripts/service-monitor.sh`: 목록이 화면을 넘으면 위/아래·PgUp/PgDn·Home/End(또는 `k`/`j`·스페이스·`g`/`G`)로 스크롤한다. `+N more` 대신 `1-3 of 16  ↑0 ↓13` 줄을 보여 주고, 3초마다 갱신돼도 스크롤 위치를 유지한다. `q`로 끝낼 수 있다.
+
+### 수정
+- `scripts/service-monitor.sh`: 서버를 띄운 Claude Code 세션이 끝나면 서버가 떠 있는데도 목록에서 사라지던 것을 고쳤다. 세션의 claude.exe가 끝나면 서버의 부모 PID가 없는 프로세스를 가리켜 자손 추적이 끊기고, 세션 파일도 지워지기 때문이다. 한 번 추적한 프로세스를 `~/.claude/service-monitor/tracked.txt`에 PID·생성 시각·프로젝트로 남겨 계속 추적하고, 프로젝트 이름 뒤에 `(ended)`를 붙인다. 모니터를 켜기 전에 세션이 끝난 서버는 여전히 보이지 않는다.
+- `scripts/service-monitor.sh`: 화면이 갱신될 때마다 깜빡이던 것을 고쳤다. 화면 전체를 지우고 다시 그리던 것을 제자리에 덮어쓰도록 바꿨다. 종료하면 원래 터미널 화면으로 돌아간다.
+- `scripts/service-monitor.sh`: psmux 창의 Git Bash에서 Ctrl+C로 꺼지지 않던 것을 고쳤다. 함께 띄운 PowerShell이 콘솔 입력을 넘겨받아 콘솔 입력 모드를 바꾸면 Ctrl+C가 SIGINT가 되지 않는다. PowerShell의 입력을 `/dev/null`로 떼어 내고, 글자로 들어온 Ctrl+C(`\003`)도 `q`처럼 종료한다.
+
+### 변경
+- `scripts/service-monitor.sh`: SESSION 열(세션 id 앞 8자리)을 PROJECT 열(세션 작업 폴더 이름, 홈 폴더는 `~`)로 바꾸고, 띄운 뒤 지난 시간을 보여 주는 UPTIME 열을 더했다. 한글 폴더 이름도 열이 어긋나지 않는다.
+- `scripts/service-monitor.sh`: 주소를 IPv4 형태로 보여 준다. `::`는 `0.0.0.0`, `::1`은 `127.0.0.1`, `::ffff:a.b.c.d`는 `a.b.c.d`로 바꾸고, 같은 포트의 `0.0.0.0`·`::`는 `0.0.0.0, ::` 대신 `0.0.0.0` 한 줄이 된다.
+- `scripts/service-monitor.sh`: 갱신 주기를 2초에서 3초로 바꿨다. (`SERVICE_MONITOR_INTERVAL`로 바꿈) 전에는 매번 `powershell.exe`를 새로 띄우느라(약 3초) 실제로는 5초쯤마다 갱신됐다. 이제 PowerShell 하나를 계속 띄워 두고 조회 시간을 뺀 만큼만 기다려 정해진 주기대로 갱신한다.
+
+## [1.27.0] - 2026-12-09
+
+### 추가
+- `scripts/service-monitor.sh`: Claude Code 세션과 그 자식 프로세스가 LISTEN 중인 TCP 포트를 서비스 이름·띄운 세션 id·주소·포트·PID로 2초마다 보여 준다. 별도 터미널에서 실행하고 Ctrl+C로 끝낸다. Windows(Git Bash) 전용. README `공통 파일` 참고.
+
 ## [1.26.3] - 2026-12-09
 
 ### 수정
