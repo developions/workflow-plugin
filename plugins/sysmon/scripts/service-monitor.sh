@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Claude Code 세션(claude.exe·claude-code node)과 그 자식 프로세스가 LISTEN 중인 TCP 포트를
 # 3초마다 한 화면에 보여 준다. 서비스 종류(Vite·Next.js·Spring Boot 등), 띄운 세션의 프로젝트
-# (작업 폴더 이름), 주소, 포트, PID, 띄운 뒤 지난 시간(UPTIME)을 표시한다. Windows(Git Bash) 전용: powershell.exe로 프로세스·포트를 읽는다.
+# (작업 폴더 이름), 주소, 포트, PID, 전용 메모리(MEM), 띄운 뒤 지난 시간(UPTIME)을 표시한다. Windows(Git Bash) 전용: powershell.exe로 프로세스·포트를 읽는다.
 # 사용: 별도 터미널(분할 창)에서 bash service-monitor.sh. q나 Ctrl+C로 끝낸다.
 # 목록이 화면을 넘으면 위/아래·PgUp/PgDn·Home/End(또는 k/j·g/G)로 스크롤한다.
 # 한 번 추적한 프로세스는 ~/.claude/service-monitor/tracked.txt(SERVICE_MONITOR_STATE로 바꿈)에 남겨,
@@ -222,13 +222,14 @@ PS_SCRIPT='
                         }
                     }
 
-                    "{0}|{1}|{2}|{3}|{4}|{5}" -f `
+                    "{0}|{1}|{2}|{3}|{4}|{5}|{6}" -f `
                         $name, `
                         $addr, `
                         $conn.LocalPort, `
                         $conn.OwningProcess, `
                         (Get-Label ([int]$conn.OwningProcess)), `
-                        $(if ($p.CreationDate) { [long]((Get-Date) - $p.CreationDate).TotalSeconds } else { "" })
+                        $(if ($p.CreationDate) { [long]((Get-Date) - $p.CreationDate).TotalSeconds } else { "" }), `
+                        $(if ($p.PrivatePageCount) { [long]$p.PrivatePageCount } else { "" })
                 }
             })
             $rows
@@ -270,6 +271,18 @@ disp_width() {
 }
 
 # Seconds -> 45s, 12m, 3h05m, 2d03h
+# Bytes -> 375M, 1.2G (private bytes = memory committed for this process only)
+format_mem() {
+    local b=$1 m t
+    [[ "$b" =~ ^[0-9]+$ ]] || { printf '%s' -; return; }
+    m=$((b / 1048576))
+    if ((m < 1024)); then printf '%dM' "$m"
+    else
+        t=$(( (m * 10 + 512) / 1024 ))  # tenths of a GB, rounded
+        printf '%d.%dG' $((t / 10)) $((t % 10))
+    fi
+}
+
 format_age() {
     local t=$1
     [[ "$t" =~ ^[0-9]+$ ]] || { printf '%s' -; return; }
@@ -294,7 +307,7 @@ render() {
         ((DW > OWNER_WIDTH)) && OWNER_WIDTH=$DW
     done <<< "$DATA"
 
-    NAME_WIDTH=$((WIDTH - IP_WIDTH - OWNER_WIDTH - 26))
+    NAME_WIDTH=$((WIDTH - IP_WIDTH - OWNER_WIDTH - 33))
     ((NAME_WIDTH < 8)) && NAME_WIDTH=8
 
     LINE=$(printf '%*s' "$WIDTH" '' | tr ' ' '-')
@@ -317,8 +330,8 @@ render() {
         printf '\033[36mSERVICE MONITOR\033[0m\n'
         printf '\033[90m%s\033[0m\n' "$LINE"
 
-        printf '\033[90m  %-*s %-*s %-*s %5s %7s %6s\033[0m\n' \
-            "$NAME_WIDTH" "SERVICE" "$OWNER_WIDTH" "PROJECT" "$IP_WIDTH" "IP" "PORT" "PID" "UPTIME"
+        printf '\033[90m  %-*s %-*s %-*s %5s %7s %6s %6s\033[0m\n' \
+            "$NAME_WIDTH" "SERVICE" "$OWNER_WIDTH" "PROJECT" "$IP_WIDTH" "IP" "PORT" "PID" "MEM" "UPTIME"
 
         ROW_NO=0
 
@@ -327,16 +340,16 @@ render() {
         elif [[ "$RC" != 0 ]]; then
             printf '\033[31mQuery failed\033[0m\n'
         else
-            while IFS='|' read -r NAME IP PORT PROC_ID OWNER AGE; do
+            while IFS='|' read -r NAME IP PORT PROC_ID OWNER AGE MEM; do
                 [[ -z "$PORT" ]] && continue
 
                 ((ROW_NO++))
 
                 if ((ROW_NO > OFFSET && ROW_NO <= OFFSET + LIMIT)); then
                     disp_width "$OWNER"
-                    printf '\033[32m*\033[0m %-*.*s \033[33m%s%*s\033[0m \033[90m%-*s\033[0m \033[36m%5s\033[0m %7s \033[90m%6s\033[0m\n' \
+                    printf '\033[32m*\033[0m %-*.*s \033[33m%s%*s\033[0m \033[90m%-*s\033[0m \033[36m%5s\033[0m %7s \033[35m%6s\033[0m \033[90m%6s\033[0m\n' \
                         "$NAME_WIDTH" "$NAME_WIDTH" \
-                        "$NAME" "$OWNER" "$((OWNER_WIDTH - DW))" "" "$IP_WIDTH" "$IP" "$PORT" "$PROC_ID" "$(format_age "$AGE")"
+                        "$NAME" "$OWNER" "$((OWNER_WIDTH - DW))" "" "$IP_WIDTH" "$IP" "$PORT" "$PROC_ID" "$(format_mem "$MEM")" "$(format_age "$AGE")"
                 fi
             done <<< "$DATA"
 
