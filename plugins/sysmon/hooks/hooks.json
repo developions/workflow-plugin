@@ -1,5 +1,5 @@
 {
-  "description": "플러그인을 업데이트하면 세션 시작 때 ~/.claude/scripts/system-monitor.sh 설치본을 새 버전으로 바꾼다. 설치한 적이 없으면 아무것도 하지 않는다",
+  "description": "플러그인을 업데이트하면 세션 시작 때 ~/.claude/scripts의 system-monitor.sh·service-monitor.sh 설치본을 새 버전으로 바꾼다. 설치한 적이 없는 스크립트는 건드리지 않는다",
   "hooks": {
     "SessionStart": [
       {
