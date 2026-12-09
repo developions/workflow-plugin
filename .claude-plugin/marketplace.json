@@ -17,8 +17,8 @@
     {
       "name": "sysmon",
       "source": "./plugins/sysmon",
-      "description": "Windows Git Bash용 CPU·메모리 터미널 모니터(system-monitor.sh). /sysmon:install로 ~/.claude/scripts에 설치, 플러그인 업데이트 시 SessionStart hook이 설치본 갱신",
-      "version": "1.0.0"
+      "description": "Windows Git Bash용 CPU·메모리 터미널 모니터(system-monitor.sh). /sysmon:install로 ~/.claude/scripts에 설치(선택: ~/.psmux.conf 설정), 플러그인 업데이트 시 SessionStart hook이 설치본 갱신",
+      "version": "1.1.0"
     }
   ]
 }
