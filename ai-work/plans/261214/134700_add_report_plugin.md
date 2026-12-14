@@ -6,13 +6,13 @@
 | 작업 브랜치 | `feat/report` |
 | 커밋 방식 | 자동 |
 | 이슈 | - |
-| 작업상태 | 대기 |
-| 전체진행률 | 0% (0/14) |
-| 최종 갱신 | 2026-12-14 13:47:00 |
+| 작업상태 | 진행 |
+| 전체진행률 | 14% (2/14) |
+| 최종 갱신 | 2026-12-14 13:59:37 |
 
 ## 진행률
 
-`[□□□□□□□□□□] 0%`
+`[■□□□□□□□□□] 14%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -113,8 +113,8 @@
 
 ## 5. 작업 항목
 
-### Phase 1. 세션 기록 추출 스크립트 — 대기 (0%)
-- [ ] 1.1 `extract.mjs` 세션 추출 구현, `tools/report-test/test.mjs`·`test.sh` 추가
+### Phase 1. 세션 기록 추출 스크립트 — 완료 (100%)
+- [V] 1.1 `extract.mjs` 세션 추출 구현, `tools/report-test/test.mjs`·`test.sh` 추가
   - 사용: `node extract.mjs --date YYYY-MM-DD [--projects-dir <경로>] [--config <경로>]`. 기본 `--projects-dir`은 `~/.claude/projects`, `--config`는 `~/.claude/reports/config.json`. 결과 JSON을 stdout에, 오류는 stderr에 `report extract: <사유>`로 낸다. 종료 코드 0 성공 / 1 실행 오류(설정 파일 깨짐, 기록 폴더 없음) / 2 인자 오류. Node 18 이상, 외부 패키지 없음
   - 날짜: `--date`가 없으면 오늘. 실제 없는 날짜(`2026-02-30`)·형식 오류 → 2. 범위는 현지 시각 그날 00:00:00 ≤ t < 다음 날 00:00:00. 기록의 `timestamp`(UTC)를 `Date`로 비교
   - 설정: 파일이 없으면 기본값 `{"exclude": ["*/AppData/Local/Temp/*", "/tmp/*", "*/var/folders/*", "*-fixtures*", "*/.claude/jobs/*"]}`으로 만들고(폴더 포함) 출력의 `config.created: true`. JSON이 깨졌거나 `exclude`가 문자열 배열이 아니면 고치지 않고 1. 패턴은 `*`(아무 글자)·`?`(한 글자) glob, 경로의 `\`를 `/`로 바꾸고 대소문자 무시, 경로 전체에 맞춘다
@@ -127,9 +127,9 @@
   - 민감정보 가리기: 요청·결과에서 `password|passwd|pwd|secret|token|api[_-]?key` 뒤 `=`·`:` 값과 `sk-`·`ghp_`·`github_pat_`·`xox[bp]-`·`AKIA`로 시작하는 토큰을 `<민감정보>`로 바꾼다
   - 출력: `{date, range:{from,to}, config:{path,created,exclude}, totals:{sessions,prompts,skipped_lines}, excluded:[…], projects:[{cwd, sessions:[…]}]}`. 그날 기록이 없으면 `projects: []`, 종료 코드 0
   - 시험 (`TZ=Asia/Seoul`, 임시 폴더에 가짜 jsonl): `2026-12-13T15:00:00Z`(12-14 00:00) → 포함, `2026-12-13T14:59:59Z` → 제외, `2026-12-14T14:59:59Z` → 포함 / `--date 2026-02-30`·`2026-13-01`·`20261214` → 2 / `isMeta`·`isSidechain`·`tool_result`·`<local-command-stdout>`·`[Request interrupted by user]` → 요청에 없음 / `<command-name>/workflow:workflow-do</command-name>`+args → `/workflow:workflow-do @a.md` / system-reminder 지워짐 / 301자 요청 → 299자 + `…`, 경계 이모지 갈리지 않음 / 결과는 마지막 assistant 텍스트 / `C:\Users\x\AppData\Local\Temp\a` cwd → 제외(백슬래시·대소문자), `C:\work\app-fixtures-s1` → 제외, `sdk-cli` 세션 → 포함 / 설정 없음 → 기본값 파일 생성·`created: true` / 깨진 설정 → 1, 파일 그대로 / 사용자 패턴 `*/wf-*` → 제외 / 깨진 줄 → 건너뛰고 `skipped_lines: 1` / 수정 시각이 전날인 파일 → 열지 않음(그 파일에 그날 시각 기록을 넣어 두고 결과에 없음을 확인) / 하위 폴더 jsonl → 읽지 않음 / `custom-title` 두 번 → 마지막 값 / `password=abc123`·`ghp_xxxx` → `<민감정보>` / 고친 파일 중복 제거 / 기록 없음 → `projects: []`·0 / 기록 폴더 없음 → 1
-- [ ] 1.2 `extract.mjs`에 git 커밋·저장소 묶기·작업계획서 진행 상태 추가, 시험 추가
+- [V] 1.2 `extract.mjs`에 git 커밋·저장소 묶기·작업계획서 진행 상태 추가, 시험 추가
   - 저장소: 각 `cwd`가 있으면 `git -C <cwd> rev-parse --path-format=absolute --git-common-dir`로 원 저장소를 찾아 `repo`(그 상위 폴더 경로)와 `repo_name`(폴더 이름)을 붙인다. 같은 `repo`의 worktree는 한 프로젝트로 묶고 `worktrees`에 cwd들을 둔다. git이 없거나 폴더가 없으면 `repo: null`로 cwd 단독
-  - 커밋: 저장소마다 한 번 `git -C <repo> log --all --no-merges --since=<from> --until=<to> --author=<그 저장소의 user.email> --format=%h%x09%ad%x09%s --date=format-local:%H:%M`. `user.email`이 없으면 커밋을 읽지 않고 `commits_note: "user.email 없음"`. git 실행 실패는 `commits_note`에 사유만 남기고 계속
+  - 커밋: 저장소마다 한 번 `git -C <repo> log --all --no-merges --since=<from> --until=<to> --author=<그 저장소의 user.email> --format=%h%x09%at%x09%s`(시각은 Node가 현지 `HH:MM`으로 바꾼다. Git for Windows는 `TZ`를 따르지 않는다). `user.email`이 없으면 커밋을 읽지 않고 `commits_note: "user.email 없음"`. git 실행 실패는 `commits_note`에 사유만 남기고 계속
   - 작업계획서: 그날 고친 파일 중 `ai-work/plans/**/*.md`(`_results.md` 제외)가 있으면 지금 파일을 읽어 `{path, title(첫 # 줄), status(작업상태), progress(전체진행률), open:[ [ ]·[~] 항목 앞 5개, 줄 그대로 120자]}`. 파일이 없으면 건너뜀
   - 시험 (임시 git 저장소, `GIT_COMMITTER_DATE`·`GIT_AUTHOR_DATE`로 시각 고정): 그날 본인 커밋 2건 → 2건, 다른 author → 없음, 전날 커밋 → 없음, 머지 커밋 → 없음 / `git worktree add`한 폴더의 세션 → 원 저장소와 한 프로젝트, `worktrees`에 둘 다 / cwd가 없는 폴더 → `repo: null`, 오류 없음 / `user.email` 없음 → `commits_note` / 계획서를 Edit한 세션 → 상태·진행률·미완료 항목, `_results.md`·없는 계획서 → 없음
 
@@ -178,3 +178,7 @@
 | 일시 | 구분 | 내용 |
 |------|------|------|
 | 2026-12-14 13:47:00 | 계획 | 작업계획서 생성 (Phase 3개, 작업항목 7개, 완료 기준 7개) · 리뷰 권장: 없음 |
+| 2026-12-14 13:53:55 | do 시작 | 범위: 전체 / 브랜치: feat/report / 기준 커밋: 93519ff / 진행률 0% (0/14) / 미결 없음 / 기준 상태 시험: 새 파일만 추가하는 작업이라 생략 |
+| 2026-12-14 13:57:02 | 항목 | 1.1 완료 — extract.mjs 세션 추출(날짜 경계·거르기·자르기·제외 패턴·설정 생성·민감정보 가리기)과 tools/report-test 시험 37건 통과 |
+| 2026-12-14 13:59:37 | 항목 | 1.2 완료 — 원 저장소 묶기(worktree), 그날 본인 커밋, 작업계획서 진행 상태 추가. 시험 47건 통과. 커밋 시각은 %at를 Node가 현지 시각으로 바꿈(Git for Windows가 TZ를 따르지 않음) |
+| 2026-12-14 13:59:37 | Phase | Phase 1 완료 (2/2) |
