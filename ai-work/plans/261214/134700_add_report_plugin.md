@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 14% (2/14) |
-| 최종 갱신 | 2026-12-14 13:59:37 |
+| 전체진행률 | 35% (5/14) |
+| 최종 갱신 | 2026-12-14 14:03:58 |
 
 ## 진행률
 
-`[■□□□□□□□□□] 14%`
+`[■■■□□□□□□□] 35%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -133,18 +133,18 @@
   - 작업계획서: 그날 고친 파일 중 `ai-work/plans/**/*.md`(`_results.md` 제외)가 있으면 지금 파일을 읽어 `{path, title(첫 # 줄), status(작업상태), progress(전체진행률), open:[ [ ]·[~] 항목 앞 5개, 줄 그대로 120자]}`. 파일이 없으면 건너뜀
   - 시험 (임시 git 저장소, `GIT_COMMITTER_DATE`·`GIT_AUTHOR_DATE`로 시각 고정): 그날 본인 커밋 2건 → 2건, 다른 author → 없음, 전날 커밋 → 없음, 머지 커밋 → 없음 / `git worktree add`한 폴더의 세션 → 원 저장소와 한 프로젝트, `worktrees`에 둘 다 / cwd가 없는 폴더 → `repo: null`, 오류 없음 / `user.email` 없음 → `commits_note` / 계획서를 Edit한 세션 → 상태·진행률·미완료 항목, `_results.md`·없는 계획서 → 없음
 
-### Phase 2. 커맨드와 플러그인 등록 — 대기 (0%)
-- [ ] 2.1 `plugin.json`, `/report:daily` 작성
+### Phase 2. 커맨드와 플러그인 등록 — 완료 (100%)
+- [V] 2.1 `plugin.json`, `/report:daily` 작성
   - frontmatter: `description`(한국어), `argument-hint: "[YYYY-MM-DD | 어제]"`, `disable-model-invocation: true`. `## Language`: 지시문 영어, 사용자 출력·보고서 한국어
   - 순서: 날짜 정하기(없으면 오늘, `어제`, `YYMMDD`도 받아 `YYYY-MM-DD`로) → `node --version`(없거나 18 미만이면 설치 안내 후 끝) → `node "${CLAUDE_PLUGIN_ROOT}/scripts/extract.mjs" --date <날짜>` 결과를 scratchpad 파일로 받아 읽기(종료 코드 1·2면 stderr를 보이고 끝) → 그날 기록이 없으면 파일을 만들지 않고 알리고 끝 → 대상 파일 `~/.claude/reports/daily/YYMMDD.md`가 있으면 AskUserQuestion `백업 후 새로 작성 (Recommended)`(`YYMMDD.md.bak`, 이미 있으면 덮어씀) / `중단` (질문 도구가 없으면 중단) → 작성 → 보고
   - 보고서 형식 (한국어 템플릿을 문서에 그대로 둔다): `# 일일 업무보고 — YYYY-MM-DD (요일)` / `## 1. 금일 실적`(`### <repo_name>`별, `- [완료]`·`- [진행]`·`- [조사]`·`- [지원]` 개조식 한 줄, 끝에 작은 근거 `(커밋 abc1234)`·`(세션: <제목>)`) / `## 2. 진행 중 · 미결`(작업계획서 진행률·미완료 항목, 결과가 끝나지 않은 요청) / `## 3. 명일 계획 (초안)` / `## 4. 이슈 · 협의 필요 (초안)` / `<details><summary>참고: 세션 n개 · 요청 n건 · 커밋 n건</summary>` 안에 프로젝트별 작업 시간대·커밋 목록·제외한 폴더 수
   - 쓰는 규칙: 실적은 세션·커밋에 근거가 있는 것만. 같은 작업의 여러 세션·요청은 한 줄로 묶는다. 명사형 종결(`~ 구현 완료`, `~ 원인 분석`). 요청·결과 원문을 길게 옮기지 않고, 민감정보·고객 데이터로 보이는 값은 쓰지 않는다. 3·4절은 초안이라고 표시
   - 대화창 보고: 파일 경로, 금일 실적 3~5줄, 3·4절은 초안이니 확인해 달라는 안내, 제외한 폴더 목록(많으면 앞 5개와 개수)과 `config.json` 경로, `config.created`면 기본 설정을 만들었다는 안내
-- [ ] 2.2 `/report:weekly` 작성
+- [V] 2.2 `/report:weekly` 작성
   - 날짜(없으면 오늘)가 속한 주의 월~일을 구한다. 월~금은 `daily/YYMMDD.md`가 있으면 읽고, 없으면 `extract.mjs --date`로 뽑아 쓴다(일일 파일은 만들지 않음). 토·일은 추출해서 기록이 있을 때만 포함. 결과가 모두 비면 파일을 만들지 않고 끝
   - 대상 `~/.claude/reports/weekly/YYMMDD.md`(월요일). 있으면 2.1과 같은 질문
   - 형식: `# 주간 업무보고 — YYYY-MM-DD ~ YYYY-MM-DD` / `## 1. 금주 실적`(프로젝트별, 같은 작업은 주 단위로 묶어 결과 위주) / `## 2. 진행 중 · 미결` / `## 3. 차주 계획 (초안)` / `## 4. 이슈 · 협의 필요 (초안)` / `<details>` 날짜별 출처(일일 파일·새로 추출·기록 없음)
-- [ ] 2.3 `marketplace.json` 등록, CI 단계, README 절
+- [V] 2.3 `marketplace.json` 등록, CI 단계, README 절
   - `marketplace.json`: `plugins`에 `{"name":"report","source":"./plugins/report","description":…,"version":"1.0.0"}`, `metadata.description` 끝에 `, Claude 세션 기록 기반 일일·주간 업무보고(report)`
   - `scripts-test.yml`: `push.paths`에 `plugins/report/**`, `tools/report-test/**`, 단계 `report extract.mjs`(`if: success() || failure()`, `bash tools/ci-run.sh tools/report-test/test.sh`), 상단 주석에 report 추출 스크립트
   - README: `### report 플러그인 (Claude 세션 기반 업무보고)` 절 — 설치(`/plugin install report@workflow-tools`), 두 커맨드, 저장 위치, 하루 기준, 제외 설정(`config.json` 예시, 기본 패턴, 이 PC의 시험 폴더처럼 사용자별 패턴을 더하는 법), Node.js 18 이상 필요, 세션 기록 보존 기간(`cleanupPeriodDays`, 기본 30일)과 일일 파일을 남겨 두는 이유, 보고서에 원문을 옮기지 않음. `스크립트 CI` 줄에 report 시험, 시험 안내 한 줄(`bash tools/report-test/test.sh`)
@@ -182,3 +182,7 @@
 | 2026-12-14 13:57:02 | 항목 | 1.1 완료 — extract.mjs 세션 추출(날짜 경계·거르기·자르기·제외 패턴·설정 생성·민감정보 가리기)과 tools/report-test 시험 37건 통과 |
 | 2026-12-14 13:59:37 | 항목 | 1.2 완료 — 원 저장소 묶기(worktree), 그날 본인 커밋, 작업계획서 진행 상태 추가. 시험 47건 통과. 커밋 시각은 %at를 Node가 현지 시각으로 바꿈(Git for Windows가 TZ를 따르지 않음) |
 | 2026-12-14 13:59:37 | Phase | Phase 1 완료 (2/2) |
+| 2026-12-14 14:01:53 | 항목 | 2.1 완료 — plugin.json, /report:daily(날짜·Node 확인·추출·백업 질문·4단 보고서 형식·쓰는 규칙·대화창 보고). claude plugin validate 통과 |
+| 2026-12-14 14:02:36 | 항목 | 2.2 완료 — /report:weekly(주 계산, 월~금 일일 파일 또는 새로 추출, 주말은 기록 있을 때만, 백업 질문, 형식·쓰는 규칙). claude plugin validate 통과 |
+| 2026-12-14 14:03:58 | 항목 | 2.3 완료 — marketplace.json report 항목(1.0.0)·설명, scripts-test.yml 경로·단계, README report 절·스크립트 CI·시험 안내. marketplace.json JSON 확인 |
+| 2026-12-14 14:03:58 | Phase | Phase 2 완료 (3/3) |

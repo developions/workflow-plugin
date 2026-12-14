@@ -1,0 +1,96 @@
+---
+description: 이 PC의 모든 프로젝트의 Claude Code 세션 기록과 그날 git 커밋으로 일일 업무보고를 써서 ~/.claude/reports/daily/YYMMDD.md에 저장한다
+argument-hint: "[YYYY-MM-DD | YYMMDD | 어제]"
+disable-model-invocation: true
+---
+
+# report:daily
+
+Writes a daily work report (일일 업무보고) for one day from the Claude Code session logs of **every project on this PC** (`~/.claude/projects/*/*.jsonl`), with each repository's git commits of that day as supporting evidence. The extraction is done by this plugin's `scripts/extract.mjs`; you write the report from its JSON.
+
+## Language
+
+- These instructions are in English, but **everything shown to the user is Korean**, in the polite 합니다체 style: questions, notices and the final report.
+- **The report file is Korean**, in the format below.
+
+## Input
+
+```
+$ARGUMENTS
+```
+
+## Steps
+
+1. **Decide the date.** A day is local time 00:00–24:00.
+   - Empty → today. `어제` → yesterday. `오늘` → today.
+   - `YYYY-MM-DD` as is. `YYMMDD` (6 digits) → `20YY-MM-DD`.
+   - Anything else: tell the user the accepted forms and end.
+   - Look up today with the Bash tool (`date '+%Y-%m-%d'`) or PowerShell (`Get-Date -Format 'yyyy-MM-dd'`); do not guess it. For `어제`, compute it the same way (`date -d yesterday '+%Y-%m-%d'`, or `(Get-Date).AddDays(-1).ToString('yyyy-MM-dd')`; on macOS `date -v-1d '+%Y-%m-%d'`).
+   - Also get the Korean weekday (월·화·수·목·금·토·일) of that date for the title.
+2. **Check Node.js.** Run `node --version`. If it is missing or below 18, tell the user that the report plugin needs Node.js 18 or later (https://nodejs.org) and end.
+3. **Extract.** Run, writing stdout to a file in the session scratchpad (or a temp folder) and not into any repository:
+   `node "${CLAUDE_PLUGIN_ROOT}/scripts/extract.mjs" --date <YYYY-MM-DD> > "<scratchpad>/report-<YYYY-MM-DD>.json"`
+   - If `${CLAUDE_PLUGIN_ROOT}` is unexpanded, use the plugin directory that contains this document (`<dir>/../scripts/extract.mjs`).
+   - Exit code 1 or 2: show its stderr (`report extract: …`) and end. Do not create a report file.
+   - Read the JSON file. (Read it in parts if it is large.)
+   - JSON shape: `date`, `range{from,to}`, `config{path,created,exclude}`, `totals{sessions,prompts,skipped_lines}`, `excluded[{cwd,sessions}]`, `projects[{repo, repo_name, cwd, worktrees?, commits[{hash,time,subject}], commits_note, plans[{path,title,status,progress,open[]}], sessions[{id,cwd,title,entrypoint,git_branch[],first,last,prompts[{time,text,result}],files[],tools{}}]}]`. `result` is the last assistant text after that prompt (cut to 500 chars), or `null` if the session ended without an answer.
+4. **No records.** If `projects` is empty, do not create a file. Tell the user there was no Claude Code session record for that date (and, if `excluded` is not empty, which folders were excluded), and end.
+5. **Existing file.** The target is `~/.claude/reports/daily/<YYMMDD>.md` (e.g. `261214.md`). If it exists, ask with AskUserQuestion: `<파일>이 이미 있습니다. 어떻게 할까요?` with options `백업 후 새로 작성 (Recommended)` (rename the existing file to `<YYMMDD>.md.bak`, overwriting an older `.bak`) / `중단`. If AskUserQuestion is unavailable, end without writing and say the file already exists.
+6. **Write the report** to the target (create `~/.claude/reports/daily/` if missing) in the format and rules below.
+7. **Report in the conversation** (Korean):
+   - The file path.
+   - The 금일 실적 in 3–5 lines.
+   - That sections 3·4 are drafts (초안) to be checked and edited before submitting.
+   - The excluded folders (`excluded`; if more than 5, the first 5 and the total count) and the config path (`config.path`), with one line that test·temporary folders can be added to `exclude` there.
+   - If `config.created` is true: that a default config was created at that path.
+   - If `totals.skipped_lines` > 0: that some broken log lines were skipped.
+
+## Report format
+
+Write exactly this structure (Korean template). Omit a `###` project block that has nothing for that section; if a whole section has nothing, write `- 없음`.
+
+```markdown
+# 일일 업무보고 — YYYY-MM-DD (요일)
+
+## 1. 금일 실적
+### <repo_name>
+- [완료] <작업 내용, 명사형 종결> (커밋 abc1234, def5678)
+- [진행] <작업 내용> (세션: <세션 제목>)
+- [조사] <원인 분석·검토 내용>
+- [지원] <문의 대응·환경 지원 등>
+
+## 2. 진행 중 · 미결
+### <repo_name>
+- <작업계획서 제목> — <작업상태> <전체진행률>
+  - 남은 항목: <open 항목 요지>
+- <결과가 끝나지 않은 요청의 요지>
+
+## 3. 명일 계획 (초안)
+- <2절의 남은 항목에서 이어질 일>
+
+## 4. 이슈 · 협의 필요 (초안)
+- <세션에서 막혔거나 결정을 기다리는 일. 없으면 `없음`>
+
+<details><summary>참고: 세션 n개 · 요청 n건 · 커밋 n건</summary>
+
+| 프로젝트 | 작업 시간대 | 세션 | 커밋 |
+|----------|-------------|------|------|
+| <repo_name> | 09:12~18:40 | 4 | 3 |
+
+- 커밋: `<repo_name>` abc1234 HH:MM <제목> …
+- 제외한 폴더: n개 (`<config.path>`의 exclude)
+
+</details>
+```
+
+## Writing rules
+
+- **Facts only in sections 1·2.** Write only what the sessions (`prompts`, `result`, `files`, `tools`) and `commits`·`plans` support. Do not invent work, causes or outcomes.
+- **Tags**: `[완료]` the result says it was done or a commit landed; `[진행]` work started but not finished that day (unfinished plan items, `result` null or saying it is in progress); `[조사]` analysis·investigation·review without a code change; `[지원]` answering questions, environment·tool setup for others.
+- **Group** several sessions·prompts about the same work into one line. Prefer the commit subjects and plan titles as names of the work. One line per piece of work, about 60 Korean characters.
+- **Style**: 개조식, 명사형 종결 (`~ 구현 완료`, `~ 원인 분석`, `~ 검토`). No sentences ending in `~했습니다`.
+- **Evidence**: end each line in section 1 with small evidence in parentheses: commit short hashes (up to 3) or `세션: <title>` (use the session's `title`; if null, omit the evidence).
+- **No raw copies**: do not paste prompt or result text at length. Never write secrets, `<민감정보>` placeholders, customer data, personal data or internal URLs with credentials; summarize around them.
+- **Projects**: one `###` block per project (`repo_name`), ordered by amount of work. Sessions in worktrees are already grouped under their repository.
+- **Sections 3·4 are drafts**: keep `(초안)` in the headings. Derive section 3 from unfinished plan items and in-progress work; section 4 only from blockers or pending decisions visible in the sessions.
+- **Reference block**: 작업 시간대 is the earliest `first` to the latest `last` of that project's sessions. If `commits_note` is set for a project, write it next to the commit count (e.g. `0 (user.email 없음)`).
