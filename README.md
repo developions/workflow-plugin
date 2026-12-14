@@ -68,6 +68,32 @@ codex login
 - Windows Git Bash(Bash 5.0 이상)에서만 동작한다. `powershell.exe`로 자원을 수집하고 `cygpath`를 쓰므로 Linux·macOS·WSL에서는 실행되지 않는다.
 - 플러그인 없이 쓰려면 `bash plugins/sysmon/scripts/install.sh --alias [--psmux]`를 Git Bash에서 실행해도 된다.
 
+### report 플러그인 (Claude 세션 기반 업무보고)
+
+같은 marketplace에 있는 별도 플러그인이다. git이 아니라 이 PC의 **모든 프로젝트의 Claude Code 세션 기록**(`~/.claude/projects/*/*.jsonl`)에서 그날 한 일을 뽑아 일일·주간 업무보고를 쓴다. 각 저장소의 그날 본인 커밋과 그날 고친 작업계획서의 진행 상태를 근거로 붙인다. workflow와는 따로 설치하고 버전도 따로 올린다. (`plugins/report/.claude-plugin/plugin.json`과 `marketplace.json`의 `report` 항목)
+
+```
+/plugin install report@workflow-tools
+/report:daily            # 오늘. 어제는 /report:daily 어제, 날짜는 /report:daily 2026-12-14 또는 261214
+/report:weekly           # 이번 주. 지난주는 /report:weekly 지난주
+```
+
+- **일일 보고** `/report:daily`: `~/.claude/reports/daily/YYMMDD.md`에 `1. 금일 실적` / `2. 진행 중 · 미결` / `3. 명일 계획 (초안)` / `4. 이슈 · 협의 필요 (초안)`과 접은 참고(프로젝트별 작업 시간대·커밋·제외 폴더 수)를 제출용 개조식으로 쓴다. 대화창에는 파일 경로와 실적 요약, 제외한 폴더를 보여 준다. 같은 날짜 파일이 있으면 물어보고 `.bak`으로 백업한 뒤 새로 쓴다.
+- **주간 보고** `/report:weekly`: 그 날짜가 속한 주의 월~금 일일 파일을 모아 `~/.claude/reports/weekly/YYMMDD.md`(월요일 날짜)에 쓴다. 일일 파일이 없는 날은 세션 기록에서 새로 뽑아 채우고(일일 파일은 만들지 않음), 토·일은 작업 기록이 있을 때만 넣는다.
+- **하루 기준**: PC 현지 시각 00:00~24:00. 세션 기록의 시각(UTC)을 현지 시각으로 바꿔 자른다.
+- **보고서 저장 위치**: `~/.claude/reports` 아래라 어느 저장소에도 커밋되지 않는다. 보고서에는 요청·결과 원문을 옮기지 않고 요약만 쓴다. 추출 스크립트는 `password=…`·`ghp_…`·`sk-…`처럼 형태가 뚜렷한 값만 `<민감정보>`로 가리므로, 제출 전에 내용을 확인한다.
+- **제외 설정** `~/.claude/reports/config.json`: 시험·임시 세션을 작업 폴더 경로 패턴으로 뺀다. 파일이 없으면 첫 실행 때 기본값으로 만든다. 패턴은 `*`(아무 글자)·`?`(한 글자) glob이고, 경로의 `\`를 `/`로 바꿔 대소문자 없이 경로 전체에 맞춘다. 세션의 첫 작업 폴더가 맞으면 그 세션을 뺀다. `claude -p`로 돈 세션도 패턴에 걸리지 않으면 포함한다.
+
+  ```json
+  {"exclude": ["*/AppData/Local/Temp/*", "/tmp/*", "*/var/folders/*", "*-fixtures*", "*/.claude/jobs/*",
+               "C:/intellij/wf-*", "*/flowtest-*"]}
+  ```
+
+  앞의 다섯 개가 기본값(OS 임시 폴더, `fixtures`, 백그라운드 작업 폴더)이다. 시험 저장소를 따로 두는 폴더(위 예의 `wf-*`·`flowtest-*`)는 각자 더한다. 첫 보고 때 대화창에 나오는 제외 폴더 목록과 보고서의 프로젝트 목록을 보고 고친다.
+- **Node.js 18 이상 필요**: 세션 기록 추출은 `plugins/report/scripts/extract.mjs`(외부 패키지 없음)가 하고, 보고서 문장은 커맨드(Claude)가 쓴다. Node가 없으면 커맨드가 설치를 안내하고 멈춘다. 직접 실행해 볼 수도 있다: `node plugins/report/scripts/extract.mjs --date 2026-12-14 > out.json`
+- **세션 기록 보존 기간**: Claude Code는 `cleanupPeriodDays`(기본 30일)가 지난 세션 기록을 지운다. 지난 날짜는 기록이 없을 수 있으므로 일일 보고를 그날그날 만들어 두면 주간 보고가 그 파일을 쓴다. 더 오래 남기려면 `~/.claude/settings.json`의 `cleanupPeriodDays`를 늘린다.
+- **세션 기록 형식**: 공식 문서가 없는 내부 형식이다. Claude Code가 형식을 바꾸면 추출 결과가 비거나 줄 수 있다. 그때는 `tools/report-test/test.mjs`의 가짜 기록을 새 형식으로 고치고 스크립트를 맞춘다.
+
 ## 버전 올리기 (GitHub로 배포할 때)
 
 GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workflow-tools/workflow/<버전>/`에 **버전별로 복사**된다. 버전 번호가 같으면 파일을 고쳐 push하고 marketplace를 업데이트해도 설치본이 바뀌지 않는다. (`/plugin update`가 `already at the latest version`이라고 나온다)
@@ -254,7 +280,8 @@ Claude Code는 플러그인 hook 하나만 끄는 설정이 없으므로 환경 
   - awk: POSIX 문법만 쓴다. (`gensub`·`asort`·`IGNORECASE`, 정규식의 `\s`·`{n}` 같은 gawk 확장 금지. `-v BINMODE=3`은 다른 awk에서 그냥 변수라 괜찮다)
   - 명령 출력: macOS `wc -l`은 숫자 앞에 공백을 붙이므로 문자열로 비교할 때는 `| tr -d ' '`를 붙인다.
   - 명령 옵션: `sed -i`(BSD는 `-i ''`), `date -d`, `readlink -f`, `grep -P`, `stat -c`를 쓰지 않는다. `timeout`은 있을 때만 쓰고 없으면 대신할 방법을 둔다. (codex-review `run.sh`의 bash 타이머)
-- **스크립트 CI** (`.github/workflows/scripts-test.yml`): 스크립트·템플릿·시험을 바꿔 push하면 Ubuntu·macOS·Windows에서 `plan-mark`·`plan-progress`·init 템플릿·codex-review·`notify.sh`·`auto-run.sh` 시험을 돌린다. (Windows는 `run-bash.ps1`·`notify.ps1` 시험도) macOS는 Homebrew 도구가 있어도 `/bin/bash`와 `/usr/bin`의 awk·grep·sed를 PATH 앞에 두고 돌린다.
+- **스크립트 CI** (`.github/workflows/scripts-test.yml`): 스크립트·템플릿·시험을 바꿔 push하면 Ubuntu·macOS·Windows에서 `plan-mark`·`plan-progress`·init 템플릿·codex-review·`notify.sh`·`auto-run.sh`·report `extract.mjs` 시험을 돌린다. (Windows는 `run-bash.ps1`·`notify.ps1` 시험도) macOS는 Homebrew 도구가 있어도 `/bin/bash`와 `/usr/bin`의 awk·grep·sed를 PATH 앞에 두고 돌린다.
+- report `extract.mjs`를 고치면 `bash tools/report-test/test.sh`로 확인한다. (`TZ=Asia/Seoul`로 가짜 세션 기록과 임시 git 저장소를 써서: 현지 자정 경계, 날짜 인자 오류, 메타·사이드체인·도구 결과·명령 출력 거르기, 명령 요청 변환, system-reminder 지우기, 자르기(이모지 경계), 결과 텍스트, 제외 패턴·설정 생성·깨진 설정, 깨진 줄, 수정 시각·하위 폴더 건너뛰기, 세션 제목, 민감정보 가리기, 그날 본인 커밋·머지 제외, worktree 묶기, `user.email` 없음, 작업계획서 진행 상태) 시험에는 Node.js 18 이상과 git이 필요하다.
 - codex-review `run.sh`를 고치면 `bash tools/codex-test/test-run.sh`로 확인한다. (가짜 codex로 성공·형식 오류·인증 실패·사용량 한도·시간 초과·모델 재실행, `WORKFLOW_CODEX_TIMER=builtin`으로 bash 타이머)
 - `auto-run.sh`를 고치면 `bash tools/auto-test/test.sh`로 확인한다. (가짜 claude를 PATH 앞에 두고: 다음 줄로 연결·완료, 계획서 미완료·경로 없음, 마지막 다음 줄만 씀·이스케이프·한글 수정 지시, 멈춤 줄, 결과 없음·`is_error`, 체인 밖 커맨드, 같은 프롬프트, 수정 횟수, 단계 수, 비용 한도, 넘긴 인자·env, 재개, 잠금(재사용된 PID 포함), TERM·HUP, 끝나지 않는 세션, 로드맵 업무 완료, 설치본 키·AskUserQuestion 차단, 하위 폴더에서 상대 경로 실행, 인자·실행 오류) 실제 모델로 하는 E2E는 `tools/flow-test/init-fixture.sh`로 만든 샘플에서 드라이버를 실행한다. ($10~40가 든다)
 - `plan-progress.sh --fix`는 Phase·UC 제목 끝이 상태 꼬리(`— 대기 (0%)` 형식)일 때만 바꾸고, 꼬리가 없으면 제목 이름을 지우지 않고 끝에 붙인다. 상태 단어 뒤가 공백이나 `(`일 때만 꼬리로 보므로 `### Phase 1. 통계 — 완료율 계산 (100%)`처럼 상태 단어에 다른 글자가 바로 붙은 이름은 지우지 않는다. (손으로 쓴 `진행중`·`완료됨`·`대기중`은 꼬리로 본다) (`완료 건수 (100%)`처럼 상태 단어 뒤에 공백이 오는 이름은 설명이 붙은 꼬리와 구별할 수 없어 꼬리로 본다) 스크립트를 고치면 `bash tools/plan-progress-test/test.sh`로 확인한다. (제목 네 경우와 상태 단어로 시작하는 이름, 개수·`[x]`·상단 표·바·CRLF, `--rules`의 작업계획서·로드맵 README·CRLF·표시 줄 없음)
