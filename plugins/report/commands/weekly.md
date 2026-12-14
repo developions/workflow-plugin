@@ -44,15 +44,18 @@ $ARGUMENTS
 
 ## 1. 금주 실적
 ### <repo_name>
-- [완료] <작업 내용, 명사형 종결> (MM-DD~MM-DD)
-- [진행] <작업 내용> — <작업계획서 진행률 등 현재 상태>
-- [조사] <원인 분석·검토 내용>
-- [지원] <문의 대응·환경 지원 등>
+- [완료] <업무 단위 이름> (MM-DD~MM-DD, 커밋 n건)
+  - <이번 주 주요 업무 1, 명사형 종결>
+  - <주요 업무 2>
+- [진행] <업무 단위 이름> (MM-DD~MM-DD, 커밋 n건)
+  - <주요 업무>
+  - <현재 상태 (진행률 등)>
+- [조사] <업무 단위 이름> (MM-DD)
+  - <검토·분석 결과의 요지>
 
 ## 2. 진행 중 · 미결
 ### <repo_name>
-- <작업계획서 제목 또는 작업> — <마지막 날 기준 상태>
-  - 남은 항목: <요지>
+- <업무 단위 이름> — <남은 일의 요지> (<작업계획서·로드맵이 있으면 마지막 날 기준 진행률>)
 
 ## 3. 차주 계획 (초안)
 - <2절에서 이어질 일>
@@ -76,7 +79,9 @@ $ARGUMENTS
 
 ## Writing rules
 
-- The same rules as `## Writing rules` in `${CLAUDE_PLUGIN_ROOT}/commands/daily.md` (facts only in sections 1·2, tags, 개조식 명사형 종결, no raw copies, no secrets or customer data, sections 3·4 marked `(초안)`), plus:
-- **Group by work across the week**, not by day: one line per piece of work, focused on the outcome, with the date span in parentheses. Merge a piece of work that went `[진행]` → `[완료]` during the week into one `[완료]` line.
+- The same rules as `## Writing rules` in `${CLAUDE_PLUGIN_ROOT}/commands/daily.md` (facts only in sections 1·2, **large work units only**, tags per unit, 개조식 명사형 종결, no raw copies, no secrets or customer data, sections 3·4 marked `(초안)`), plus:
+- **Large work units across the week**, not by day: under each project, usually 1–4 lines and at most 5. The same unit on several days (the same roadmap, plan, work branch or task name in the daily files' lines and the extractions) is one unit line. Under it, 2–5 indented sub-bullets name the week's main tasks (주요 업무) and results, merging the daily files' sub-bullets of that unit into week-level outcomes (the same rule as daily: deliverables, not process steps such as plan written·reviews·simplify·code-review·DoD checks·merge·push). For a `[진행]` unit, the last sub-bullet may give its current state. A unit that went `[진행]` → `[완료]` during the week is one `[완료]` unit. No deeper levels.
+- **Evidence**: end each unit line (not the sub-bullets) with the date span of the unit and its commit count for the week, `(MM-DD~MM-DD, 커밋 n건)`. Sum the counts of the daily unit lines and extractions for that unit (an older daily file that lists commit hashes instead of a count: count the hashes). If some day's count for the unit cannot be told, leave `커밋 n건` out rather than guessing. One day only: `(MM-DD, …)`.
+- **Section 2** follows the same units: one line per unfinished unit with what remains and its progress on the last day; do not list each open plan item.
 - Section 2 uses the state on the last day that has records (later daily files and extractions override earlier ones).
 - Section 3 starts from the unfinished items in section 2 and the daily files' `명일 계획` of the last working day, rewritten for next week.
