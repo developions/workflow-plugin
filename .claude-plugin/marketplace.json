@@ -24,7 +24,7 @@
       "name": "report",
       "source": "./plugins/report",
       "description": "Claude Code 세션 기록(~/.claude/projects)과 그날 git 커밋으로 일일·주간 업무보고 작성. /report:daily, /report:weekly. ~/.claude/reports에 저장 (Node.js 18 이상 필요)",
-      "version": "1.1.0"
+      "version": "1.2.0"
     }
   ]
 }

@@ -39,7 +39,14 @@ $ARGUMENTS
 6. **Write the report** to the target (create `~/.claude/reports/daily/` if missing) in the format and rules below.
 7. **Report in the conversation** (Korean):
    - The file path.
-   - The 금일 실적 in 3–5 lines.
+   - The 금일 실적, grouped by project in the same order as the file: the project name (`repo_name`) on its own line, and under it one line per work unit (`[태그] <업무 단위 이름> — <주요 업무 요지 한 줄>`). Do not repeat the project name on each unit line. Example:
+     ```
+     cpf
+       - [진행] 보안 취약점 점검 — 묶음 7 점검(높음 19건), 묶음 3 조치·usecase 71단계 통과
+       - [진행] 개인정보 긴급대응 — 인가 누락 URL 조치, 로그 개인정보 축소
+     cpf_api
+       - [완료] Spring Boot 4.2 업그레이드 — Boot 4.2·Java 21 전환, API 34개 일치
+     ```
    - That sections 3·4 are drafts (초안) to be checked and edited before submitting.
    - The excluded folders (`excluded`; if more than 5, the first 5 and the total count) and the config path (`config.path`), with one line that test·temporary folders can be added to `exclude` there.
    - If `config.created` is true: that a default config was created at that path.
@@ -92,11 +99,12 @@ Write exactly this structure (Korean template). Omit a `###` project block that 
   - Several plans of the same roadmap or the same goal (e.g. `묶음 3 조치`·`묶음 7 점검`·`인가 누락 URL 조치` under one security-check roadmap) are one unit; name the unit after the roadmap or goal and list the sub-parts briefly in the result.
   - Small activities that belong to no unit (environment help, a one-off question, a quick review of how to use a tool) are dropped. Keep one only if it took a noticeable share of the day (several sessions or about an hour); then it is a unit of its own (`[지원]` or `[조사]`).
   - Tag a unit by its state at the end of the day: `[완료]` if the unit (its plan, or the whole goal of that day) was finished, `[진행]` if it continues, `[조사]` if it was analysis only. A unit that finished some sub-parts but continues is `[진행]`.
-  - **Main tasks (주요 업무)** under each unit: 2–4 indented sub-bullets (1 is fine for a small unit) naming the main pieces of work done in that unit that day and their results, about 50 Korean characters each (e.g. under `Spring Boot 4.2 업그레이드`: `전자정부 프레임워크 의존성 제거`, `Boot 4.2·Java 21·springdoc 전환`, `API 응답 39건 전후 비교 일치`). A main task is a deliverable (a sub-plan or roadmap task done, a feature or fix, a check passed with its numbers), not a process step: do not write `계획서 작성`, `리뷰 반영`, `simplify`, `code-review`, `DoD 확인`, `머지·push` as sub-bullets unless that was the only thing done in the unit. No deeper levels.
+  - **Main tasks (주요 업무)** under each unit: 2–4 indented sub-bullets (1 is fine for a small unit) naming the main pieces of work done in that unit that day and their results, about 50 Korean characters each (e.g. under `Spring Boot 4.2 업그레이드`: `전자정부 프레임워크 의존성 제거`, `Boot 4.2·Java 21·springdoc 전환`, `API 응답 39건 전후 비교 일치`). A main task is a deliverable (a sub-plan or roadmap task done, a feature or fix, a check passed with its numbers), not a process step (see the strict list below). No deeper levels.
+  - **Never in section 1 (strict)**: process steps and repository state are not main tasks, even with numbers. Drop any sub-bullet that is about: writing·reviewing a plan or usecase plan, reflecting reviews, simplify, code-review, DoD·completion checks, progress records, commit·push·merge·rebase·branch creation, MR·PR creation or its absence, conflict checks, deployment readiness. If a unit's only work that day was such a step, write one sub-bullet naming the deliverable it was for (e.g. `미사용 페이지 제거 작업계획서`) and nothing more. Pending MR·push·merge state and unchecked environments go **only** into section 2 (or 4 if it needs a decision). Before writing the file, re-read every sub-bullet of section 1 against this list and remove the ones that match.
 - **Style**: 개조식, 명사형 종결 (`~ 구현 완료`, `~ 원인 분석`, `~ 검토`). No sentences ending in `~했습니다`.
 - **Evidence**: end each unit line in section 1 (not the sub-bullets) with the number of that unit's commits that day, `(커밋 n건)`. If the unit has no commit, write `(세션: <title>)` with one representative session title, or omit the evidence if every title is null. Individual commit hashes go only in the reference block.
 - **Section 2** follows the same units: one line per unfinished unit with what remains, and the plan's or roadmap's progress if there is one. Do not list each open plan item; summarize them. Items such as a pending MR or an unchecked environment go into that unit's line.
 - **No raw copies**: do not paste prompt or result text at length. Never write secrets, `<민감정보>` placeholders, customer data, personal data or internal URLs with credentials; summarize around them.
-- **Projects**: one `###` block per project (`repo_name`), ordered by amount of work. Sessions in worktrees are already grouped under their repository.
+- **Projects**: one `###` block per project, named `repo_name`, ordered by amount of work. Projects with the same `repo_name` (e.g. two clones of one repository in different folders) are one block; projects with different names stay separate even if the names look related (`cpf` and `cpf_api` are two blocks). Sessions in worktrees are already grouped under their repository. The work units of a project are listed directly under its `###` heading; there is no other level between the project and its units.
 - **Sections 3·4 are drafts**: keep `(초안)` in the headings. Derive section 3 from unfinished plan items and in-progress work; section 4 only from blockers or pending decisions visible in the sessions.
 - **Reference block**: 작업 시간대 is the earliest `first` to the latest `last` of that project's sessions. If `commits_note` is set for a project, write it next to the commit count (e.g. `0 (user.email 없음)`).

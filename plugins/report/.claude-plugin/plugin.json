@@ -1,6 +1,6 @@
 {
   "name": "report",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Claude Code 세션 기록(~/.claude/projects)과 각 저장소의 그날 git 커밋으로 일일·주간 업무보고를 쓴다. /report:daily, /report:weekly. 보고서는 ~/.claude/reports에 저장한다 (Node.js 18 이상 필요)",
   "keywords": ["report", "daily-report", "weekly-report", "session", "업무보고"]
 }
