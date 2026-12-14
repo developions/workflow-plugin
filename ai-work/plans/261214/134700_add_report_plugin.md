@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 50% (7/14) |
-| 최종 갱신 | 2026-12-14 14:16:56 |
+| 전체진행률 | 71% (10/14) |
+| 최종 갱신 | 2026-12-14 14:18:15 |
 
 ## 진행률
 
-`[■■■■■□□□□□] 50%`
+`[■■■■■■■□□□] 71%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -77,6 +77,10 @@
 | 11 | 2026-12-14 13:46:59 | plan · 상세 설계 | 제외 패턴을 어디에 둘까요? | ~/.claude/reports/config.json(추천) / 환경 변수 REPORT_EXCLUDE | ~/.claude/reports/config.json | 파일이 없으면 기본 패턴으로 만들어 둠 |
 | 12 | 2026-12-14 13:46:59 | plan · 브랜치 | 작업 브랜치를 어떻게 할까요? | feat/report(추천) / feat/report-plugin / 브랜치 생성 안 함 | feat/report | main(2d377be)에서 생성 |
 | 13 | 2026-12-14 14:13:12 | do · 3.2 | /code-review 지적 중 반영할 것 (1/2, 2/2) | #6 중복 기록 제거(추천) / #4 시각 미리 거르기 오판(추천) / #1 stash 커밋 섞임(추천) / #3 압축 요약 등 요청 제외(추천) / #5 git 2.31 미만 대응(추천) / #2 커밋 시각 기준(추천) | #6, #4, #1, #3, #5, #2 | #6은 오늘 기록 2개 파일에서 uuid 252건 겹침 확인 |
+| 14 | 2026-12-14 14:19:56 | do · DoD-4 | /report:daily 실행 결과 확인 | 나중에 확인 ([ ] 유지)(추천) / 충족 — [V]로 표시 / 미충족 — 수정 작업항목 추가 | 나중에 확인 ([ ] 유지) | 플러그인 설치 후 실행 |
+| 15 | 2026-12-14 14:19:56 | do · DoD-5 | 같은 날짜 재실행 시 백업 질문·.bak 확인 | 나중에 확인 ([ ] 유지)(추천) / 충족 — [V]로 표시 / 미충족 — 수정 작업항목 추가 | 나중에 확인 ([ ] 유지) | |
+| 16 | 2026-12-14 14:19:56 | do · DoD-6 | /report:weekly 실행 결과 확인 | 나중에 확인 ([ ] 유지)(추천) / 충족 — [V]로 표시 / 미충족 — 수정 작업항목 추가 | 나중에 확인 ([ ] 유지) | |
+| 17 | 2026-12-14 14:19:56 | do · DoD-7 | push 후 scripts-test CI 세 OS 통과 확인 | 나중에 확인 ([ ] 유지)(추천) / 충족 — [V]로 표시 / 미충족 — 수정 작업항목 추가 | 나중에 확인 ([ ] 유지) | 아직 push 안 함 |
 
 ### 설계안 비교
 | 안 | 요약 | 변경 파일 | 장점 | 단점 / 리스크 | 작업량 | 성립 전제 |
@@ -155,9 +159,9 @@
 - [V] 3.2 `/code-review medium`으로 리뷰 후 선택한 지적 사항 반영
 
 ## 6. 완료 기준 (Definition of Done)
-- [ ] DoD-1 `extract.mjs`가 날짜 경계·거르기·자르기·제외 패턴·설정 생성·커밋·worktree 묶기·계획서 진행 상태를 시험대로 처리한다 (확인: 명령 bash tools/report-test/test.sh)
-- [ ] DoD-2 플러그인 구성이 유효하다 (확인: 명령 claude plugin validate plugins/report)
-- [ ] DoD-3 이 PC의 실제 기록으로 하루치 추출이 30초 안에 끝나고 JSON이 읽힌다 (확인: 명령 time node plugins/report/scripts/extract.mjs --date 2026-12-12 --config "$TMPDIR/report-check.json" > /dev/null)
+- [V] DoD-1 `extract.mjs`가 날짜 경계·거르기·자르기·제외 패턴·설정 생성·커밋·worktree 묶기·계획서 진행 상태를 시험대로 처리한다 (확인: 명령 bash tools/report-test/test.sh)
+- [V] DoD-2 플러그인 구성이 유효하다 (확인: 명령 claude plugin validate plugins/report)
+- [V] DoD-3 이 PC의 실제 기록으로 하루치 추출이 30초 안에 끝나고 JSON이 읽힌다 (확인: 명령 time node plugins/report/scripts/extract.mjs --date 2026-12-12 --config "$TMPDIR/report-check.json" > /dev/null)
 - [ ] DoD-4 `/report:daily`를 실행하면 `~/.claude/reports/daily/YYMMDD.md`가 4단 구성·개조식으로 생기고, 대화형과 `claude -p` 업무 세션이 함께 들어가며 Temp·fixtures 폴더 세션은 빠진다 (확인: 사용자)
 - [ ] DoD-5 같은 날짜로 다시 실행하면 백업 여부를 묻고, 고르면 `.bak`이 남는다 (확인: 사용자)
 - [ ] DoD-6 `/report:weekly`가 월~금을 묶고, 일일 파일이 없는 날을 세션 기록에서 채운다 (확인: 사용자)
@@ -190,3 +194,7 @@
 | 2026-12-14 14:08:34 | 항목 | 3.1 완료 — simplify: 경로 정규화 helper(slash·pathKey), 오류 클래스 하나로, 텍스트 합치기 helper, active 상태·trim 제거, 그날 밖 줄은 JSON.parse 전에 건너뜀, 결과 텍스트는 요청마다 한 번만 가리고 자름, 시험 helper 정리, weekly.md가 daily.md를 경로로 가리킴. 시험 47건 통과. 미반영: 주간 범위 한 번 읽기·병렬 읽기·비동기 git(기능 추가, 하루 10초 안쪽), 명령 목록 대신 기록 구조로 판별·태그 제거 통합(동작 변경), 날짜 해석을 스크립트로(인터페이스 변경, 결정 #7 범위 밖), 공용 references 파일(daily.md 경로 참조로 대신) |
 | 2026-12-14 14:16:56 | 항목 | 3.2 완료 — code-review: 지적 6건, 반영 6건(fork·resume 복사 기록 uuid로 한 번만, 시각 미리 거르기는 timestamp가 한 번인 줄만, stash 커밋 제외, 압축 요약·task-notification·bash-input 요청 제외, git 2.31 미만 대응, 커밋 시각은 committer 기준). 시험 50건 통과(수정 전 코드에서 새 시험 6건 실패 확인). 계획서 1.1·1.2 설명 맞춤 |
 | 2026-12-14 14:16:56 | Phase | Phase 3 완료 (2/2) |
+| 2026-12-14 14:18:15 | 항목 | DoD-1 확인 — bash tools/report-test/test.sh 50건 통과 |
+| 2026-12-14 14:18:15 | 항목 | DoD-2 확인 — claude plugin validate plugins/report 통과(경고: author 없음, sysmon과 같음) |
+| 2026-12-14 14:18:15 | 항목 | DoD-3 확인 — 2026-12-12(기록 없는 토요일) 2.2초, 실제 작업일 2026-12-14 세션 27개·57KB JSON 8.7초, JSON 읽힘 |
+| 2026-12-14 14:20:13 | do 종료 | 완료 10건(1.1~3.2, DoD-1~3), 남음 4건(DoD-4~7 사용자 확인) / 변경 파일 9개 / bash tools/report-test/test.sh 50건 통과, claude plugin validate 통과 / 결정 5건 추가 / 커밋 5회 / 미커밋: 없음 |
