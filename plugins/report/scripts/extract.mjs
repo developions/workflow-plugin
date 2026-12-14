@@ -19,7 +19,7 @@ const EMPTY_COMMANDS = new Set(['/clear', '/compact', '/exit', '/quit', '/resume
   '/status', '/help', '/login', '/logout', '/memory', '/permissions', '/context', '/usage', '/rename', '/theme',
   '/fast', '/doctor', '/hooks', '/mcp', '/plugin', '/agents', '/ide', '/vim', '/statusline', '/tasks', '/rewind']);
 const SKIP_PREFIXES = ['<local-command-stdout>', '<local-command-stderr>', '<local-command-caveat>',
-  '<bash-stdout>', '<bash-stderr>', '[Request interrupted'];
+  '<bash-input>', '<bash-stdout>', '<bash-stderr>', '<task-notification>', '[Request interrupted'];
 
 // 사용자에게 보일 오류. code는 종료 코드 (1 실행 오류, 2 인자 오류)
 class ExitError extends Error {
@@ -154,11 +154,13 @@ function listSessionFiles(dir, from) {
     for (const f of fs.readdirSync(pdir, { withFileTypes: true })) {
       if (!f.isFile() || !f.name.endsWith('.jsonl')) continue;
       const full = path.join(pdir, f.name);
-      if (fs.statSync(full).mtime < from) continue;
-      files.push(full);
+      const st = fs.statSync(full);
+      if (st.mtime < from) continue;
+      files.push({ full, born: st.birthtimeMs || st.mtimeMs });
     }
   }
-  return files;
+  // 먼저 만든 파일부터 읽어 복사된 기록이 원래 세션에 남게 한다.
+  return files.sort((a, b) => a.born - b.born || a.full.localeCompare(b.full)).map((x) => x.full);
 }
 
 // 줄 앞부분만 보고 읽을 필요가 있는 줄인지 거른다. (큰 api-request 줄의 JSON.parse를 줄인다)
@@ -170,13 +172,15 @@ function wanted(line) {
 // 시각이 없거나 읽히지 않으면 parse 뒤 검사에 맡긴다.
 function outOfRange(line, range) {
   const i = line.indexOf('"timestamp":"');
-  if (i < 0) return false;
+  // 한 줄에 timestamp가 여럿이면(도구 입력 등에 들어 있음) 어느 것이 기록의 시각인지 모르므로 parse 뒤 검사에 맡긴다.
+  if (i < 0 || line.indexOf('"timestamp":"', i + 1) >= 0) return false;
   const j = line.indexOf('"', i + 13);
   const t = Date.parse(line.slice(i + 13, j));
   return !Number.isNaN(t) && (t < range.from.getTime() || t >= range.to.getTime());
 }
 
-async function readSession(file, range, stats) {
+// seen: 앞 파일에서 이미 읽은 기록의 uuid. fork·resume한 세션 파일은 앞 기록을 같은 uuid로 복사해 두므로 한 번만 센다.
+async function readSession(file, range, stats, seen) {
   const s = {
     id: path.basename(file, '.jsonl'), title: null, entrypoint: null, branches: new Set(),
     cwd: null, first: null, last: null, prompts: [], files: new Set(), tools: {},
@@ -199,6 +203,10 @@ async function readSession(file, range, stats) {
     }
     if (rec.type !== 'user' && rec.type !== 'assistant') continue;
     if (rec.isSidechain) continue;
+    if (typeof rec.uuid === 'string') {
+      if (seen.has(rec.uuid)) continue;
+      seen.add(rec.uuid);
+    }
     const t = new Date(rec.timestamp);
     if (Number.isNaN(t.getTime()) || t < range.from || t >= range.to) continue;
     if (!s.cwd && typeof rec.cwd === 'string') s.cwd = rec.cwd;
@@ -207,7 +215,7 @@ async function readSession(file, range, stats) {
     if (!s.first || t < s.first) s.first = t;
     if (!s.last || t > s.last) s.last = t;
     if (rec.type === 'user') {
-      if (rec.isMeta) continue;
+      if (rec.isMeta || rec.isCompactSummary) continue;
       const text = promptText(rec);
       if (text === null) continue;
       closePrompt();
@@ -250,8 +258,10 @@ function git(args) {
 function repoOf(cwd) {
   try {
     if (!fs.existsSync(cwd)) return null;
-    const common = git(['-C', cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir']).trim();
-    if (!common) return null;
+    // --path-format=absolute는 git 2.31부터라 쓰지 않고, 상대 경로면 cwd 기준으로 바꾼다.
+    const out = git(['-C', cwd, 'rev-parse', '--git-common-dir']).trim();
+    if (!out) return null;
+    const common = path.resolve(cwd, out);
     return path.basename(common) === '.git' ? path.dirname(common) : common;
   } catch {
     return null;
@@ -268,12 +278,12 @@ function commitsOf(repo, range) {
   if (!email) return { commits: [], note: 'user.email 없음' };
   try {
     const until = new Date(range.to.getTime() - 1000);
-    const outText = git(['-C', repo, 'log', '--all', '--no-merges', '-F', `--author=<${email}>`,
+    const outText = git(['-C', repo, 'log', '--exclude=refs/stash', '--all', '--no-merges', '-F', `--author=<${email}>`,
       `--since=${localIso(range.from)}`, `--until=${localIso(until)}`,
-      '--format=%h%x09%at%x09%s']);
+      '--format=%h%x09%ct%x09%s']);
     const commits = outText.split('\n').filter(Boolean).map((l) => {
-      const [hash, at, ...rest] = l.split('\t');
-      return { hash, time: hhmm(new Date(Number(at) * 1000)), subject: rest.join('\t') };
+      const [hash, ct, ...rest] = l.split('\t');
+      return { hash, time: hhmm(new Date(Number(ct) * 1000)), subject: rest.join('\t') };
     }).reverse();
     return { commits, note: null };
   } catch (e) {
@@ -354,8 +364,9 @@ async function main() {
   const stats = { skipped_lines: 0 };
   const excluded = new Map();
   const byCwd = new Map();
+  const seen = new Set();
   for (const file of listSessionFiles(projectsDir, range.from)) {
-    const s = await readSession(file, range, stats);
+    const s = await readSession(file, range, stats, seen);
     if (!s.first || !s.cwd) continue;
     if (isExcluded(s.cwd)) {
       excluded.set(s.cwd, (excluded.get(s.cwd) || 0) + 1);

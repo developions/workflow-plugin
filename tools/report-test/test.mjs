@@ -77,6 +77,11 @@ writeSession('p-main', 's-main', work, [
   asst([{ type: 'tool_use', name: 'Edit', input: { file_path: '/w/a.js' } }, { type: 'tool_use', name: 'Write', input: { file_path: '/w/b.js' } }]),
   asst([{ type: 'text', text: '마지막 답' }]),
   asst([{ type: 'tool_use', name: 'Bash', input: { command: 'ls' } }]),
+  asst([{ type: 'tool_use', name: 'mcp__x', input: { timestamp: '2025-01-01T00:00:00Z' } }]),
+  user('This session is being continued from a previous conversation', { isCompactSummary: true }),
+  user('<task-notification>작업 알림 요청</task-notification>'),
+  user('<bash-input>ls</bash-input>'),
+  user('복사될 요청', { uuid: 'u-dup' }),
   { type: 'custom-title', customTitle: '"첫 제목"', sessionId: 's-main' },
   { type: 'custom-title', customTitle: '"둘째 제목"', sessionId: 's-main' },
 ], { raw: ['{"type":"user", 깨진 줄'] });
@@ -87,6 +92,8 @@ writeSession('p-wf', 's-wf', 'C:\\intellij\\wf-sample', [user('사용자 패턴 
 writeSession('p-sdk', 's-sdk', 'C:\\work\\qms-server', [user('sdk 요청', { entrypoint: 'sdk-cli' })]);
 const yesterday = new Date('2026-12-13T00:00:00Z');
 writeSession('p-old', 's-old', 'C:\\work\\old', [user('수정 시각이 전날인 파일의 요청')], { mtime: yesterday });
+// fork한 세션처럼 앞 기록(u-dup)을 같은 uuid로 복사한 파일
+writeSession('p-main', 's-fork', work, [user('복사될 요청', { uuid: 'u-dup' }), user('fork 요청', { uuid: 'u-fork' })]);
 fs.mkdirSync(path.join(projects, 'p-main', 's-main', 'subagents'), { recursive: true });
 fs.writeFileSync(path.join(projects, 'p-main', 's-main', 'subagents', 'agent-1.jsonl'),
   JSON.stringify({ ...user('하위 폴더 요청'), cwd: work, sessionId: 'agent-1' }) + '\n');
@@ -97,12 +104,16 @@ check('정상 실행 종료 코드 0', r.code === 0, `code ${r.code}, stderr ${r
 const out = r.json || { projects: [], excluded: [], totals: {}, config: {} };
 const allPrompts = out.projects.flatMap((p) => p.sessions.flatMap((s) => s.prompts.map((x) => x.text)));
 const main = out.projects.find((p) => p.cwd === work);
-const ms = main ? main.sessions[0] : { prompts: [], files: [], tools: {}, git_branch: [] };
+const ms = main ? main.sessions.find((x) => x.id === 's-main') : { prompts: [], files: [], tools: {}, git_branch: [] };
 const texts = ms.prompts.map((x) => x.text);
 
 check('00:00 KST 기록 포함', texts.includes('경계 시작'));
 check('전날 23:59:59 기록 제외', !texts.includes('경계 이전'));
 check('23:59:59 KST 기록 포함', texts.includes('경계 끝'));
+check('압축 요약 제외', !allPrompts.some((t) => t.startsWith('This session is being continued')));
+check('task-notification·bash-input 제외', !allPrompts.some((t) => t.includes('작업 알림') || t.includes('bash-input')));
+check('fork로 복사된 기록은 한 번만', allPrompts.filter((t) => t === '복사될 요청').length === 1 && allPrompts.includes('fork 요청'),
+  JSON.stringify(allPrompts.filter((t) => /요청$/.test(t))));
 check('isMeta 제외', !allPrompts.includes('메타 요청'));
 check('isSidechain 제외', !allPrompts.includes('사이드체인 요청'));
 check('tool_result 제외', !allPrompts.some((t) => t.includes('도구 결과')));
@@ -114,10 +125,10 @@ check('system-reminder 지움', texts.includes('본문  끝'), JSON.stringify(te
 const cutText = texts.find((t) => t.startsWith('aaaa'));
 check('301자 → 299자 + …', cutText !== undefined && Array.from(cutText).length === 300 && cutText.endsWith('😀…'), cutText);
 check('민감정보 가리기', texts.includes('배열 요청 password=<민감정보> 그리고 <민감정보>'), JSON.stringify(texts));
-const last = ms.prompts[ms.prompts.length - 1] || {};
-check('결과는 마지막 assistant 텍스트', last.result === '마지막 답', JSON.stringify(last));
+const lastAnswered = ms.prompts.find((p) => p.text.startsWith('배열 요청')) || {};
+check('결과는 마지막 assistant 텍스트', lastAnswered.result === '마지막 답', JSON.stringify(lastAnswered));
 check('고친 파일 중복 제거', JSON.stringify(ms.files) === JSON.stringify(['/w/a.js', '/w/b.js']), JSON.stringify(ms.files));
-check('도구 호출 수', ms.tools.Edit === 2 && ms.tools.Write === 1 && ms.tools.Bash === 1, JSON.stringify(ms.tools));
+check('도구 호출 수', ms.tools.Edit === 2 && ms.tools.Write === 1 && ms.tools.Bash === 1 && ms.tools.mcp__x === 1, JSON.stringify(ms.tools));
 check('custom-title 마지막 값', ms.title === '둘째 제목', ms.title);
 check('세션 정보', ms.entrypoint === 'cli' && ms.git_branch[0] === 'main' && ms.first === '00:00' && ms.last === '23:59', JSON.stringify({ ...ms, prompts: undefined }));
 check('깨진 줄 건너뜀', out.totals.skipped_lines === 1, JSON.stringify(out.totals));
@@ -195,6 +206,14 @@ try {
   commitAt(repo, '오늘 둘째 커밋', '2026-12-14T11:00:00+09:00');
   g(repo, ['merge', '-q', '--no-ff', '-m', '머지 커밋', 'side'],
     { GIT_AUTHOR_DATE: '2026-12-14T12:00:00+09:00', GIT_COMMITTER_DATE: '2026-12-14T12:00:00+09:00' });
+  // 전날 쓰고 오늘 rebase한 커밋: 커밋 시각(committer)으로 그날에 들고 그 시각으로 보인다.
+  fs.appendFileSync(path.join(repo, 'f.txt'), 'rebased\n');
+  g(repo, ['add', 'f.txt']);
+  g(repo, ['commit', '-q', '-m', '리베이스 커밋'],
+    { GIT_AUTHOR_DATE: '2026-12-13T20:00:00+09:00', GIT_COMMITTER_DATE: '2026-12-14T13:00:00+09:00' });
+  // 오늘 만든 stash는 커밋이 아니다.
+  fs.appendFileSync(path.join(repo, 'f.txt'), 'stash\n');
+  g(repo, ['stash', '-q', '-u'], { GIT_AUTHOR_DATE: '2026-12-14T14:00:00+09:00', GIT_COMMITTER_DATE: '2026-12-14T14:00:00+09:00' });
   g(repo, ['worktree', 'add', '-q', wt, '-b', 'wt-branch']);
 } catch (e) {
   gitOk = false;
@@ -229,8 +248,8 @@ if (gitOk) {
   const ps = (x.json && x.json.projects) || [];
   const rp = ps.find((p) => p.repo && path.basename(p.repo) === 'repo') || {};
   const subjects = (rp.commits || []).map((c) => c.subject);
-  check('그날 본인 커밋 2건', JSON.stringify(subjects) === JSON.stringify(['오늘 첫 커밋', '오늘 둘째 커밋']), JSON.stringify(rp.commits));
-  check('커밋 시각은 현지 HH:MM', rp.commits && rp.commits[0] && rp.commits[0].time === '09:00', JSON.stringify(rp.commits));
+  check('그날 본인 커밋 3건 (stash 제외)', JSON.stringify(subjects) === JSON.stringify(['오늘 첫 커밋', '오늘 둘째 커밋', '리베이스 커밋']), JSON.stringify(rp.commits));
+  check('커밋 시각은 현지 HH:MM', rp.commits && rp.commits[0] && rp.commits[0].time === '09:00' && rp.commits[2].time === '13:00', JSON.stringify(rp.commits));
   check('다른 author·전날·머지 커밋 없음', !subjects.some((s) => /다른 사람|전날|머지/.test(s)));
   check('worktree 세션을 원 저장소와 한 프로젝트로', rp.repo_name === 'repo' && rp.sessions && rp.sessions.length === 2
     && rp.worktrees.length === 2 && ps.filter((p) => p.repo_name === 'repo-wt').length === 0, JSON.stringify(rp.worktrees));

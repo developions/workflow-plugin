@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 42% (6/14) |
-| 최종 갱신 | 2026-12-14 14:08:34 |
+| 전체진행률 | 50% (7/14) |
+| 최종 갱신 | 2026-12-14 14:16:56 |
 
 ## 진행률
 
-`[■■■■□□□□□□] 42%`
+`[■■■■■□□□□□] 50%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -76,6 +76,7 @@
 | 10 | 2026-12-14 13:46:59 | plan · 상세 설계 | 주간보고는 어느 기간을 묶고, 일일 보고서가 없는 날은 어떻게 할까요? | 월~금, 없는 날은 새로 추출(추천) / 월~금, 일일 파일만 사용 / 월~일, 없는 날은 새로 추출 | 월~금, 없는 날은 새로 추출 | 주말에 작업이 있으면 포함 |
 | 11 | 2026-12-14 13:46:59 | plan · 상세 설계 | 제외 패턴을 어디에 둘까요? | ~/.claude/reports/config.json(추천) / 환경 변수 REPORT_EXCLUDE | ~/.claude/reports/config.json | 파일이 없으면 기본 패턴으로 만들어 둠 |
 | 12 | 2026-12-14 13:46:59 | plan · 브랜치 | 작업 브랜치를 어떻게 할까요? | feat/report(추천) / feat/report-plugin / 브랜치 생성 안 함 | feat/report | main(2d377be)에서 생성 |
+| 13 | 2026-12-14 14:13:12 | do · 3.2 | /code-review 지적 중 반영할 것 (1/2, 2/2) | #6 중복 기록 제거(추천) / #4 시각 미리 거르기 오판(추천) / #1 stash 커밋 섞임(추천) / #3 압축 요약 등 요청 제외(추천) / #5 git 2.31 미만 대응(추천) / #2 커밋 시각 기준(추천) | #6, #4, #1, #3, #5, #2 | #6은 오늘 기록 2개 파일에서 uuid 252건 겹침 확인 |
 
 ### 설계안 비교
 | 안 | 요약 | 변경 파일 | 장점 | 단점 / 리스크 | 작업량 | 성립 전제 |
@@ -119,8 +120,8 @@
   - 날짜: `--date`가 없으면 오늘. 실제 없는 날짜(`2026-02-30`)·형식 오류 → 2. 범위는 현지 시각 그날 00:00:00 ≤ t < 다음 날 00:00:00. 기록의 `timestamp`(UTC)를 `Date`로 비교
   - 설정: 파일이 없으면 기본값 `{"exclude": ["*/AppData/Local/Temp/*", "/tmp/*", "*/var/folders/*", "*-fixtures*", "*/.claude/jobs/*"]}`으로 만들고(폴더 포함) 출력의 `config.created: true`. JSON이 깨졌거나 `exclude`가 문자열 배열이 아니면 고치지 않고 1. 패턴은 `*`(아무 글자)·`?`(한 글자) glob, 경로의 `\`를 `/`로 바꾸고 대소문자 무시, 경로 전체에 맞춘다
   - 파일 고르기: `<projects-dir>/*/*.jsonl`만 읽는다(하위 폴더의 subagent 기록 제외). 수정 시각이 그날 00:00보다 앞인 파일은 열지 않는다. 한 줄씩 스트림으로 읽고, 깨진 줄은 건너뛰고 `skipped_lines`로 센다
-  - 세션 묶기: 기록의 `cwd`로 프로젝트를 정한다(폴더 이름은 한글이 지워져 쓰지 않음). 세션의 첫 `cwd`가 제외 패턴에 맞으면 그 세션을 빼고 `excluded`에 `{cwd, sessions}`로 센다
-  - 요청: `type: user`, `isMeta`·`isSidechain`이 아님, `message.content`가 문자열이거나 `tool_result`가 아닌 `text` 항목. `<local-command-stdout>`·`<local-command-caveat>`·`[Request interrupted`로 시작하는 것, `/clear` 등 내용 없는 명령은 뺀다. `<command-name>/x</command-name>…<command-args>y</command-args>`는 `/x y`로 바꾼다. `<system-reminder>…</system-reminder>`는 지운다. 300자를 넘으면 299자 + `…` (서로게이트 쌍을 가르지 않음)
+  - 세션 묶기: 기록의 `cwd`로 프로젝트를 정한다(폴더 이름은 한글이 지워져 쓰지 않음). 세션의 첫 `cwd`가 제외 패턴에 맞으면 그 세션을 빼고 `excluded`에 `{cwd, sessions}`로 센다. fork·resume한 세션 파일이 복사해 둔 앞 기록은 `uuid`로 한 번만 센다(먼저 만든 파일부터 읽음)
+  - 요청: `type: user`, `isMeta`·`isSidechain`·`isCompactSummary`가 아님, `message.content`가 문자열이거나 `tool_result`가 아닌 `text` 항목. `<local-command-stdout>`·`<local-command-caveat>`·`<bash-input>`·`<task-notification>`·`[Request interrupted`로 시작하는 것, `/clear` 등 내용 없는 명령은 뺀다. `<command-name>/x</command-name>…<command-args>y</command-args>`는 `/x y`로 바꾼다. `<system-reminder>…</system-reminder>`는 지운다. 300자를 넘으면 299자 + `…` (서로게이트 쌍을 가르지 않음)
   - 결과: 각 요청 뒤 다음 요청 전까지의 마지막 assistant `text`를 500자로 같은 방식으로 자른다
   - 고친 파일: `Edit`·`Write`·`NotebookEdit`의 `file_path`를 중복 없이. 도구별 호출 수(`tools`)
   - 세션 정보: `id`, `title`(마지막 `custom-title`, 앞뒤 따옴표 제거), `entrypoint`, `git_branch`(그날 기록의 값들), 그날 첫·마지막 시각(현지 `HH:MM`)
@@ -128,8 +129,8 @@
   - 출력: `{date, range:{from,to}, config:{path,created,exclude}, totals:{sessions,prompts,skipped_lines}, excluded:[…], projects:[{cwd, sessions:[…]}]}`. 그날 기록이 없으면 `projects: []`, 종료 코드 0
   - 시험 (`TZ=Asia/Seoul`, 임시 폴더에 가짜 jsonl): `2026-12-13T15:00:00Z`(12-14 00:00) → 포함, `2026-12-13T14:59:59Z` → 제외, `2026-12-14T14:59:59Z` → 포함 / `--date 2026-02-30`·`2026-13-01`·`20261214` → 2 / `isMeta`·`isSidechain`·`tool_result`·`<local-command-stdout>`·`[Request interrupted by user]` → 요청에 없음 / `<command-name>/workflow:workflow-do</command-name>`+args → `/workflow:workflow-do @a.md` / system-reminder 지워짐 / 301자 요청 → 299자 + `…`, 경계 이모지 갈리지 않음 / 결과는 마지막 assistant 텍스트 / `C:\Users\x\AppData\Local\Temp\a` cwd → 제외(백슬래시·대소문자), `C:\work\app-fixtures-s1` → 제외, `sdk-cli` 세션 → 포함 / 설정 없음 → 기본값 파일 생성·`created: true` / 깨진 설정 → 1, 파일 그대로 / 사용자 패턴 `*/wf-*` → 제외 / 깨진 줄 → 건너뛰고 `skipped_lines: 1` / 수정 시각이 전날인 파일 → 열지 않음(그 파일에 그날 시각 기록을 넣어 두고 결과에 없음을 확인) / 하위 폴더 jsonl → 읽지 않음 / `custom-title` 두 번 → 마지막 값 / `password=abc123`·`ghp_xxxx` → `<민감정보>` / 고친 파일 중복 제거 / 기록 없음 → `projects: []`·0 / 기록 폴더 없음 → 1
 - [V] 1.2 `extract.mjs`에 git 커밋·저장소 묶기·작업계획서 진행 상태 추가, 시험 추가
-  - 저장소: 각 `cwd`가 있으면 `git -C <cwd> rev-parse --path-format=absolute --git-common-dir`로 원 저장소를 찾아 `repo`(그 상위 폴더 경로)와 `repo_name`(폴더 이름)을 붙인다. 같은 `repo`의 worktree는 한 프로젝트로 묶고 `worktrees`에 cwd들을 둔다. git이 없거나 폴더가 없으면 `repo: null`로 cwd 단독
-  - 커밋: 저장소마다 한 번 `git -C <repo> log --all --no-merges --since=<from> --until=<to> --author=<그 저장소의 user.email> --format=%h%x09%at%x09%s`(시각은 Node가 현지 `HH:MM`으로 바꾼다. Git for Windows는 `TZ`를 따르지 않는다). `user.email`이 없으면 커밋을 읽지 않고 `commits_note: "user.email 없음"`. git 실행 실패는 `commits_note`에 사유만 남기고 계속
+  - 저장소: 각 `cwd`가 있으면 `git -C <cwd> rev-parse --git-common-dir`(상대 경로면 cwd 기준으로 바꿈. `--path-format`은 git 2.31부터라 쓰지 않음)로 원 저장소를 찾아 `repo`(그 상위 폴더 경로)와 `repo_name`(폴더 이름)을 붙인다. 같은 `repo`의 worktree는 한 프로젝트로 묶고 `worktrees`에 cwd들을 둔다. git이 없거나 폴더가 없으면 `repo: null`로 cwd 단독
+  - 커밋: 저장소마다 한 번 `git -C <repo> log --exclude=refs/stash --all --no-merges --since=<from> --until=<to> --author=<그 저장소의 user.email> --format=%h%x09%ct%x09%s`(커밋 시각 기준. 시각은 Node가 현지 `HH:MM`으로 바꾼다. Git for Windows는 `TZ`를 따르지 않는다). `user.email`이 없으면 커밋을 읽지 않고 `commits_note: "user.email 없음"`. git 실행 실패는 `commits_note`에 사유만 남기고 계속
   - 작업계획서: 그날 고친 파일 중 `ai-work/plans/**/*.md`(`_results.md` 제외)가 있으면 지금 파일을 읽어 `{path, title(첫 # 줄), status(작업상태), progress(전체진행률), open:[ [ ]·[~] 항목 앞 5개, 줄 그대로 120자]}`. 파일이 없으면 건너뜀
   - 시험 (임시 git 저장소, `GIT_COMMITTER_DATE`·`GIT_AUTHOR_DATE`로 시각 고정): 그날 본인 커밋 2건 → 2건, 다른 author → 없음, 전날 커밋 → 없음, 머지 커밋 → 없음 / `git worktree add`한 폴더의 세션 → 원 저장소와 한 프로젝트, `worktrees`에 둘 다 / cwd가 없는 폴더 → `repo: null`, 오류 없음 / `user.email` 없음 → `commits_note` / 계획서를 Edit한 세션 → 상태·진행률·미완료 항목, `_results.md`·없는 계획서 → 없음
 
@@ -149,9 +150,9 @@
   - `scripts-test.yml`: `push.paths`에 `plugins/report/**`, `tools/report-test/**`, 단계 `report extract.mjs`(`if: success() || failure()`, `bash tools/ci-run.sh tools/report-test/test.sh`), 상단 주석에 report 추출 스크립트
   - README: `### report 플러그인 (Claude 세션 기반 업무보고)` 절 — 설치(`/plugin install report@workflow-tools`), 두 커맨드, 저장 위치, 하루 기준, 제외 설정(`config.json` 예시, 기본 패턴, 이 PC의 시험 폴더처럼 사용자별 패턴을 더하는 법), Node.js 18 이상 필요, 세션 기록 보존 기간(`cleanupPeriodDays`, 기본 30일)과 일일 파일을 남겨 두는 이유, 보고서에 원문을 옮기지 않음. `스크립트 CI` 줄에 report 시험, 시험 안내 한 줄(`bash tools/report-test/test.sh`)
 
-### Phase 3. 코드 정리 및 리뷰 — 진행 (50%)
+### Phase 3. 코드 정리 및 리뷰 — 완료 (100%)
 - [V] 3.1 `/simplify`로 변경 코드 정리
-- [ ] 3.2 `/code-review medium`으로 리뷰 후 선택한 지적 사항 반영
+- [V] 3.2 `/code-review medium`으로 리뷰 후 선택한 지적 사항 반영
 
 ## 6. 완료 기준 (Definition of Done)
 - [ ] DoD-1 `extract.mjs`가 날짜 경계·거르기·자르기·제외 패턴·설정 생성·커밋·worktree 묶기·계획서 진행 상태를 시험대로 처리한다 (확인: 명령 bash tools/report-test/test.sh)
@@ -187,3 +188,5 @@
 | 2026-12-14 14:03:58 | 항목 | 2.3 완료 — marketplace.json report 항목(1.0.0)·설명, scripts-test.yml 경로·단계, README report 절·스크립트 CI·시험 안내. marketplace.json JSON 확인 |
 | 2026-12-14 14:03:58 | Phase | Phase 2 완료 (3/3) |
 | 2026-12-14 14:08:34 | 항목 | 3.1 완료 — simplify: 경로 정규화 helper(slash·pathKey), 오류 클래스 하나로, 텍스트 합치기 helper, active 상태·trim 제거, 그날 밖 줄은 JSON.parse 전에 건너뜀, 결과 텍스트는 요청마다 한 번만 가리고 자름, 시험 helper 정리, weekly.md가 daily.md를 경로로 가리킴. 시험 47건 통과. 미반영: 주간 범위 한 번 읽기·병렬 읽기·비동기 git(기능 추가, 하루 10초 안쪽), 명령 목록 대신 기록 구조로 판별·태그 제거 통합(동작 변경), 날짜 해석을 스크립트로(인터페이스 변경, 결정 #7 범위 밖), 공용 references 파일(daily.md 경로 참조로 대신) |
+| 2026-12-14 14:16:56 | 항목 | 3.2 완료 — code-review: 지적 6건, 반영 6건(fork·resume 복사 기록 uuid로 한 번만, 시각 미리 거르기는 timestamp가 한 번인 줄만, stash 커밋 제외, 압축 요약·task-notification·bash-input 요청 제외, git 2.31 미만 대응, 커밋 시각은 committer 기준). 시험 50건 통과(수정 전 코드에서 새 시험 6건 실패 확인). 계획서 1.1·1.2 설명 맞춤 |
+| 2026-12-14 14:16:56 | Phase | Phase 3 완료 (2/2) |
