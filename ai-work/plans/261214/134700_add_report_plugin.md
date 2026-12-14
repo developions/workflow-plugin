@@ -7,12 +7,12 @@
 | 커밋 방식 | 자동 |
 | 이슈 | - |
 | 작업상태 | 진행 |
-| 전체진행률 | 35% (5/14) |
-| 최종 갱신 | 2026-12-14 14:03:58 |
+| 전체진행률 | 42% (6/14) |
+| 최종 갱신 | 2026-12-14 14:08:34 |
 
 ## 진행률
 
-`[■■■□□□□□□□] 35%`
+`[■■■■□□□□□□] 42%`
 
 > **진행 관리 규칙** — 이 계획서로 작업하는 사람과 AI는 아래를 지킨다.
 > - 표기: `[ ]` 작업항목(대기) · `[~]` 진행중 · `[V]` 작업완료
@@ -149,8 +149,8 @@
   - `scripts-test.yml`: `push.paths`에 `plugins/report/**`, `tools/report-test/**`, 단계 `report extract.mjs`(`if: success() || failure()`, `bash tools/ci-run.sh tools/report-test/test.sh`), 상단 주석에 report 추출 스크립트
   - README: `### report 플러그인 (Claude 세션 기반 업무보고)` 절 — 설치(`/plugin install report@workflow-tools`), 두 커맨드, 저장 위치, 하루 기준, 제외 설정(`config.json` 예시, 기본 패턴, 이 PC의 시험 폴더처럼 사용자별 패턴을 더하는 법), Node.js 18 이상 필요, 세션 기록 보존 기간(`cleanupPeriodDays`, 기본 30일)과 일일 파일을 남겨 두는 이유, 보고서에 원문을 옮기지 않음. `스크립트 CI` 줄에 report 시험, 시험 안내 한 줄(`bash tools/report-test/test.sh`)
 
-### Phase 3. 코드 정리 및 리뷰 — 대기 (0%)
-- [ ] 3.1 `/simplify`로 변경 코드 정리
+### Phase 3. 코드 정리 및 리뷰 — 진행 (50%)
+- [V] 3.1 `/simplify`로 변경 코드 정리
 - [ ] 3.2 `/code-review medium`으로 리뷰 후 선택한 지적 사항 반영
 
 ## 6. 완료 기준 (Definition of Done)
@@ -186,3 +186,4 @@
 | 2026-12-14 14:02:36 | 항목 | 2.2 완료 — /report:weekly(주 계산, 월~금 일일 파일 또는 새로 추출, 주말은 기록 있을 때만, 백업 질문, 형식·쓰는 규칙). claude plugin validate 통과 |
 | 2026-12-14 14:03:58 | 항목 | 2.3 완료 — marketplace.json report 항목(1.0.0)·설명, scripts-test.yml 경로·단계, README report 절·스크립트 CI·시험 안내. marketplace.json JSON 확인 |
 | 2026-12-14 14:03:58 | Phase | Phase 2 완료 (3/3) |
+| 2026-12-14 14:08:34 | 항목 | 3.1 완료 — simplify: 경로 정규화 helper(slash·pathKey), 오류 클래스 하나로, 텍스트 합치기 helper, active 상태·trim 제거, 그날 밖 줄은 JSON.parse 전에 건너뜀, 결과 텍스트는 요청마다 한 번만 가리고 자름, 시험 helper 정리, weekly.md가 daily.md를 경로로 가리킴. 시험 47건 통과. 미반영: 주간 범위 한 번 읽기·병렬 읽기·비동기 git(기능 추가, 하루 10초 안쪽), 명령 목록 대신 기록 구조로 판별·태그 제거 통합(동작 변경), 날짜 해석을 스크립트로(인터페이스 변경, 결정 #7 범위 밖), 공용 references 파일(daily.md 경로 참조로 대신) |

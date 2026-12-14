@@ -25,17 +25,20 @@ const testExclude = ['*/AppData/Local/Temp/a', '*-fixtures*', '*/wf-*'];
 fs.writeFileSync(cfgFile, JSON.stringify({ exclude: testExclude }));
 const emptyGitConfig = path.join(tmp, 'empty-gitconfig');
 fs.writeFileSync(emptyGitConfig, '');
+// 이 PC의 git 전역·시스템 설정(user.email 등)이 시험에 섞이지 않게 한다.
+const gitIsolation = { GIT_CONFIG_GLOBAL: emptyGitConfig, GIT_CONFIG_NOSYSTEM: '1' };
 
 function run(args, env = {}) {
   const r = spawnSync(process.execPath, [script, ...args], {
     encoding: 'utf8',
-    env: { ...process.env, TZ: 'Asia/Seoul', GIT_CONFIG_GLOBAL: emptyGitConfig, GIT_CONFIG_NOSYSTEM: '1', ...env },
+    env: { ...process.env, TZ: 'Asia/Seoul', ...gitIsolation, ...env },
   });
   let json = null;
   try { json = JSON.parse(r.stdout); } catch { /* 출력 없음 */ }
   return { code: r.status, stdout: r.stdout, stderr: r.stderr, json };
 }
-const runDay = (extra = []) => run(['--date', '2026-12-14', '--projects-dir', projects, '--config', cfgFile, ...extra]);
+const runDay = ({ date = '2026-12-14', dir = projects, config = cfgFile } = {}) =>
+  run(['--date', date, '--projects-dir', dir, '--config', config]);
 
 // --- 가짜 기록 만들기 ---
 const T = '2026-12-14T01:00:00.000Z'; // KST 10:00
@@ -133,36 +136,36 @@ check('대소문자 다른 패턴도 맞음', (() => {
 })());
 
 for (const bad of ['2026-02-30', '2026-13-01', '20261214']) {
-  const x = run(['--date', bad, '--projects-dir', projects, '--config', cfgFile]);
+  const x = runDay({ date: bad });
   check(`--date ${bad} → 2`, x.code === 2 && x.stderr.startsWith('report extract:'), `code ${x.code}`);
 }
 check('모르는 인자 → 2', run(['--nope']).code === 2);
 
 const newCfg = path.join(tmp, 'new', 'dir', 'config.json');
-const c1 = run(['--date', '2026-12-14', '--projects-dir', projects, '--config', newCfg]);
+const c1 = runDay({ config: newCfg });
 let created = null;
 try { created = JSON.parse(fs.readFileSync(newCfg, 'utf8')); } catch { /* 없음 */ }
 check('설정 없음 → 기본값 파일 생성', c1.code === 0 && c1.json.config.created === true && created && created.exclude.includes('*/AppData/Local/Temp/*'),
   `code ${c1.code} ${c1.stderr}`);
-const c2 = run(['--date', '2026-12-14', '--projects-dir', projects, '--config', newCfg]);
+const c2 = runDay({ config: newCfg });
 check('설정 있음 → created: false', c2.code === 0 && c2.json.config.created === false);
 
 const brokenCfg = path.join(tmp, 'broken.json');
 fs.writeFileSync(brokenCfg, '{"exclude": [');
-const b1 = run(['--date', '2026-12-14', '--projects-dir', projects, '--config', brokenCfg]);
+const b1 = runDay({ config: brokenCfg });
 check('깨진 설정 → 1, 파일 그대로', b1.code === 1 && fs.readFileSync(brokenCfg, 'utf8') === '{"exclude": [', `code ${b1.code}`);
 fs.writeFileSync(brokenCfg, '{"exclude": "*/tmp/*"}');
-check('exclude가 배열이 아님 → 1', run(['--date', '2026-12-14', '--projects-dir', projects, '--config', brokenCfg]).code === 1);
+check('exclude가 배열이 아님 → 1', runDay({ config: brokenCfg }).code === 1);
 
-const e1 = run(['--date', '2026-12-01', '--projects-dir', projects, '--config', cfgFile]);
+const e1 = runDay({ date: '2026-12-01' });
 check('기록 없는 날 → projects: [], 0', e1.code === 0 && e1.json.projects.length === 0, `code ${e1.code}`);
-const e2 = run(['--date', '2026-12-14', '--projects-dir', path.join(tmp, 'none'), '--config', cfgFile]);
+const e2 = runDay({ dir: path.join(tmp, 'none') });
 check('기록 폴더 없음 → 1', e2.code === 1 && e2.stderr.includes('report extract:'), `code ${e2.code}`);
 
 // --- 1.2 시험: git 커밋·저장소 묶기·작업계획서 ---
 function g(cwd, args, env = {}) {
   const x = spawnSync('git', ['-C', cwd, ...args], {
-    encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: emptyGitConfig, GIT_CONFIG_NOSYSTEM: '1', ...env },
+    encoding: 'utf8', env: { ...process.env, ...gitIsolation, ...env },
   });
   if (x.status !== 0) throw new Error(`git ${args.join(' ')}: ${x.stderr}`);
   return x.stdout;

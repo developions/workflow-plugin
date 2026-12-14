@@ -21,21 +21,23 @@ const EMPTY_COMMANDS = new Set(['/clear', '/compact', '/exit', '/quit', '/resume
 const SKIP_PREFIXES = ['<local-command-stdout>', '<local-command-stderr>', '<local-command-caveat>',
   '<bash-stdout>', '<bash-stderr>', '[Request interrupted'];
 
-class UsageError extends Error {}
-class RunError extends Error {}
-
-function fail(code, msg) {
-  process.stderr.write(`report extract: ${msg}\n`);
-  process.exit(code);
+// 사용자에게 보일 오류. code는 종료 코드 (1 실행 오류, 2 인자 오류)
+class ExitError extends Error {
+  constructor(code, msg) { super(msg); this.code = code; }
 }
+const usage = (msg) => new ExitError(2, msg);
+const runError = (msg) => new ExitError(1, msg);
+
+const slash = (p) => p.replace(/\\/g, '/');
+const pathKey = (p) => slash(p).toLowerCase();
 
 function parseArgs(argv) {
   const opt = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const key = { '--date': 'date', '--projects-dir': 'projectsDir', '--config': 'config' }[a];
-    if (!key) throw new UsageError(`모르는 인자: ${a}`);
-    if (i + 1 >= argv.length) throw new UsageError(`${a} 값이 없음`);
+    if (!key) throw usage(`모르는 인자: ${a}`);
+    if (i + 1 >= argv.length) throw usage(`${a} 값이 없음`);
     opt[key] = argv[++i];
   }
   return opt;
@@ -60,16 +62,16 @@ function dayRange(dateArg) {
     [y, m, d] = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
   } else {
     const mt = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateArg);
-    if (!mt) throw new UsageError(`날짜 형식이 YYYY-MM-DD가 아님: ${dateArg}`);
+    if (!mt) throw usage(`날짜 형식이 YYYY-MM-DD가 아님: ${dateArg}`);
     [y, m, d] = mt.slice(1).map(Number);
     const t = new Date(y, m - 1, d);
-    if (t.getFullYear() !== y || t.getMonth() !== m - 1 || t.getDate() !== d) throw new UsageError(`없는 날짜: ${dateArg}`);
+    if (t.getFullYear() !== y || t.getMonth() !== m - 1 || t.getDate() !== d) throw usage(`없는 날짜: ${dateArg}`);
   }
   return { date: `${y}-${pad(m)}-${pad(d)}`, from: new Date(y, m - 1, d), to: new Date(y, m - 1, d + 1) };
 }
 
 function globToRegExp(p) {
-  const norm = p.replace(/\\/g, '/');
+  const norm = slash(p);
   let re = '';
   for (const ch of norm) {
     if (ch === '*') re += '.*';
@@ -90,11 +92,11 @@ function loadConfig(file) {
   try {
     cfg = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
   } catch (e) {
-    throw new RunError(`설정 파일을 읽지 못함 (${file}): ${e.message}`);
+    throw runError(`설정 파일을 읽지 못함 (${file}): ${e.message}`);
   }
   const ex = cfg && cfg.exclude;
   if (!Array.isArray(ex) || !ex.every((s) => typeof s === 'string')) {
-    throw new RunError(`설정 파일의 exclude가 문자열 배열이 아님 (${file})`);
+    throw runError(`설정 파일의 exclude가 문자열 배열이 아님 (${file})`);
   }
   return { path: file, created, exclude: ex };
 }
@@ -112,6 +114,8 @@ function redact(s) {
   return s.replace(SECRET_KV, '$1$2<민감정보>').replace(SECRET_TOKEN, '<민감정보>');
 }
 
+const joinText = (c) => c.filter((x) => x && x.type === 'text' && typeof x.text === 'string').map((x) => x.text).join('\n');
+
 // 사용자 요청 하나를 정리한다. 요청이 아니면 null.
 function promptText(rec) {
   const c = rec.message && rec.message.content;
@@ -119,7 +123,7 @@ function promptText(rec) {
   if (typeof c === 'string') text = c;
   else if (Array.isArray(c)) {
     if (c.some((x) => x && x.type === 'tool_result')) return null;
-    text = c.filter((x) => x && x.type === 'text' && typeof x.text === 'string').map((x) => x.text).join('\n');
+    text = joinText(c);
   } else return null;
   text = text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').trim();
   if (!text || SKIP_PREFIXES.some((p) => text.startsWith(p))) return null;
@@ -137,12 +141,12 @@ function promptText(rec) {
 function assistantText(rec) {
   const c = rec.message && rec.message.content;
   if (!Array.isArray(c)) return typeof c === 'string' && c.trim() ? c.trim() : null;
-  const t = c.filter((x) => x && x.type === 'text' && typeof x.text === 'string').map((x) => x.text).join('\n').trim();
+  const t = joinText(c).trim();
   return t || null;
 }
 
 function listSessionFiles(dir, from) {
-  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new RunError(`세션 기록 폴더가 없음: ${dir}`);
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw runError(`세션 기록 폴더가 없음: ${dir}`);
   const files = [];
   for (const p of fs.readdirSync(dir, { withFileTypes: true })) {
     if (!p.isDirectory()) continue;
@@ -162,15 +166,30 @@ function wanted(line) {
   return line.includes('"type":"user"') || line.includes('"type":"assistant"') || line.includes('"custom-title"');
 }
 
+// 시각이 그날 밖인 줄은 JSON.parse 전에 건너뛴다. (여러 날 이어진 세션의 지난 기록을 읽지 않는다)
+// 시각이 없거나 읽히지 않으면 parse 뒤 검사에 맡긴다.
+function outOfRange(line, range) {
+  const i = line.indexOf('"timestamp":"');
+  if (i < 0) return false;
+  const j = line.indexOf('"', i + 13);
+  const t = Date.parse(line.slice(i + 13, j));
+  return !Number.isNaN(t) && (t < range.from.getTime() || t >= range.to.getTime());
+}
+
 async function readSession(file, range, stats) {
   const s = {
     id: path.basename(file, '.jsonl'), title: null, entrypoint: null, branches: new Set(),
-    cwd: null, first: null, last: null, prompts: [], files: new Set(), tools: {}, active: false,
+    cwd: null, first: null, last: null, prompts: [], files: new Set(), tools: {},
   };
   let cur = null;
+  let lastText = null; // cur의 마지막 assistant 텍스트. 요청이 바뀔 때 한 번만 가리고 자른다.
+  const closePrompt = () => {
+    if (cur && lastText) cur.result = cut(redact(lastText), RESULT_MAX);
+    lastText = null;
+  };
   const rl = readline.createInterface({ input: fs.createReadStream(file, { encoding: 'utf8' }), crlfDelay: Infinity });
   for await (const line of rl) {
-    if (!line.trim() || !wanted(line)) continue;
+    if (!wanted(line) || outOfRange(line, range)) continue;
     let rec;
     try { rec = JSON.parse(line); } catch { stats.skipped_lines++; continue; }
     if (!rec || typeof rec !== 'object') { stats.skipped_lines++; continue; }
@@ -182,7 +201,6 @@ async function readSession(file, range, stats) {
     if (rec.isSidechain) continue;
     const t = new Date(rec.timestamp);
     if (Number.isNaN(t.getTime()) || t < range.from || t >= range.to) continue;
-    s.active = true;
     if (!s.cwd && typeof rec.cwd === 'string') s.cwd = rec.cwd;
     if (!s.entrypoint && typeof rec.entrypoint === 'string') s.entrypoint = rec.entrypoint;
     if (typeof rec.gitBranch === 'string' && rec.gitBranch) s.branches.add(rec.gitBranch);
@@ -192,6 +210,7 @@ async function readSession(file, range, stats) {
       if (rec.isMeta) continue;
       const text = promptText(rec);
       if (text === null) continue;
+      closePrompt();
       cur = { time: hhmm(t), text, result: null };
       s.prompts.push(cur);
       continue;
@@ -206,8 +225,9 @@ async function readSession(file, range, stats) {
       }
     }
     const text = assistantText(rec);
-    if (text && cur) cur.result = cut(redact(text), RESULT_MAX);
+    if (text && cur) lastText = text;
   }
+  closePrompt();
   return s;
 }
 
@@ -261,7 +281,8 @@ function commitsOf(repo, range) {
   }
 }
 
-// 그날 고친 작업계획서의 지금 상태.
+// 그날 고친 작업계획서의 지금 상태. 형식은 workflow 플러그인의 작업계획서 템플릿을 따른다.
+// (진행률 계산의 기준은 plugins/workflow/scripts/plan-progress.sh. 여기서는 보고용 요약만 읽는다)
 function planOf(file) {
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch { return null; }
@@ -273,11 +294,11 @@ function planOf(file) {
   };
   const title = lines.find((l) => /^# /.test(l));
   const open = lines.filter((l) => /^\s*- \[[ ~]\] /.test(l)).slice(0, 5).map((l) => cut(l.trim(), 120));
-  return { path: file.replace(/\\/g, '/'), title: title ? title.slice(2).trim() : null, status: cell('작업상태'), progress: cell('전체진행률'), open };
+  return { path: slash(file), title: title ? title.slice(2).trim() : null, status: cell('작업상태'), progress: cell('전체진행률'), open };
 }
 
 function isPlanFile(f) {
-  const n = f.replace(/\\/g, '/');
+  const n = slash(f);
   return /(^|\/)ai-work\/plans\/.+\.md$/.test(n) && !n.endsWith('_results.md');
 }
 
@@ -286,7 +307,7 @@ function buildProjects(byCwd, range) {
   const groups = new Map();
   for (const [cwd, list] of byCwd) {
     const repo = repoOf(cwd);
-    const key = repo ? `repo:${repo.replace(/\\/g, '/').toLowerCase()}` : `cwd:${cwd}`;
+    const key = repo ? `repo:${pathKey(repo)}` : `cwd:${cwd}`;
     if (!groups.has(key)) groups.set(key, { repo, cwds: [], sessions: [] });
     const g = groups.get(key);
     g.cwds.push(cwd);
@@ -297,23 +318,18 @@ function buildProjects(byCwd, range) {
     g.cwds.sort((a, b) => a.localeCompare(b));
     g.sessions.sort((a, b) => a.first - b.first);
     const p = {
-      repo: g.repo, repo_name: g.repo ? path.basename(g.repo) : path.basename(g.cwds[0].replace(/\\/g, '/')) || g.cwds[0],
+      repo: g.repo, repo_name: g.repo ? path.basename(g.repo) : path.basename(slash(g.cwds[0])) || g.cwds[0],
       cwd: g.cwds[0],
     };
-    if (g.repo) {
-      p.worktrees = g.cwds;
-      const { commits, note } = commitsOf(g.repo, range);
-      p.commits = commits;
-      p.commits_note = note;
-    } else {
-      p.commits = [];
-      p.commits_note = null;
-    }
+    if (g.repo) p.worktrees = g.cwds;
+    const { commits, note } = g.repo ? commitsOf(g.repo, range) : { commits: [], note: null };
+    p.commits = commits;
+    p.commits_note = note;
     const seen = new Set();
     p.plans = [];
     for (const s of g.sessions) {
       for (const f of s.files) {
-        const k = f.replace(/\\/g, '/').toLowerCase();
+        const k = pathKey(f);
         if (!isPlanFile(f) || seen.has(k)) continue;
         seen.add(k);
         const plan = planOf(f);
@@ -327,26 +343,20 @@ function buildProjects(byCwd, range) {
 }
 
 async function main() {
-  let opt, range;
-  try {
-    opt = parseArgs(process.argv.slice(2));
-    range = dayRange(opt.date);
-  } catch (e) {
-    if (e instanceof UsageError) fail(2, e.message);
-    throw e;
-  }
+  const opt = parseArgs(process.argv.slice(2));
+  const range = dayRange(opt.date);
   const home = os.homedir();
   const projectsDir = opt.projectsDir || path.join(home, '.claude', 'projects');
   const config = loadConfig(opt.config || path.join(home, '.claude', 'reports', 'config.json'));
   const patterns = config.exclude.map(globToRegExp);
-  const isExcluded = (cwd) => patterns.some((re) => re.test(cwd.replace(/\\/g, '/')));
+  const isExcluded = (cwd) => patterns.some((re) => re.test(slash(cwd)));
 
   const stats = { skipped_lines: 0 };
   const excluded = new Map();
   const byCwd = new Map();
   for (const file of listSessionFiles(projectsDir, range.from)) {
     const s = await readSession(file, range, stats);
-    if (!s.active || !s.cwd) continue;
+    if (!s.first || !s.cwd) continue;
     if (isExcluded(s.cwd)) {
       excluded.set(s.cwd, (excluded.get(s.cwd) || 0) + 1);
       continue;
@@ -370,4 +380,7 @@ async function main() {
   process.stdout.write(JSON.stringify(out, null, 1) + '\n');
 }
 
-main().catch((e) => fail(1, e instanceof RunError ? e.message : (e && e.stack) || String(e)));
+main().catch((e) => {
+  process.stderr.write(`report extract: ${e instanceof ExitError ? e.message : (e && e.stack) || String(e)}\n`);
+  process.exit(e instanceof ExitError ? e.code : 1);
+});

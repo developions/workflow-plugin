@@ -29,7 +29,7 @@ $ARGUMENTS
 3. **Collect each day**, in date order:
    - **Monday–Friday**: if `~/.claude/reports/daily/<YYMMDD>.md` exists, read it (source `일일 파일`). Otherwise run the extractor for that date (source `새로 추출`). Do not create daily files here.
    - **Saturday·Sunday**: run the extractor; include the day only if `projects` is not empty.
-   - Extractor: `node "${CLAUDE_PLUGIN_ROOT}/scripts/extract.mjs" --date <YYYY-MM-DD> > "<scratchpad>/report-<YYYY-MM-DD>.json"` (scratchpad or a temp folder, never a repository). If `${CLAUDE_PLUGIN_ROOT}` is unexpanded, use the plugin directory that contains this document. The JSON shape is described in `/report:daily` step 3: `projects[{repo_name, commits, plans, sessions[{title, prompts[{time,text,result}], files}]}]`, plus `excluded` and `config`.
+   - Extractor: `node "${CLAUDE_PLUGIN_ROOT}/scripts/extract.mjs" --date <YYYY-MM-DD> > "<scratchpad>/report-<YYYY-MM-DD>.json"` (scratchpad or a temp folder, never a repository). If `${CLAUDE_PLUGIN_ROOT}` is unexpanded, use the plugin directory that contains this document. The JSON shape is in step 3 of `${CLAUDE_PLUGIN_ROOT}/commands/daily.md`; Read that file once if you have not.
    - Exit code 1 or 2 from the extractor: show its stderr (`report extract: …`) and end without writing.
    - A day with `projects` empty and no daily file is `기록 없음`. Session logs are deleted after `cleanupPeriodDays` (30 days by default), so past weeks may have no records.
 4. **Nothing at all.** If every day is `기록 없음`, do not create a file; say so (mention the retention period if the week is more than 30 days ago) and end.
@@ -76,7 +76,7 @@ $ARGUMENTS
 
 ## Writing rules
 
-- The same rules as `/report:daily` (facts only in sections 1·2, tags, 개조식 명사형 종결, no raw copies, no secrets or customer data, sections 3·4 marked `(초안)`), plus:
+- The same rules as `## Writing rules` in `${CLAUDE_PLUGIN_ROOT}/commands/daily.md` (facts only in sections 1·2, tags, 개조식 명사형 종결, no raw copies, no secrets or customer data, sections 3·4 marked `(초안)`), plus:
 - **Group by work across the week**, not by day: one line per piece of work, focused on the outcome, with the date span in parentheses. Merge a piece of work that went `[진행]` → `[완료]` during the week into one `[완료]` line.
 - Section 2 uses the state on the last day that has records (later daily files and extractions override earlier ones).
 - Section 3 starts from the unfinished items in section 2 and the daily files' `명일 계획` of the last working day, rewritten for next week.
