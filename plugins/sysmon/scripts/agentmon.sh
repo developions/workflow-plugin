@@ -63,6 +63,92 @@ load_sessions() {
     done
 }
 
+# 세션 색(/color): Claude Code는 세션 기록(~/.claude/projects/<폴더>/<세션 id>.jsonl)에
+# {"type":"agent-color","agentColor":"red",...} 줄로 남긴다 (마지막 줄이 지금 색). 기록은 수 MB라
+# 바뀐 기록만 grep 한 번으로 읽고, 결과는 COLOR_CACHE에 남겨 다음 실행(popup은 열 때마다 새로 뜬다)에도 쓴다.
+# 바뀌었는지는 COLOR_STAMP보다 새 파일인지(bash 내장 -nt)로 본다. 스탬프는 ': >'로 갱신해 외부 명령을 쓰지 않는다
+COLOR_CACHE="$HOME/.claude/agentmon/colors"
+COLOR_STAMP="$HOME/.claude/agentmon/colors.stamp"
+PROJ_DIR="$HOME/.claude/projects"
+declare -A S_COLOR=()   # 세션 id → 색 이름 (없으면 -)
+declare -A S_TRANS=()   # 세션 id → 기록 파일 경로
+COLOR_READ=0
+# 이름 칸 배경: 색 이름 → SGR (글자색은 배경에 맞춰 검정·흰색)
+declare -A NAME_BG=([red]='41;97' [blue]='44;97' [green]='42;30' [yellow]='43;30' [purple]='45;97'
+                    [orange]='48;5;208;30' [pink]='48;5;205;30' [cyan]='46;30')
+
+COL_FD=         # 백그라운드 grep의 읽기 fd와 그 대상 파일들
+COL_PID=
+COL_FILES=()
+
+# 지난번에 띄운 grep 결과를 받아 S_COLOR에 넣고, 바뀐 것이 있으면 COLOR_CACHE에 쓴다
+collect_colors() {
+    [[ -n "$COL_FD" ]] || return 0
+    local out= line f sid c changed=0
+    local -A got=()
+    IFS= read -r -d '' -u "$COL_FD" out
+    exec {COL_FD}<&-
+    wait "$COL_PID" 2>/dev/null
+    COL_FD= COL_PID=
+    while IFS= read -r line; do
+        f=${line%%:\{*}
+        [[ "$line" =~ \"agentColor\":\"([a-z]+)\" ]] && got[$f]=${BASH_REMATCH[1]}
+    done <<< "$out"
+    for f in "${COL_FILES[@]}"; do
+        sid=${f##*/}; sid=${sid%.jsonl}
+        c=${got[$f]:--}
+        [[ "${S_COLOR[$sid]-}" == "$c" ]] || { S_COLOR[$sid]=$c; changed=1; }
+    done
+    COL_FILES=()
+    if ((changed)); then
+        out=
+        for sid in "${!S_COLOR[@]}"; do out+="$sid"$'\t'"${S_COLOR[$sid]}"$'\n'; done
+        printf '%s' "$out" > "$COLOR_CACHE" 2>/dev/null
+    fi
+    return 0
+}
+
+# 행들의 세션 색을 맞춘다. 저장해 둔 색을 바로 쓰고, 처음 보거나 바뀐 기록은 grep을 백그라운드로 띄워
+# 다음 load에서 받는다 (grep 한 번이 100ms 넘게 걸려 popup이 늦게 뜨지 않게). $1=wait면 기다려 바로 받는다
+load_colors() {
+    local sid f i cwd
+    local -a files=()
+    if ((!COLOR_READ)); then
+        COLOR_READ=1
+        if [[ -f "$COLOR_CACHE" ]]; then
+            while IFS=$'\t' read -r sid f; do [[ -n "$sid" ]] && S_COLOR[$sid]=$f; done < "$COLOR_CACHE"
+        fi
+    fi
+    collect_colors
+    for i in "${ORDER[@]}"; do
+        sid=${R_SID[i]}
+        [[ -n "$sid" ]] || continue
+        f=${S_TRANS[$sid]-}
+        if [[ -z "$f" ]]; then
+            # 기록 폴더 이름은 작업 폴더 경로의 영문자·숫자 아닌 글자를 -로 바꾼 것이다. 없으면 모든 폴더에서 찾는다
+            cwd=${R_CWD[i]}
+            f="$PROJ_DIR/${cwd//[^A-Za-z0-9]/-}/$sid.jsonl"
+            if [[ ! -f "$f" ]]; then
+                for f in "$PROJ_DIR"/*/"$sid".jsonl; do [[ -f "$f" ]] && break; f=; done
+            fi
+            S_TRANS[$sid]=${f:-!}
+        fi
+        [[ "$f" == '!' ]] && continue
+        # 처음 보는 세션이거나 스탬프 뒤에 바뀐 기록만 다시 읽는다
+        if [[ -z "${S_COLOR[$sid]+x}" || ! -f "$COLOR_STAMP" || "$f" -nt "$COLOR_STAMP" ]]; then
+            files+=("$f")
+        fi
+    done
+    ((${#files[@]})) || return 0
+    : > "$COLOR_STAMP" 2>/dev/null
+    COL_FILES=("${files[@]}")
+    # 줄 맨 앞이 agent-color인 줄만 (대화 내용에 같은 글자가 들어 있어도 잡히지 않게)
+    exec {COL_FD}< <(grep -o -H -E '^\{"type":"agent-color","agentColor":"[a-z]+"' "${files[@]}" 2>/dev/null)
+    COL_PID=$!
+    [[ "${1:-}" == wait ]] && collect_colors
+    return 0
+}
+
 # psmux는 세션마다 서버 프로세스를 따로 띄우고, pane id(%2)·window id(@1)를 서버마다 새로 매긴다.
 # 그래서 세션이 여럿이면 %2가 겹친다. 창은 "서버 pid-pane 번호"(26148-2) 키로 구분하고,
 # psmux 명령의 대상은 세션까지 붙여(main2:1.%2) 가리킨다. hook(agentmon-hook.sh)도 같은 키로 기록한다.
@@ -193,6 +279,7 @@ load() {
         done
         ORDER[j + 1]=$x
     done
+    ((WANT_COLOR)) && load_colors
     return 0
 }
 
@@ -392,6 +479,7 @@ SEL_PANE=
 OFFSET=0
 PREVIEW=1
 PICK=0
+WANT_COLOR=0   # 목록 화면이면 1: 세션 색(/color)을 읽어 이름 배경에 칠한다
 WINMODE=0      # --window: agentmon 전용 window에 떠 있는다. q·Enter 뒤에도 끝나지 않는다
 HIDDEN=0       # (--window) 이 window가 보이지 않으면 1: 갱신을 느리게 하고 미리보기를 받지 않는다
 HIDDEN_INTERVAL=10
@@ -490,7 +578,7 @@ render() {
     if ((total == 0)); then
         buf+="${E}[K"$'\n'"  기록된 세션이 없습니다. psmux 창에서 Claude Code를 실행하면 여기에 나타납니다.${E}[K"$'\n'
     fi
-    local row end=$((OFFSET + list_h)) sel ptr style proj name loc stw
+    local row end=$((OFFSET + list_h)) sel ptr style proj name loc stw bg
     ((end > total)) && end=$total
     for ((row = OFFSET; row < end; row++)); do
         i=${ORDER[row]}
@@ -499,6 +587,12 @@ render() {
         loc=${P_LOC[${R_PANE[i]}]:--}
         project_of "${R_CWD[i]}"; fit "$PROJ" "$w_proj"; proj=$F
         fit "${R_NAME[i]}" "$w_name"; name=$F
+        # /color로 정한 세션 색을 이름 배경으로 (선택 행의 반전은 이름 칸에서 잠시 끈다)
+        bg=${NAME_BG[${S_COLOR[${R_SID[i]}]:--}]-}
+        if [[ -n "$bg" ]]; then
+            local nm=${name%"${name##*[! ]}"}
+            name="${E}[27;${bg}m${nm}${E}[0m${sel}${style}${name:${#nm}}"
+        fi
         # 확인하지 않은 입력 대기·실패·완료는 굵게
         style=
         [[ "${R_SEEN[i]}" != 1 && ( "$st" == need || "$st" == fail || "$st" == done ) ]] && style="${E}[1m"
@@ -682,6 +776,7 @@ handle_key() {
 }
 
 cmd_ui() {
+    WANT_COLOR=1
     # 시작을 빠르게: 외부 명령을 줄이고(Git Bash에서 하나에 60~100ms) 겹쳐서 돌린다.
     # - 창 목록은 백그라운드로 먼저 요청해 두고 그동안 stty와 세션 파일 읽기를 한다
     # - stty는 한 번만 부른다. 끌 때는 바꾼 것(echo·icanon)만 되돌리므로 원래 설정을 따로 읽어 두지 않는다
