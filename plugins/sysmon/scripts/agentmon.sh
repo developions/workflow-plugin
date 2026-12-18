@@ -320,10 +320,26 @@ project_of() {
     fi
 }
 
-# 화면 폭: 한글 등 ASCII 밖의 글자는 두 칸
+# 화면에서 두 칸을 차지하는 글자: 한글·한자·가나·전각 문자 (East Asian Wide/Fullwidth).
+# ─ ❯ ● … 같은 기호는 한 칸이다
+WIDE_CHARS='ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦'
+
+# 화면 폭을 DW에 담는다
 disp_width() {
-    local ascii=${1//[^ -~]/}
-    DW=$(( ${#1} * 2 - ${#ascii} ))
+    local wide=${1//[^$WIDE_CHARS]/}
+    DW=$(( ${#1} + ${#wide} ))
+}
+
+# 문자열을 화면 폭 $2 칸 안으로 자른 것을 F에 담는다 (채우지 않는다). 넘는 만큼의 절반 이상을 한 번에 잘라 몇 번 안에 끝난다
+clip() {
+    local s=$1 w=$2
+    ((${#s} > w)) && s=${s:0:w}
+    disp_width "$s"
+    while ((DW > w)); do
+        s=${s:0:${#s}-(DW - w + 1) / 2}
+        disp_width "$s"
+    done
+    F=$s
 }
 
 # 문자열을 화면 폭 $2 칸에 맞춰 자르고 채운 것을 F에 담는다
@@ -392,15 +408,18 @@ render() {
     ((SEL < 0)) && SEL=0
     ((total)) && SEL_PANE=${R_PANE[${ORDER[SEL]}]}
 
-    # 줄 배분: 머리 2줄 + 목록 + (구분선 + 미리보기) + 도움말 1줄
-    local avail=$((H - 3)) list_h prev_h=0
+    # 줄 배분: 머리 2줄 + 목록 + (구분선 + 미리보기) + 도움말 1줄.
+    # 미리보기를 켜면 목록은 세션 수만큼만(넘치면 스크롤) 쓰고, 남은 줄은 모두 미리보기에 준다
+    local avail=$((H - 3)) list_h=$((H - 3)) prev_h=0
     if ((PREVIEW && total && PSMUX_OK)); then
-        prev_h=$((avail - 1 - total))
-        ((prev_h > 15)) && prev_h=15
-        ((prev_h < avail / 2 - 1)) && prev_h=$((avail / 2 - 1))
-        ((prev_h < 3)) && prev_h=0
+        local min_prev=$((avail / 3))
+        ((min_prev < 3)) && min_prev=3
+        list_h=$total
+        ((list_h > avail - 1 - min_prev)) && list_h=$((avail - 1 - min_prev))
+        ((list_h < 1)) && list_h=1
+        prev_h=$((avail - 1 - list_h))
+        ((prev_h < 3)) && { prev_h=0; list_h=$avail; }
     fi
-    list_h=$((avail - (prev_h ? prev_h + 1 : 0)))
     ((list_h < 1)) && list_h=1
     ((SEL < OFFSET)) && OFFSET=$SEL
     ((SEL >= OFFSET + list_h)) && OFFSET=$((SEL - list_h + 1))
@@ -418,10 +437,12 @@ render() {
     printf -v clock '%(%H:%M:%S)T' -1
     buf+="${E}[90m$clock${E}[0m${E}[K"$'\n'
 
-    local w_state=9 w_age=6 w_win=9 w_proj=16 line
-    local w_name=$((W - 3 - w_state - w_age - w_win - w_proj - 4))
+    # 한 행: 선택표시(1) 공백 아이콘(1) 공백 상태(w_state) 공백 경과(w_age) 공백 위치(w_win) 공백 프로젝트(w_proj) 공백 세션 이름.
+    # 머리줄도 같은 칸에 맞춘다. 맨 끝 한 칸은 비워 둔다 (마지막 칸에 쓰면 줄이 넘어가는 터미널이 있다)
+    local w_state=7 w_age=6 w_win=9 w_proj=16 line
+    local w_name=$((W - 4 - w_state - 1 - w_age - 1 - w_win - 1 - w_proj - 1 - 1))
     ((w_name < 8)) && w_name=8
-    printf -v line '   %-*s %-*s %-*s %-*s %s' $w_state STATE $w_age AGE $w_win WINDOW $w_proj PROJECT SESSION
+    printf -v line '    %-*s %-*s %-*s %-*s %s' $w_state STATE $w_age AGE $w_win WINDOW $w_proj PROJECT SESSION
     buf+="${E}[90m$line${E}[0m${E}[K"$'\n'
 
     if ((total == 0)); then
@@ -441,25 +462,31 @@ render() {
         [[ "${R_SEEN[i]}" != 1 && ( "$st" == need || "$st" == fail || "$st" == done ) ]] && style="${E}[1m"
         sel= ptr=' '
         ((row == SEL)) && { sel="${E}[7m"; ptr='▶'; }
-        printf -v stw '%-*s' $((w_state - 2)) "$st"
+        printf -v stw '%-*s' $w_state "$st"
         printf -v line '%-*s %-*s' $w_age "$AGE" $w_win "$loc"
         buf+="${sel}${ptr} ${style}${E}[${COLOR[$st]}m${ICON[$st]} ${stw}${E}[0m${sel}${style} ${line} ${proj} ${name}${E}[0m${E}[K"$'\n'
     done
 
     # 미리보기: 선택한 창의 마지막 줄들
     if ((prev_h && total)); then
-        local p=${R_PANE[${ORDER[SEL]}]} cap l rule=
+        local p=${R_PANE[${ORDER[SEL]}]} cap l rule= label
         local -a lines=()
-        printf -v rule '%*s' $((W > 30 ? W - 30 : 10)) ''
-        buf+="${E}[90m── 미리보기 ${P_LOC[$p]:-} ${P_ID[$p]:-} ${rule// /─}${E}[0m${E}[K"$'\n'
+        # 구분선을 화면 폭(마지막 한 칸 빼고)에 맞춘다
+        label=" 미리보기 ${P_LOC[$p]:-} ${P_ID[$p]:-} "
+        disp_width "$label"
+        printf -v rule '%*s' $((W - 1 - 2 - DW > 0 ? W - 1 - 2 - DW : 1)) ''
+        buf+="${E}[90m──${label}${rule// /─}${E}[0m${E}[K"$'\n'
         cap=$("$PSMUX" capture-pane -p -t "${P_TGT[$p]}" 2>/dev/null)
         mapfile -t lines <<< "$cap"
         local last=$((${#lines[@]} - 1))
         while ((last >= 0)) && [[ -z "${lines[last]//[[:space:]]/}" ]]; do ((last--)); done
         local from=$((last - prev_h + 1))
         ((from < 0)) && from=0
+        # 원래 창이 더 넓으면 줄이 화면 폭을 넘으므로 자른다 (끝 공백은 먼저 지운다)
         for ((k = from; k <= last; k++)); do
             l=${lines[k]%$'\r'}
+            l=${l%"${l##*[! ]}"}
+            ((${#l} * 2 >= W)) && { clip "$l" $((W - 1)); l=$F; }
             buf+="${E}[2m${l}${E}[0m${E}[K"$'\n'
         done
     fi
