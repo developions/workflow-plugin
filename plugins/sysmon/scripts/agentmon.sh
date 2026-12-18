@@ -276,13 +276,27 @@ PICK=0
 MSG=           # 도움말 자리에 잠시 보일 알림
 MSG_SHOWN=
 MSG_AT=0
-SCR_H=24      # 마지막으로 그린 화면 높이 (입력 줄 위치)
+SCR_H=24       # 화면 높이·폭 (입력 줄 위치에도 쓴다)
+SCR_W=80
+SIZE_DIRTY=1   # 1이면 다음에 그릴 때 화면 크기를 다시 읽는다 (처음, 창 크기가 바뀌었을 때)
+
+# 화면 크기를 SCR_H·SCR_W에 읽는다. 외부 명령이라 한 번에 50ms쯤 걸리므로 그릴 때마다 부르지 않고,
+# 처음과 SIGWINCH(창 크기 바뀜) 뒤에만 부른다
+read_size() {
+    local s
+    s=$(stty size 2>/dev/null)
+    if [[ "$s" =~ ^([0-9]+)\ ([0-9]+)$ ]] && ((BASH_REMATCH[1] > 0 && BASH_REMATCH[2] > 0)); then
+        SCR_H=${BASH_REMATCH[1]}; SCR_W=${BASH_REMATCH[2]}
+    else
+        SCR_H=$(tput lines 2>/dev/null || echo 24); SCR_W=$(tput cols 2>/dev/null || echo 80)
+    fi
+    SIZE_DIRTY=0
+}
 
 render() {
     local W H
-    W=$(tput cols 2>/dev/null || echo 80)
-    H=$(tput lines 2>/dev/null || echo 24)
-    SCR_H=$H
+    ((SIZE_DIRTY)) && read_size
+    W=$SCR_W H=$SCR_H
     local total=${#ORDER[@]} now k
     printf -v now '%(%s)T' -1
 
@@ -459,6 +473,7 @@ cmd_ui() {
     }
     trap 'exit 0' INT TERM
     trap cleanup EXIT
+    trap 'SIZE_DIRTY=1' WINCH
     # 대체 화면, 커서 숨김, 줄 끝 자동 줄바꿈 끔 (넘치는 줄이 화면을 밀지 않게)
     printf '\033[?1049h\033[?25l\033[?7l\033[H\033[2J'
 
@@ -475,6 +490,8 @@ cmd_ui() {
         else
             sleep 0.2
         fi
+        # 창 크기가 바뀌었으면 갱신 주기를 기다리지 않고 다시 그린다
+        ((SIZE_DIRTY)) && render
         printf -v now '%(%s)T' -1
         if ((now - last >= INTERVAL)); then
             load
