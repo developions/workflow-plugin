@@ -11,6 +11,8 @@
 #   agentmon.sh jump <상태> [현재 pane id] [현재 세션 이름]
 #                               need|fail|done|working|latest 상태의 창으로 이동한다. 오래된 것부터,
 #                               이미 그 상태의 창에 있으면 다음 창으로 (다시 누르면 차례로 돈다)
+#   agentmon.sh enter <대상> [위치]
+#                               잠깐 기다렸다가 대상 창(main2:1.%2)에 Enter를 보낸다 (popup에서 보낸 프롬프트용)
 #   agentmon.sh summary         psmux 상태줄용 요약 (예: need 2 fail 1). psmux를 부르지 않는다
 #   agentmon.sh list            상태 목록을 한 번 출력한다
 # 환경 변수: AGENTMON_INTERVAL 목록 갱신 주기(초, 기본 2)
@@ -24,6 +26,10 @@ INTERVAL=${AGENTMON_INTERVAL:-2}
 [[ "$INTERVAL" =~ ^[1-9][0-9]*$ ]] || INTERVAL=2
 
 PSMUX=$(command -v psmux || command -v tmux)
+SELF=${BASH_SOURCE[0]}
+
+# 창 키(서버 pid-pane 번호)로 찾는 표들. 함수마다 다시 채운다
+declare -A S_NAME P_LOC P_SESS P_TGT P_ID P_IDN
 
 # 상태별 정렬 순서·아이콘·색
 declare -A PRIO=([need]=0 [fail]=1 [done]=2 [working]=3 [idle]=4 [gone]=5)
@@ -184,13 +190,37 @@ goto_row() {
 # 글을 창(키)에 붙여넣고 Enter를 보낸다. 이름 붙은 버퍼를 쓰고 바로 지워 사용자의 붙여넣기 버퍼는 건드리지 않는다.
 # -p(bracketed paste)로 보내 Claude Code가 한 덩어리로 받게 하고, 붙여넣기가 끝난 뒤에 Enter를 보낸다.
 # 버퍼도 psmux 서버(세션)마다 따로 있으므로 set-buffer에 대상 세션을 준다.
+# $3=later: psmux는 display-popup이 떠 있는 동안 send-keys를 -t와 상관없이 popup으로 보낸다(paste-buffer는
+# 대상 창으로 간다). 그래서 popup에서는 Enter를 run-shell -b에 맡겨 popup이 닫힌 뒤에 보낸다 (cmd_enter)
 send_prompt() {
-    local pane=${P_TGT[$1]} sess=${P_SESS[$1]} text=$2
+    local key=$1 text=$2 when=${3:-now}
+    local pane=${P_TGT[$key]} sess=${P_SESS[$key]}
     [[ -n "$pane" ]] || return 1
     "$PSMUX" set-buffer -t "$sess" -b agentmon -- "$text" >/dev/null 2>&1 || return 1
     "$PSMUX" paste-buffer -p -d -b agentmon -t "$pane" >/dev/null 2>&1 || return 1
+    if [[ "$when" == later ]]; then
+        # run-shell 명령은 PowerShell이 실행하므로 공백 없는 짧은 Windows 경로를 쓴다
+        local sh self
+        sh=$(cygpath -sm "$BASH" 2>/dev/null) || sh=$BASH
+        self=$(cygpath -sm "$SELF" 2>/dev/null) || self=$SELF
+        "$PSMUX" run-shell -b -t "$sess" "$sh $self enter $pane ${P_LOC[$key]:-$pane}" >/dev/null 2>&1
+        return
+    fi
     sleep 0.15
     "$PSMUX" send-keys -t "$pane" Enter >/dev/null 2>&1
+}
+
+# popup이 닫히기를 잠깐 기다렸다가 창에 Enter를 보내고 상태줄에 알린다. $1=대상(main2:1.%2) $2=보일 위치
+cmd_enter() {
+    local tgt=${1:-} where=${2:-$1}
+    [[ -n "$tgt" && -n "$PSMUX" ]] || exit 1
+    sleep 0.3
+    if "$PSMUX" send-keys -t "$tgt" Enter >/dev/null 2>&1; then
+        "$PSMUX" display-message "agentmon: $where 에 보냈습니다" >/dev/null 2>&1
+    else
+        "$PSMUX" display-message "agentmon: $where 에 Enter를 보내지 못했습니다" >/dev/null 2>&1
+    fi
+    exit 0
 }
 
 # ---------------------------------------------------------------- jump·summary·list
@@ -464,15 +494,21 @@ prompt_row() {
     printf '\033[?25h\033[?7h'
     # read -e는 SIGINT trap이 있으면 Ctrl+C에도 입력을 계속 받는다. 그래서 하위 셸에서 기본 동작으로 받아
     # Ctrl+C면 하위 셸만 끝나게 한다. 줄 편집 화면은 터미널로, 입력한 글은 fd 3으로 돌려받는다
+    local hint=
+    ((PICK)) && hint='보내면 닫힘, '
     trap ':' INT
-    text=$( { trap - INT; IFS= read -e -r -p "→ $where (빈 줄·Ctrl+C 취소): " t; rc=$?
+    text=$( { trap - INT; IFS= read -e -r -p "→ $where (${hint}빈 줄·Ctrl+C 취소): " t; rc=$?
               printf '%s' "$t" >&3; exit $rc; } 3>&1 1>/dev/tty )
     rc=$?
     trap 'exit 0' INT
     stty -echo -icanon min 1 time 0 2>/dev/null
     printf '\033[?25l\033[?7l'
     if ((rc != 0)) || [[ -z "${text//[[:space:]]/}" ]]; then MSG='보내지 않았습니다'; return; fi
-    if send_prompt "$pane" "$text"; then
+    # popup(--pick)에서는 Enter를 popup이 닫힌 뒤에 보내므로 바로 닫는다 (send_prompt 참고)
+    if ((PICK)); then
+        send_prompt "$pane" "$text" later && exit 0
+        MSG="창 ${P_LOC[$pane]:-$pane}에 보내지 못했습니다"
+    elif send_prompt "$pane" "$text"; then
         MSG="→ ${P_LOC[$pane]:-$pane} 에 보냈습니다"
     else
         MSG="창 ${P_LOC[$pane]:-$pane}에 보내지 못했습니다"
@@ -559,10 +595,11 @@ cmd_ui() {
 
 case "${1:-}" in
     jump) shift; cmd_jump "$@" ;;
+    enter) shift; cmd_enter "$@" ;;
     summary) cmd_summary ;;
     list) cmd_list ;;
     --pick) PICK=1; PREVIEW=0; cmd_ui ;;
     ''|ui) cmd_ui ;;
-    -h|--help) sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    -h|--help) sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *) printf '알 수 없는 명령: %s (agentmon.sh --help)\n' "$1" >&2; exit 1 ;;
 esac
