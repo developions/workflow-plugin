@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# system-monitor.sh(CPU·메모리)와 service-monitor.sh(세션별 서비스 포트)를 $HOME/.claude/scripts/에 설치한다.
+# system-monitor.sh(CPU·메모리), service-monitor.sh(세션별 서비스 포트), agentmon.sh(세션 상태·창 이동)를
+# $HOME/.claude/scripts/에 설치한다. (agentmon의 상태 기록 hook은 플러그인 폴더에서 바로 실행되어 설치하지 않는다)
 #
 # 사용법: install.sh [--alias] [--psmux] [--update-only]
-#   --alias        ~/.bashrc에 `sysmon`·`svcmon` alias를 추가한다 (이미 있으면 그대로 둔다)
+#   --alias        ~/.bashrc에 `sysmon`·`svcmon`·`agentmon` alias를 추가한다 (이미 있으면 그대로 둔다)
 #   --psmux        ~/.psmux.conf를 플러그인의 config/psmux.conf로 설정한다
 #                  (기존 파일이 다르면 ~/.psmux.conf.bak으로 백업한 뒤 바꾼다)
 #   --update-only  설치본이 이미 있는 스크립트만 갱신하고 아무것도 출력하지 않는다 (SessionStart hook용)
@@ -22,11 +23,12 @@ DEST_DIR="$HOME/.claude/scripts"
 BASHRC="$HOME/.bashrc"
 
 # 설치할 스크립트와 alias 이름
-SCRIPTS="system-monitor.sh service-monitor.sh"
+SCRIPTS="system-monitor.sh service-monitor.sh agentmon.sh"
 alias_name() {
     case "$1" in
         system-monitor.sh) printf 'sysmon' ;;
         service-monitor.sh) printf 'svcmon' ;;
+        agentmon.sh) printf 'agentmon' ;;
     esac
 }
 
@@ -110,8 +112,16 @@ if [[ $set_psmux -eq 1 ]]; then
     git_root="${git_root%/}"
     [[ -n "$git_root" ]] || git_root="C:/Program Files/Git"
     git_bash="$git_root/bin/bash.exe"
+    # agentmon 단축키·상태줄 명령은 psmux가 PowerShell로 실행하고, 상태줄의 #()는 따옴표로 묶은
+    # 경로를 실행하지 못한다. 그래서 공백 없는 짧은 경로(C:/PROGRA~1/...)를 쓴다.
+    bash_short="$(cygpath -m -s "$git_bash" 2>/dev/null)"
+    [[ -n "$bash_short" && "$bash_short" != *" "* ]] || bash_short="bash"
+    scripts_dir="$(cygpath -m -s "$DEST_DIR" 2>/dev/null)"
+    [[ -n "$scripts_dir" ]] || scripts_dir="$(cygpath -m "$DEST_DIR" 2>/dev/null)"
+    [[ -n "$scripts_dir" ]] || scripts_dir="$DEST_DIR"
     tmp="$(mktemp)" || exit 1
-    sed "s|__GIT_BASH__|${git_bash}|" "$PSMUX_SRC" > "$tmp" || { rm -f "$tmp"; exit 1; }
+    sed -e "s|__GIT_BASH__|${git_bash}|" -e "s|__BASH_SHORT__|${bash_short}|g" -e "s|__SCRIPTS_DIR__|${scripts_dir}|g" \
+        "$PSMUX_SRC" > "$tmp" || { rm -f "$tmp"; exit 1; }
     if [[ -f "$PSMUX_DEST" ]] && cmp -s "$tmp" "$PSMUX_DEST"; then
         printf '~/.psmux.conf가 이미 같은 설정입니다.\n'
         rm -f "$tmp"
