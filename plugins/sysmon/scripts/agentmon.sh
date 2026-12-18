@@ -580,11 +580,12 @@ render() {
     printf -v buf '%s%*s%s%*s%s' "${E}[1magentmon${E}[0m" $pad1 '' "$counts" $pad2 '' "${E}[90m$clock${E}[0m${E}[K"
     buf+=$'\n'
 
-    # 한 행: 선택표시(1) 공백 아이콘(1) 공백 상태(w_state) 공백 경과(w_age) 공백 위치(w_win) 공백 프로젝트(w_proj)
-    # 공백 세션 이름(w_name) 공백 NOTE(나머지). 머리줄도 같은 칸에 맞춘다. 맨 끝 한 칸은 비워 둔다
+    # 한 행: 선택표시(1) 공백 아이콘(1) 공백 세션 이름(w_name) 공백 상태(w_state) 공백 경과(w_age) 공백 위치(w_win)
+    # 공백 프로젝트(w_proj) 공백 NOTE(나머지). 머리줄도 같은 칸에 맞춘다. 맨 끝 한 칸은 비워 둔다
     # (마지막 칸에 쓰면 줄이 넘어가는 터미널이 있다).
-    # 프로젝트 칸은 가장 긴 프로젝트 이름에 맞춘다 (7~32칸). 세션 이름 칸은 가장 긴 이름에 맞춘다 (7~24칸).
-    # NOTE가 12칸보다 좁아지면 프로젝트 칸을 줄이고, 그래도 좁으면 NOTE를 빼고 세션 이름이 나머지를 쓴다
+    # 세션 이름 칸은 가장 긴 이름에 맞춘다 (7~24칸). 프로젝트 칸은 가장 긴 프로젝트 이름에 맞춘다 (7~32칸).
+    # NOTE가 12칸보다 좁아지면 프로젝트 칸을 줄이고, 그래도 좁으면 NOTE를 빼고 프로젝트가 나머지를 쓴다.
+    # 그래도 프로젝트가 7칸이 안 되면 세션 이름 칸을 줄인다 (8칸까지)
     local w_state=7 w_age=6 w_win=9 w_proj=7 w_name=7 w_note line
     for i in "${ORDER[@]}"; do
         project_of "${R_CWD[i]}"; disp_width "$PROJ"
@@ -594,24 +595,28 @@ render() {
     done
     ((w_proj > 32)) && w_proj=32
     ((w_name > 24)) && w_name=24
-    local fixed=$((4 + w_state + 1 + w_age + 1 + w_win + 1))
-    local spare=$((W - fixed - 1 - w_name - 1 - 12 - 1))
+    local fixed=$((4 + w_name + 1 + w_state + 1 + w_age + 1 + w_win + 1))
+    local spare=$((W - fixed - 1 - 12 - 1))
     ((w_proj > spare)) && w_proj=$spare
     ((w_proj < 7)) && w_proj=7
-    w_note=$((W - fixed - w_proj - 1 - w_name - 1 - 1))
+    w_note=$((W - fixed - w_proj - 1 - 1))
     if ((w_note < 12)); then
         w_note=0
-        w_name=$((W - fixed - w_proj - 1 - 1))
-        ((w_name < 8)) && w_name=8
+        w_proj=$((W - fixed - 1))
+        if ((w_proj < 7)); then
+            w_name=$((w_name - (7 - w_proj)))
+            ((w_name < 8)) && w_name=8
+            w_proj=7
+        fi
     fi
-    printf -v line '    %-*s %-*s %-*s %-*s %s' $w_state STATE $w_age AGE $w_win WINDOW $w_proj PROJECT SESSION
-    ((w_note)) && printf -v line '%s%*s NOTE' "$line" $((w_name - 7)) ''
+    printf -v line '    %-*s %-*s %-*s %-*s %s' $w_name SESSION $w_state STATE $w_age AGE $w_win WINDOW PROJECT
+    ((w_note)) && printf -v line '%s%*s NOTE' "$line" $((w_proj - 7)) ''
     buf+="${E}[90m$line${E}[0m${E}[K"$'\n'
 
     if ((total == 0)); then
         buf+="${E}[K"$'\n'"  기록된 세션이 없습니다. psmux 창에서 Claude Code를 실행하면 여기에 나타납니다.${E}[K"$'\n'
     fi
-    local row end=$((OFFSET + list_h)) sel ptr style proj name loc stw bg pad
+    local row end=$((OFFSET + list_h)) sel ptr style proj name loc stw bg pad note
     ((end > total)) && end=$total
     for ((row = OFFSET; row < end; row++)); do
         i=${ORDER[row]}
@@ -619,36 +624,37 @@ render() {
         format_age $((now - R_TIME[i]))
         loc=${P_LOC[${R_PANE[i]}]:--}
         project_of "${R_CWD[i]}"; fit "$PROJ" "$w_proj"; proj=$F
-        fit "${R_NAME[i]}" "$w_name"; name=$F
-        # 이름 칸은 글자까지만 칠한다: 뒤 채움 공백은 선택 반전·색 없이 둔다
-        local nm=${name%"${name##*[! ]}"}
-        # /color로 정한 세션 색을 이름 배경으로 (선택 행의 반전은 이름 칸에서 끈다)
-        bg=${NAME_BG[${S_COLOR[${R_SID[i]}]:--}]-}
-        if [[ -n "$bg" ]]; then name="${E}[27;${bg}m${nm}${E}[0m"
-        else name="${nm}${E}[0m"
-        fi
-        # NOTE: 이름 칸의 남은 자리를 채우고 붙인다. 대기 이유는 입력 대기 색, 프롬프트는 흐리게.
-        # 긴 프롬프트는 clip으로 몇 번 만에 자른다 (fit은 한 글자씩 줄여 길면 느리다)
-        if ((w_note)); then
-            note_of "$i"
-            if [[ -n "$NOTE" ]]; then
-                disp_width "$nm"
-                printf -v pad '%*s' $((w_name - DW + 1)) ''
-                clip "$NOTE" "$w_note"
-                [[ "$F" != "$NOTE" ]] && { clip "$F" $((w_note - 1)); F+='…'; }
-                if ((NOTE_NEED)); then name+="${pad}${E}[${COLOR[need]}m${F}${E}[0m"
-                else name+="${pad}${E}[90m${F}${E}[0m"
-                fi
-            fi
-        fi
         # 확인하지 않은 입력 대기·실패·완료는 굵게
         style=
         [[ "${R_SEEN[i]}" != 1 && ( "$st" == need || "$st" == fail || "$st" == done ) ]] && style="${E}[1m"
         sel= ptr=' '
         ((row == SEL)) && { sel="${E}[7m"; ptr='▶'; }
+        # 이름 칸: /color로 정한 세션 색을 이름 글자에만 배경으로 칠하고 (그 글자에서는 선택 반전을 끈다),
+        # 뒤 채움 공백은 다른 칸처럼 선택 반전을 따른다
+        fit "${R_NAME[i]}" "$w_name"; name=$F
+        local nm=${name%"${name##*[! ]}"}
+        disp_width "$nm"
+        printf -v pad '%*s' $((w_name - DW)) ''
+        bg=${NAME_BG[${S_COLOR[${R_SID[i]}]:--}]-}
+        if [[ -n "$bg" ]]; then name="${E}[27;${bg}m${nm}${E}[0m${sel}${style}${pad}"
+        else name="${nm}${pad}"
+        fi
+        # NOTE: 대기 이유는 입력 대기 색, 프롬프트는 흐리게. 선택 반전 없이 붙인다.
+        # 긴 프롬프트는 clip으로 몇 번 만에 자른다 (fit은 한 글자씩 줄여 길면 느리다)
+        note=
+        if ((w_note)); then
+            note_of "$i"
+            if [[ -n "$NOTE" ]]; then
+                clip "$NOTE" "$w_note"
+                [[ "$F" != "$NOTE" ]] && { clip "$F" $((w_note - 1)); F+='…'; }
+                if ((NOTE_NEED)); then note=" ${E}[${COLOR[need]}m${F}${E}[0m"
+                else note=" ${E}[90m${F}${E}[0m"
+                fi
+            fi
+        fi
         printf -v stw '%-*s' $w_state "$st"
         printf -v line '%-*s %-*s' $w_age "$AGE" $w_win "$loc"
-        buf+="${sel}${ptr} ${style}${E}[${COLOR[$st]}m${ICON[$st]} ${stw}${E}[0m${sel}${style} ${line} ${proj} ${name}${E}[0m${E}[K"$'\n'
+        buf+="${sel}${ptr} ${style}${E}[${COLOR[$st]}m${ICON[$st]}${E}[0m${sel}${style} ${name} ${E}[${COLOR[$st]}m${stw}${E}[0m${sel}${style} ${line} ${proj}${E}[0m${note}${E}[K"$'\n'
     done
 
     # 미리보기: 선택한 창의 마지막 줄들
