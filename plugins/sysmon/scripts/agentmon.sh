@@ -611,10 +611,11 @@ kill_row() {
     elif ((n_win <= 1)); then warn=" window $loc 의 마지막 창이라 window도 닫힙니다."
     fi
     project_of "${R_CWD[i]}"
-    printf '\033[%d;1H\033[K\033[31m%s %s / %s 세션을 끝내고 창(%s)을 닫을까요? 하던 작업은 멈추고 되돌릴 수 없습니다.%s y/N\033[0m' \
+    printf '\033[%d;1H\033[K\033[31m%s %s / %s 세션을 끝내고 창(%s)을 닫을까요? 하던 작업은 멈추고 되돌릴 수 없습니다.%s Ctrl+X 한 번 더(또는 y) 끝내기 · 다른 키 취소\033[0m' \
         "$SCR_H" "$loc" "$PROJ" "${R_NAME[i]}" "${P_ID[$key]}" "$warn"
+    # 한 번 더 Ctrl+X(또는 y)면 끝낸다. 한글 입력 상태에서도 Ctrl+X는 그대로 들어온다
     IFS= read -rsn1 ans
-    [[ "$ans" == [yY] ]] || { MSG='끝내지 않았습니다'; return; }
+    [[ "$ans" == $'\030' || "$ans" == [yY] ]] || { MSG='끝내지 않았습니다'; return; }
     if "$PSMUX" kill-pane -t "$tgt" >/dev/null 2>&1; then
         MSG="$loc ${R_NAME[i]} 세션을 끝냈습니다"
         rm -f "$STATE_DIR/$key" 2>/dev/null
@@ -696,7 +697,7 @@ handle_key() {
         g) SEL=0 ;;
         G) SEL=$((total - 1)) ;;
         p|P) PREVIEW=$((1 - PREVIEW)) ;;
-        # Ctrl+X: 고른 세션을 끝낸다 (y/N 확인 뒤 그 pane을 닫는다)
+        # Ctrl+X: 고른 세션을 끝낸다 (Ctrl+X를 한 번 더 누르거나 y면 그 pane을 닫는다)
         $'\030')
             ((total)) || return 0
             if ((!PSMUX_OK)); then MSG='psmux에 연결하지 못해 끝낼 수 없습니다'
