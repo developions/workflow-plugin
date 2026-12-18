@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # agentmon의 상태 기록기. Claude Code hook이 이벤트마다 불러, 이 세션이 떠 있는 psmux 창(pane)의
-# 상태를 ~/.claude/agentmon/state/<pane 번호> 한 줄로 남긴다. agentmon.sh가 이 파일을 읽는다.
+# 상태를 ~/.claude/agentmon/state/<서버 pid>-<pane 번호> 한 줄로 남긴다. agentmon.sh가 이 파일을 읽는다.
+# psmux는 세션마다 서버를 따로 띄우고 pane 번호(%2)를 서버마다 새로 매기므로, 서버 pid로 세션을 구분한다.
 #
 # 사용: agentmon-hook.sh <start|prompt|need|resume|stop|fail|interrupt|end>   (stdin: hook JSON)
 #   start      SessionStart          → idle
@@ -19,11 +20,16 @@
 
 pane=${TMUX_PANE#%}
 [[ "$pane" =~ ^[0-9]+$ ]] || exit 0
+# 서버 pid: psmux는 소켓 경로(/tmp/psmux-<pid>/default,...), tmux는 둘째 칸 (agentmon.sh server_of_env와 같다)
+if [[ "${TMUX:-}" =~ psmux-([0-9]+)/ ]]; then srv=${BASH_REMATCH[1]}
+elif [[ "${TMUX:-}" =~ ^[^,]*,([0-9]+), ]]; then srv=${BASH_REMATCH[1]}
+else exit 0
+fi
 [[ -f "$HOME/.claude/scripts/agentmon.sh" ]] || exit 0
 
 ev=${1:-}
 dir="$HOME/.claude/agentmon/state"
-file="$dir/$pane"
+file="$dir/$srv-$pane"
 
 json=
 IFS= read -r -d '' json

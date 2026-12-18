@@ -8,7 +8,7 @@
 #                               p 미리보기 켜고 끄기, q 종료
 #   agentmon.sh --pick          목록에서 Enter로 이동하면 바로 끝난다. 미리보기는 꺼진 채로 시작한다
 #                               (psmux display-popup용)
-#   agentmon.sh jump <상태> [현재 pane]
+#   agentmon.sh jump <상태> [현재 pane id] [현재 세션 이름]
 #                               need|fail|done|working|latest 상태의 창으로 이동한다. 오래된 것부터,
 #                               이미 그 상태의 창에 있으면 다음 창으로 (다시 누르면 차례로 돈다)
 #   agentmon.sh summary         psmux 상태줄용 요약 (예: need 2 fail 1). psmux를 부르지 않는다
@@ -56,25 +56,59 @@ load_sessions() {
     done
 }
 
-# psmux 창 목록: pane id → 위치(main:1)·세션 이름·윈도우 id
+# psmux는 세션마다 서버 프로세스를 따로 띄우고, pane id(%2)·window id(@1)를 서버마다 새로 매긴다.
+# 그래서 세션이 여럿이면 %2가 겹친다. 창은 "서버 pid-pane 번호"(26148-2) 키로 구분하고,
+# psmux 명령의 대상은 세션까지 붙여(main2:1.%2) 가리킨다. hook(agentmon-hook.sh)도 같은 키로 기록한다.
+
+# TMUX 환경 변수에서 서버 키를 SRV에 꺼낸다. psmux는 소켓 경로(/tmp/psmux-<서버 pid>/...), tmux는 둘째 칸(서버 pid)
+server_of_env() {
+    SRV=
+    if [[ "${TMUX:-}" =~ psmux-([0-9]+)/ ]]; then SRV=${BASH_REMATCH[1]}
+    elif [[ "${TMUX:-}" =~ ^[^,]*,([0-9]+), ]]; then SRV=${BASH_REMATCH[1]}
+    fi
+}
+
+# psmux 창 목록: 키 → 위치(main:1)·세션 이름·대상(main:1.%2)·pane id
 load_panes() {
-    P_LOC=(); P_SESS=(); P_WIN=()
+    P_LOC=(); P_SESS=(); P_TGT=(); P_ID=(); P_IDN=()
     PSMUX_OK=0
     [[ -n "$PSMUX" ]] || return
-    local out line id sess win idx
-    out=$("$PSMUX" list-panes -a -F '#{pane_id}|#{session_name}|#{window_id}|#{window_index}' 2>/dev/null) || return
+    local out pid id sess idx key
+    out=$("$PSMUX" list-panes -a -F '#{pid}|#{pane_id}|#{session_name}|#{window_index}' 2>/dev/null) || return
     PSMUX_OK=1
-    while IFS='|' read -r id sess win idx; do
-        id=${id%$'\r'}; idx=${idx%$'\r'}
-        [[ "$id" == %* ]] || continue
-        P_LOC[$id]="$sess:$idx"; P_SESS[$id]=$sess; P_WIN[$id]=$win
+    while IFS='|' read -r pid id sess idx; do
+        idx=${idx%$'\r'}
+        [[ "$pid" =~ ^[0-9]+$ && "$id" =~ ^%[0-9]+$ ]] || continue
+        key="$pid-${id#%}"
+        P_LOC[$key]="$sess:$idx"; P_SESS[$key]=$sess; P_TGT[$key]="$sess:$idx.$id"; P_ID[$key]=$id
+        P_IDN[$id]=$(( ${P_IDN[$id]:-0} + 1 ))
     done <<< "$out"
+}
+
+# pane id(%2)와 세션 이름(없어도 됨)으로 창 키를 PKEY에 찾는다. 세션 이름이 없으면 TMUX의 서버로,
+# 그것도 안 되면 그 id가 한 창뿐일 때만 찾는다
+pane_key() {
+    local id=$1 sess=${2:-} k
+    PKEY=
+    [[ "$id" =~ ^%[0-9]+$ ]] || return 1
+    if [[ -n "$sess" ]]; then
+        for k in "${!P_ID[@]}"; do
+            [[ "${P_ID[$k]}" == "$id" && "${P_SESS[$k]}" == "$sess" ]] && { PKEY=$k; return 0; }
+        done
+        return 1
+    fi
+    server_of_env
+    if [[ -n "$SRV" && -n "${P_ID[$SRV-${id#%}]+x}" ]]; then PKEY="$SRV-${id#%}"; return 0; fi
+    if [[ "${P_IDN[$id]:-0}" == 1 ]]; then
+        for k in "${!P_ID[@]}"; do [[ "${P_ID[$k]}" == "$id" ]] && { PKEY=$k; return 0; }; done
+    fi
+    return 1
 }
 
 # 상태 파일을 읽어 R_* 배열에 담고, ORDER에 상태 순서(→ 오래된 순)대로 번호를 담는다.
 # $1=nopanes 이면 psmux를 부르지 않는다 (상태줄 요약용)
 load() {
-    declare -gA S_NAME P_LOC P_SESS P_WIN
+    declare -gA S_NAME P_LOC P_SESS P_TGT P_ID P_IDN
     load_sessions
     if [[ "${1:-}" == nopanes ]]; then PSMUX_OK=0; P_LOC=(); else load_panes; fi
     R_PANE=(); R_STATE=(); R_TIME=(); R_SEEN=(); R_SID=(); R_CWD=(); R_NAME=(); ORDER=()
@@ -82,9 +116,25 @@ load() {
     for f in "$STATE_DIR"/*; do
         [[ -f "$f" ]] || continue
         n=${f##*/}
-        [[ "$n" =~ ^[0-9]+$ ]] || continue
+        # 1.5.1 이하는 pane 번호만으로 기록했다: 그 id가 한 창뿐이면 새 키로 옮기고, 아니면 버린다
+        # (그 세션의 다음 이벤트부터 새 키로 다시 기록된다)
+        if [[ "$n" =~ ^[0-9]+$ ]]; then
+            ((PSMUX_OK)) || continue
+            PKEY=
+            if [[ "${P_IDN[%$n]:-0}" == 1 ]]; then
+                for pane in "${!P_ID[@]}"; do [[ "${P_ID[$pane]}" == "%$n" ]] && PKEY=$pane; done
+            fi
+            if [[ -n "$PKEY" && ! -e "$STATE_DIR/$PKEY" ]]; then
+                mv -f "$f" "$STATE_DIR/$PKEY" 2>/dev/null || continue
+                f="$STATE_DIR/$PKEY"; n=$PKEY
+            else
+                rm -f "$f" 2>/dev/null
+                continue
+            fi
+        fi
+        [[ "$n" =~ ^[0-9]+-[0-9]+$ ]] || continue
         IFS=$'\t' read -r st t seen sid cwd < "$f" || continue
-        pane="%$n"
+        pane=$n
         # 창이 닫혔으면 기록을 지운다
         if ((PSMUX_OK)) && [[ -z "${P_LOC[$pane]+x}" ]]; then
             rm -f "$f" 2>/dev/null
@@ -108,7 +158,7 @@ load() {
 
 # 확인함 표시: 상태와 시각이 그대로일 때만 seen=1로 다시 쓴다
 mark_seen() {
-    local i=$1 f="$STATE_DIR/${R_PANE[$1]#%}" st t seen sid cwd
+    local i=$1 f="$STATE_DIR/${R_PANE[$1]}" st t seen sid cwd
     [[ "${R_SEEN[i]}" == 1 ]] && return
     IFS=$'\t' read -r st t seen sid cwd < "$f" 2>/dev/null || return
     [[ "$st" == "${R_STATE[i]}" && "$t" == "${R_TIME[i]}" ]] || return
@@ -116,25 +166,28 @@ mark_seen() {
     R_SEEN[i]=1
 }
 
-# 번호 i의 창으로 이동한다. $2=지금 있는 pane
+# 번호 i의 창으로 이동한다. $2=지금 있는 창의 키
 goto_row() {
-    local i=$1 cur=${2:-} pane=${R_PANE[$1]}
+    local i=$1 cur=${2:-} key=${R_PANE[$1]}
     ((PSMUX_OK)) || return 1
-    local sess=${P_SESS[$pane]} win=${P_WIN[$pane]}
+    local sess=${P_SESS[$key]} tgt=${P_TGT[$key]}
+    [[ -n "$tgt" ]] || return 1
     if [[ -z "$cur" || "${P_SESS[$cur]-}" != "$sess" ]]; then
         "$PSMUX" switch-client -t "$sess" >/dev/null 2>&1
     fi
-    "$PSMUX" select-window -t "$win" >/dev/null 2>&1 || return 1
-    "$PSMUX" select-pane -t "$pane" >/dev/null 2>&1 || return 1
+    "$PSMUX" select-window -t "${tgt%.%*}" >/dev/null 2>&1 || return 1
+    "$PSMUX" select-pane -t "$tgt" >/dev/null 2>&1 || return 1
     mark_seen "$i"
     return 0
 }
 
-# 글을 pane에 붙여넣고 Enter를 보낸다. 이름 붙은 버퍼를 쓰고 바로 지워 사용자의 붙여넣기 버퍼는 건드리지 않는다.
+# 글을 창(키)에 붙여넣고 Enter를 보낸다. 이름 붙은 버퍼를 쓰고 바로 지워 사용자의 붙여넣기 버퍼는 건드리지 않는다.
 # -p(bracketed paste)로 보내 Claude Code가 한 덩어리로 받게 하고, 붙여넣기가 끝난 뒤에 Enter를 보낸다.
+# 버퍼도 psmux 서버(세션)마다 따로 있으므로 set-buffer에 대상 세션을 준다.
 send_prompt() {
-    local pane=$1 text=$2
-    "$PSMUX" set-buffer -b agentmon -- "$text" >/dev/null 2>&1 || return 1
+    local pane=${P_TGT[$1]} sess=${P_SESS[$1]} text=$2
+    [[ -n "$pane" ]] || return 1
+    "$PSMUX" set-buffer -t "$sess" -b agentmon -- "$text" >/dev/null 2>&1 || return 1
     "$PSMUX" paste-buffer -p -d -b agentmon -t "$pane" >/dev/null 2>&1 || return 1
     sleep 0.15
     "$PSMUX" send-keys -t "$pane" Enter >/dev/null 2>&1
@@ -143,13 +196,14 @@ send_prompt() {
 # ---------------------------------------------------------------- jump·summary·list
 
 cmd_jump() {
-    local want=${1:-need} cur=${2:-${TMUX_PANE:-}}
+    local want=${1:-need} cur_id=${2:-${TMUX_PANE:-}} cur_sess=${3:-} cur=
     [[ -n "${LABEL[$want]+x}" && "$want" != gone ]] || { printf '알 수 없는 상태: %s (need|fail|done|working|idle|latest)\n' "$want" >&2; exit 1; }
     load
     if ((!PSMUX_OK)); then
         printf 'agentmon: psmux에 연결하지 못했습니다\n' >&2
         exit 1
     fi
+    pane_key "$cur_id" "$cur_sess" && cur=$PKEY
     local cand=() i
     if [[ "$want" == latest ]]; then
         local keys= t idx
@@ -178,7 +232,7 @@ cmd_jump() {
         mark_seen "$target"
         exit 0
     fi
-    goto_row "$target" "$cur" || "$PSMUX" display-message "agentmon: 창 ${R_PANE[target]}(으)로 이동하지 못했습니다" >/dev/null 2>&1
+    goto_row "$target" "$cur" || "$PSMUX" display-message "agentmon: 창 ${P_LOC[${R_PANE[target]}]:-${R_PANE[target]}}(으)로 이동하지 못했습니다" >/dev/null 2>&1
     exit 0
 }
 
@@ -261,7 +315,7 @@ cmd_list() {
     for i in "${ORDER[@]}"; do
         format_age $((now - R_TIME[i]))
         project_of "${R_CWD[i]}"
-        printf '%-7s %-8s %-6s %-9s %s / %s\n' "${R_PANE[i]}" "${R_STATE[i]}" "$AGE" \
+        printf '%-7s %-8s %-6s %-9s %s / %s\n' "${P_ID[${R_PANE[i]}]:-${R_PANE[i]}}" "${R_STATE[i]}" "$AGE" \
             "${P_LOC[${R_PANE[i]}]:--}" "$PROJ" "${R_NAME[i]}"
     done
 }
@@ -367,8 +421,8 @@ render() {
         local p=${R_PANE[${ORDER[SEL]}]} cap l rule=
         local -a lines=()
         printf -v rule '%*s' $((W > 30 ? W - 30 : 10)) ''
-        buf+="${E}[90m── 미리보기 ${p} ${P_LOC[$p]:-} ${rule// /─}${E}[0m${E}[K"$'\n'
-        cap=$("$PSMUX" capture-pane -p -t "$p" 2>/dev/null)
+        buf+="${E}[90m── 미리보기 ${P_LOC[$p]:-} ${P_ID[$p]:-} ${rule// /─}${E}[0m${E}[K"$'\n'
+        cap=$("$PSMUX" capture-pane -p -t "${P_TGT[$p]}" 2>/dev/null)
         mapfile -t lines <<< "$cap"
         local last=$((${#lines[@]} - 1))
         while ((last >= 0)) && [[ -z "${lines[last]//[[:space:]]/}" ]]; do ((last--)); done
@@ -394,7 +448,7 @@ render() {
 prompt_row() {
     local i=$1 pane=${R_PANE[$1]} st=${R_STATE[$1]} ans= text= rc
     if [[ -z "$TTY_SAVED" ]]; then MSG='터미널에서 실행할 때만 입력할 수 있습니다'; return; fi
-    if [[ "$st" == gone ]]; then MSG="창 ${pane}의 Claude가 끝나서 보낼 수 없습니다"; return; fi
+    if [[ "$st" == gone ]]; then MSG="창 ${P_LOC[$pane]:-$pane}의 Claude가 끝나서 보낼 수 없습니다"; return; fi
     project_of "${R_CWD[i]}"
     local where="${P_LOC[$pane]:-$pane} $PROJ / ${R_NAME[i]}"
     printf '\033[%d;1H\033[K' "$SCR_H"
@@ -421,7 +475,7 @@ prompt_row() {
     if send_prompt "$pane" "$text"; then
         MSG="→ ${P_LOC[$pane]:-$pane} 에 보냈습니다"
     else
-        MSG="창 ${pane}에 보내지 못했습니다"
+        MSG="창 ${P_LOC[$pane]:-$pane}에 보내지 못했습니다"
     fi
 }
 
@@ -448,9 +502,9 @@ handle_key() {
         ''|$'\r'|$'\n')
             ((total)) || return 0
             if ((!PSMUX_OK)); then MSG='psmux에 연결하지 못해 이동할 수 없습니다'
-            elif goto_row "${ORDER[SEL]}" "${TMUX_PANE:-}"; then
+            elif PKEY=; pane_key "${TMUX_PANE:-}"; goto_row "${ORDER[SEL]}" "$PKEY"; then
                 ((PICK)) && exit 0
-            else MSG="창 ${R_PANE[${ORDER[SEL]}]}(으)로 이동하지 못했습니다"
+            else MSG="창 ${P_LOC[${R_PANE[${ORDER[SEL]}]}]:-?}(으)로 이동하지 못했습니다"
             fi
             ;;
         q|Q|$'\003') exit 0 ;;
