@@ -30,7 +30,7 @@ PSMUX=$(command -v psmux || command -v tmux)
 SELF=${BASH_SOURCE[0]}
 
 # 창 키(서버 pid-pane 번호)로 찾는 표들. 함수마다 다시 채운다
-declare -A S_NAME P_LOC P_SESS P_TGT P_ID P_IDN P_ACT P_WIDX P_TOP P_LEFT
+declare -A S_NAME S_PARK S_JOB S_STATUS S_STATT P_LOC P_SESS P_TGT P_ID P_IDN P_ACT P_WIDX P_TOP P_LEFT
 
 # 상태별 정렬 순서·아이콘·색
 declare -A PRIO=([need]=0 [fail]=1 [done]=2 [working]=3 [idle]=4 [gone]=5)
@@ -49,18 +49,59 @@ jfield() {
     [[ $2 =~ \"$1\"[[:space:]]*:[[:space:]]*\"(([^\"\\]|\\.)*)\" ]] && V=${BASH_REMATCH[1]}
 }
 
-# 세션 id → 이름 (~/.claude/sessions/*.json)
+# JSON 숫자 필드 하나를 V에 꺼낸다
+jnum() {
+    V=
+    [[ $2 =~ \"$1\"[[:space:]]*:[[:space:]]*([0-9]+) ]] && V=${BASH_REMATCH[1]}
+}
+
+# 세션 id → 이름 (~/.claude/sessions/*.json).
+# 백그라운드로 보낸 세션: Claude Code는 새 프로세스(kind "bg", 새 세션 id, jobId)로 옮기고, 원래 창의 프로세스는
+# 그 세션을 보여 주기만 한다 (세션 파일에 parkedJobId). 이름·색은 백그라운드 쪽에서 바뀌고, 그 프로세스는
+# psmux 밖이라 hook이 상태를 기록하지 못한다. 그래서 S_PARK(원래 id → jobId)·S_JOB(jobId → 백그라운드 id)로
+# 따라가고, 백그라운드 세션의 status(busy·waiting·idle)와 statusUpdatedAt(ms)를 S_STATUS·S_STATT에 둔다
 load_sessions() {
-    S_NAME=()
-    local f
+    S_NAME=(); S_PARK=(); S_JOB=(); S_STATUS=(); S_STATT=()
+    local f sid
     for f in "$SESS_DIR"/*.json; do
         [[ -f "$f" ]] || continue
         slurp "$f"
-        jfield sessionId "$C"; local sid=$V
+        jfield sessionId "$C"; sid=$V
         [[ -n "$sid" ]] || continue
         jfield name "$C"
         S_NAME[$sid]=${V:--}
+        if [[ "$C" == *'"parkedJobId"'* ]]; then
+            jfield parkedJobId "$C"; [[ -n "$V" ]] && S_PARK[$sid]=$V
+        fi
+        jfield kind "$C"
+        if [[ "$V" == bg ]]; then
+            jfield jobId "$C"; [[ -n "$V" ]] && S_JOB[$V]=$sid
+            jfield status "$C"; S_STATUS[$sid]=$V
+            jnum statusUpdatedAt "$C"; S_STATT[$sid]=$V
+        fi
     done
+}
+
+# 백그라운드로 보낸 세션의 행 i를 맞춘다: 이름·색은 백그라운드 세션 것으로 바꾸고, 상태는 그 status로 정한다.
+# busy → 작업 중, waiting → 입력 대기, idle → 작업 중·입력 대기였으면 완료 (그 밖에는 그대로).
+# 상태가 바뀌면 상태 파일 $2에 기록한다 (세션 id는 원래 것을 둔다: 다시 앞으로 불러오면 그대로 쓰인다)
+follow_bg() {
+    local i=$1 f=$2 b=${S_JOB[${S_PARK[${R_SID[$1]}]}]-} st t
+    [[ -n "$b" ]] || return 0
+    R_NAME[i]=${S_NAME[$b]}
+    R_SID[i]=$b
+    st=${R_STATE[i]}
+    case "${S_STATUS[$b]-}" in
+        busy) st=working ;;
+        waiting) st=need ;;
+        idle) [[ "$st" == working || "$st" == need ]] && st=done ;;
+    esac
+    [[ "$st" == "${R_STATE[i]}" ]] && return 0
+    # 바뀐 시각은 status가 바뀐 시각 (없으면 지금)
+    t=${S_STATT[$b]-}
+    if [[ -n "$t" ]]; then t=$((t / 1000)); else printf -v t '%(%s)T' -1; fi
+    R_STATE[i]=$st; R_TIME[i]=$t; R_SEEN[i]=0; R_REASON[i]=
+    printf '%s\t%s\t0\t%s\t%s\t%s\t-\n' "$st" "$t" "$R_ORIG_SID" "${R_CWD[i]}" "${R_PROMPT[i]:--}" > "$f" 2>/dev/null
 }
 
 # 세션 색(/color): Claude Code는 세션 기록(~/.claude/projects/<폴더>/<세션 id>.jsonl)에
@@ -224,7 +265,7 @@ pane_key() {
 # 상태 파일을 읽어 R_* 배열에 담고, ORDER에 상태 순서(→ 오래된 순)대로 번호를 담는다.
 # $1=nopanes 이면 psmux를 부르지 않는다 (상태줄 요약용)
 load() {
-    declare -gA S_NAME P_LOC P_SESS P_TGT P_ID P_IDN P_ACT P_WIDX P_TOP P_LEFT
+    declare -gA S_NAME S_PARK S_JOB S_STATUS S_STATT P_LOC P_SESS P_TGT P_ID P_IDN P_ACT P_WIDX P_TOP P_LEFT
     load_sessions
     if [[ "${1:-}" == nopanes ]]; then PSMUX_OK=0; P_LOC=(); else load_panes; fi
     R_PANE=(); R_STATE=(); R_TIME=(); R_SEEN=(); R_SID=(); R_CWD=(); R_NAME=(); R_PROMPT=(); R_REASON=(); ORDER=()
@@ -269,6 +310,7 @@ load() {
         [[ "$t" =~ ^[0-9]+$ ]] || t=0
         R_PANE[i]=$pane; R_STATE[i]=$st; R_TIME[i]=$t; R_SEEN[i]=${seen:-0}; R_SID[i]=$sid; R_CWD[i]=$cwd
         R_PROMPT[i]=$prompt; R_REASON[i]=$reason
+        if [[ -n "$sid" && -n "${S_PARK[$sid]-}" ]]; then R_ORIG_SID=$sid; follow_bg "$i" "$f"; fi
         ORDER+=("$i")
         ((i++))
     done
