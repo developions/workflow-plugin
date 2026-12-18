@@ -551,8 +551,8 @@ render() {
     fi
 
     local help='↑↓ 선택  Enter 이동  i 입력  p 미리보기  q 종료'
-    ((PICK)) && help='↑↓ 선택  Enter 이동하고 닫기  i 입력  p 미리보기  q 닫기'
-    ((WINMODE)) && help='↑↓ 선택  Enter 이동  i 입력  p 미리보기  q 돌아가기'
+    ((PICK)) && help='↑↓ 선택  Enter 이동하고 닫기  i 입력  p 미리보기  q·Esc·Alt+m 닫기'
+    ((WINMODE)) && help='↑↓ 선택  Enter 이동  i 입력  p 미리보기  q·Esc·Alt+m 돌아가기'
     # 알림은 처음 보인 때부터 3초 동안 도움말 자리에 둔다 (2초 갱신에 바로 지워지지 않게)
     if [[ -n "$MSG" ]]; then
         [[ "$MSG" != "$MSG_SHOWN" ]] && { MSG_SHOWN=$MSG; MSG_AT=$now; }
@@ -651,7 +651,21 @@ handle_key() {
             fi
             ;;
         r|R) load; win_update; PREV_FRESH= ;;
-        $'\033') ((WINMODE)) && go_back || return 1 ;;
+        # Esc만 눌렀다 (방향키 등은 위에서 뒤 글자까지 읽어 여기 오지 않는다). 한글 입력 중에도 그대로 들어온다
+        $'\033')
+            if ((PICK)); then exit 0
+            elif ((WINMODE)); then go_back
+            else return 1
+            fi
+            ;;
+        # psmux는 popup이 떠 있는 동안 누른 Alt+m을 단축키로 쓰지 않고 Alt를 뗀 m으로 popup에 넘긴다.
+        # 그래서 popup을 연 Alt+m으로 다시 닫을 수 있다 (m은 다른 데 쓰지 않는다). window 방식에서는 돌아간다
+        m|M|$'\033m'|$'\033M')
+            if ((PICK)); then exit 0
+            elif ((WINMODE)); then go_back
+            else return 1
+            fi
+            ;;
         ''|$'\r'|$'\n')
             ((total)) || return 0
             if ((!PSMUX_OK)); then MSG='psmux에 연결하지 못해 이동할 수 없습니다'
