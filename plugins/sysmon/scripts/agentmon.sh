@@ -4,8 +4,10 @@
 # ~/.claude/agentmon/state/에 남긴 것을 읽고, 세션 이름은 ~/.claude/sessions/*.json에서 가져온다.
 #
 # 사용:
-#   agentmon.sh                 목록 화면. ↑↓(k/j) 선택, Enter 이동, p 미리보기 켜고 끄기, q 종료
-#   agentmon.sh --pick          목록에서 Enter로 이동하면 바로 끝난다 (psmux display-popup용)
+#   agentmon.sh                 목록 화면. ↑↓(k/j) 선택, Enter 이동, i 프롬프트 보내기,
+#                               p 미리보기 켜고 끄기, q 종료
+#   agentmon.sh --pick          목록에서 Enter로 이동하면 바로 끝난다. 미리보기는 꺼진 채로 시작한다
+#                               (psmux display-popup용)
 #   agentmon.sh jump <상태> [현재 pane]
 #                               need|fail|done|working|latest 상태의 창으로 이동한다. 오래된 것부터,
 #                               이미 그 상태의 창에 있으면 다음 창으로 (다시 누르면 차례로 돈다)
@@ -126,6 +128,16 @@ goto_row() {
     "$PSMUX" select-pane -t "$pane" >/dev/null 2>&1 || return 1
     mark_seen "$i"
     return 0
+}
+
+# 글을 pane에 붙여넣고 Enter를 보낸다. 이름 붙은 버퍼를 쓰고 바로 지워 사용자의 붙여넣기 버퍼는 건드리지 않는다.
+# -p(bracketed paste)로 보내 Claude Code가 한 덩어리로 받게 하고, 붙여넣기가 끝난 뒤에 Enter를 보낸다.
+send_prompt() {
+    local pane=$1 text=$2
+    "$PSMUX" set-buffer -b agentmon -- "$text" >/dev/null 2>&1 || return 1
+    "$PSMUX" paste-buffer -p -d -b agentmon -t "$pane" >/dev/null 2>&1 || return 1
+    sleep 0.15
+    "$PSMUX" send-keys -t "$pane" Enter >/dev/null 2>&1
 }
 
 # ---------------------------------------------------------------- jump·summary·list
@@ -261,12 +273,16 @@ SEL_PANE=
 OFFSET=0
 PREVIEW=1
 PICK=0
-MSG=
+MSG=           # 도움말 자리에 잠시 보일 알림
+MSG_SHOWN=
+MSG_AT=0
+SCR_H=24      # 마지막으로 그린 화면 높이 (입력 줄 위치)
 
 render() {
     local W H
     W=$(tput cols 2>/dev/null || echo 80)
     H=$(tput lines 2>/dev/null || echo 24)
+    SCR_H=$H
     local total=${#ORDER[@]} now k
     printf -v now '%(%s)T' -1
 
@@ -350,11 +366,49 @@ render() {
         done
     fi
 
-    local help='↑↓ 선택  Enter 이동  p 미리보기  q 종료'
-    ((PICK)) && help='↑↓ 선택  Enter 이동하고 닫기  p 미리보기  q 닫기'
-    [[ -n "$MSG" ]] && help=$MSG
+    local help='↑↓ 선택  Enter 이동  i 입력  p 미리보기  q 종료'
+    ((PICK)) && help='↑↓ 선택  Enter 이동하고 닫기  i 입력  p 미리보기  q 닫기'
+    # 알림은 처음 보인 때부터 3초 동안 도움말 자리에 둔다 (2초 갱신에 바로 지워지지 않게)
+    if [[ -n "$MSG" ]]; then
+        [[ "$MSG" != "$MSG_SHOWN" ]] && { MSG_SHOWN=$MSG; MSG_AT=$now; }
+        if ((now - MSG_AT < 3)); then help=$MSG; else MSG= MSG_SHOWN=; fi
+    fi
     printf '%s' "${E}[H${buf}${E}[J${E}[${H};1H${E}[90m${help}${E}[0m${E}[K"
-    MSG=
+}
+
+# 맨 아래 줄에서 프롬프트를 받아 번호 i의 세션에 보낸다. 빈 줄·Ctrl+C면 보내지 않는다
+prompt_row() {
+    local i=$1 pane=${R_PANE[$1]} st=${R_STATE[$1]} ans= text= rc
+    if [[ -z "$TTY_SAVED" ]]; then MSG='터미널에서 실행할 때만 입력할 수 있습니다'; return; fi
+    if [[ "$st" == gone ]]; then MSG="창 ${pane}의 Claude가 끝나서 보낼 수 없습니다"; return; fi
+    project_of "${R_CWD[i]}"
+    local where="${P_LOC[$pane]:-$pane} $PROJ / ${R_NAME[i]}"
+    printf '\033[%d;1H\033[K' "$SCR_H"
+    # 입력 대기 중이면 권한 확인 창일 수 있다: 보낸 글자가 선택지를 누를 수 있으니 한 번 더 묻는다
+    if [[ "$st" == need ]]; then
+        printf '\033[35m%s 은(는) 입력 대기 중입니다. 권한 확인 창이면 보낸 글이 선택지를 누를 수 있습니다. 계속할까요? y/N\033[0m' "$where"
+        IFS= read -rsn1 ans
+        [[ "$ans" == [yY] ]] || { MSG='보내지 않았습니다'; return; }
+        printf '\033[%d;1H\033[K' "$SCR_H"
+    fi
+    # 줄 편집(read -e)을 위해 터미널을 원래대로 돌리고, 커서와 줄바꿈을 켠다
+    stty "$TTY_SAVED" 2>/dev/null
+    printf '\033[?25h\033[?7h'
+    # read -e는 SIGINT trap이 있으면 Ctrl+C에도 입력을 계속 받는다. 그래서 하위 셸에서 기본 동작으로 받아
+    # Ctrl+C면 하위 셸만 끝나게 한다. 줄 편집 화면은 터미널로, 입력한 글은 fd 3으로 돌려받는다
+    trap ':' INT
+    text=$( { trap - INT; IFS= read -e -r -p "→ $where (빈 줄·Ctrl+C 취소): " t; rc=$?
+              printf '%s' "$t" >&3; exit $rc; } 3>&1 1>/dev/tty )
+    rc=$?
+    trap 'exit 0' INT
+    stty -echo -icanon min 1 time 0 2>/dev/null
+    printf '\033[?25l\033[?7l'
+    if ((rc != 0)) || [[ -z "${text//[[:space:]]/}" ]]; then MSG='보내지 않았습니다'; return; fi
+    if send_prompt "$pane" "$text"; then
+        MSG="→ ${P_LOC[$pane]:-$pane} 에 보냈습니다"
+    else
+        MSG="창 ${pane}에 보내지 못했습니다"
+    fi
 }
 
 handle_key() {
@@ -370,6 +424,12 @@ handle_key() {
         g) SEL=0 ;;
         G) SEL=$((total - 1)) ;;
         p|P) PREVIEW=$((1 - PREVIEW)) ;;
+        i|I)
+            ((total)) || return 0
+            if ((!PSMUX_OK)); then MSG='psmux에 연결하지 못해 보낼 수 없습니다'
+            else prompt_row "${ORDER[SEL]}"
+            fi
+            ;;
         r|R) load ;;
         ''|$'\r'|$'\n')
             ((total)) || return 0
@@ -430,8 +490,8 @@ case "${1:-}" in
     jump) shift; cmd_jump "$@" ;;
     summary) cmd_summary ;;
     list) cmd_list ;;
-    --pick) PICK=1; cmd_ui ;;
+    --pick) PICK=1; PREVIEW=0; cmd_ui ;;
     ''|ui) cmd_ui ;;
-    -h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    -h|--help) sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *) printf '알 수 없는 명령: %s (agentmon.sh --help)\n' "$1" >&2; exit 1 ;;
 esac
