@@ -227,8 +227,8 @@ load() {
     declare -gA S_NAME P_LOC P_SESS P_TGT P_ID P_IDN P_ACT P_WIDX P_TOP P_LEFT
     load_sessions
     if [[ "${1:-}" == nopanes ]]; then PSMUX_OK=0; P_LOC=(); else load_panes; fi
-    R_PANE=(); R_STATE=(); R_TIME=(); R_SEEN=(); R_SID=(); R_CWD=(); R_NAME=(); ORDER=()
-    local f n st t seen sid cwd pane i=0
+    R_PANE=(); R_STATE=(); R_TIME=(); R_SEEN=(); R_SID=(); R_CWD=(); R_NAME=(); R_PROMPT=(); R_REASON=(); ORDER=()
+    local f n st t seen sid cwd prompt reason pane i=0
     for f in "$STATE_DIR"/*; do
         [[ -f "$f" ]] || continue
         n=${f##*/}
@@ -249,7 +249,10 @@ load() {
             fi
         fi
         [[ "$n" =~ ^[0-9]+-[0-9]+$ ]] || continue
-        IFS=$'\t' read -r st t seen sid cwd < "$f" || continue
+        # 1.9.1 이하 hook의 기록에는 프롬프트·대기 이유 칸이 없다. 빈 값은 -로 남는다
+        IFS=$'\t' read -r st t seen sid cwd prompt reason < "$f" || continue
+        [[ "$prompt" == - ]] && prompt=
+        [[ "$reason" == - ]] && reason=
         pane=$n
         # 창이 닫혔으면 기록을 지운다
         if ((PSMUX_OK)) && [[ -z "${P_LOC[$pane]+x}" ]]; then
@@ -265,6 +268,7 @@ load() {
         fi
         [[ "$t" =~ ^[0-9]+$ ]] || t=0
         R_PANE[i]=$pane; R_STATE[i]=$st; R_TIME[i]=$t; R_SEEN[i]=${seen:-0}; R_SID[i]=$sid; R_CWD[i]=$cwd
+        R_PROMPT[i]=$prompt; R_REASON[i]=$reason
         ORDER+=("$i")
         ((i++))
     done
@@ -305,11 +309,11 @@ row_before() {
 
 # 확인함 표시: 상태와 시각이 그대로일 때만 seen=1로 다시 쓴다
 mark_seen() {
-    local i=$1 f="$STATE_DIR/${R_PANE[$1]}" st t seen sid cwd
+    local i=$1 f="$STATE_DIR/${R_PANE[$1]}" st t seen sid cwd prompt reason
     [[ "${R_SEEN[i]}" == 1 ]] && return
-    IFS=$'\t' read -r st t seen sid cwd < "$f" 2>/dev/null || return
+    IFS=$'\t' read -r st t seen sid cwd prompt reason < "$f" 2>/dev/null || return
     [[ "$st" == "${R_STATE[i]}" && "$t" == "${R_TIME[i]}" ]] || return
-    printf '%s\t%s\t1\t%s\t%s\n' "$st" "$t" "$sid" "$cwd" > "$f" 2>/dev/null
+    printf '%s\t%s\t1\t%s\t%s\t%s\t%s\n' "$st" "$t" "$sid" "$cwd" "${prompt:--}" "${reason:--}" > "$f" 2>/dev/null
     R_SEEN[i]=1
 }
 
@@ -459,6 +463,14 @@ fit() {
     printf -v F '%s%*s' "$s" $((w - DW)) ''
 }
 
+# NOTE 칸 내용 → NOTE: 입력 대기면 대기 이유, 아니면 마지막 프롬프트. NOTE_NEED=1이면 대기 이유다
+note_of() {
+    NOTE_NEED=0
+    if [[ "${R_STATE[$1]}" == need && -n "${R_REASON[$1]}" ]]; then NOTE=${R_REASON[$1]}; NOTE_NEED=1
+    else NOTE=${R_PROMPT[$1]}
+    fi
+}
+
 cmd_list() {
     load
     local i now
@@ -467,8 +479,9 @@ cmd_list() {
     for i in "${ORDER[@]}"; do
         format_age $((now - R_TIME[i]))
         project_of "${R_CWD[i]}"
-        printf '%-7s %-8s %-6s %-9s %s / %s\n' "${P_ID[${R_PANE[i]}]:-${R_PANE[i]}}" "${R_STATE[i]}" "$AGE" \
-            "${P_LOC[${R_PANE[i]}]:--}" "$PROJ" "${R_NAME[i]}"
+        note_of "$i"
+        printf '%-7s %-8s %-6s %-9s %s / %s%s\n' "${P_ID[${R_PANE[i]}]:-${R_PANE[i]}}" "${R_STATE[i]}" "$AGE" \
+            "${P_LOC[${R_PANE[i]}]:--}" "$PROJ" "${R_NAME[i]}" "${NOTE:+  — $NOTE}"
     done
 }
 
@@ -567,27 +580,38 @@ render() {
     printf -v buf '%s%*s%s%*s%s' "${E}[1magentmon${E}[0m" $pad1 '' "$counts" $pad2 '' "${E}[90m$clock${E}[0m${E}[K"
     buf+=$'\n'
 
-    # 한 행: 선택표시(1) 공백 아이콘(1) 공백 상태(w_state) 공백 경과(w_age) 공백 위치(w_win) 공백 프로젝트(w_proj) 공백 세션 이름.
-    # 머리줄도 같은 칸에 맞춘다. 맨 끝 한 칸은 비워 둔다 (마지막 칸에 쓰면 줄이 넘어가는 터미널이 있다)
-    # 프로젝트 칸은 가장 긴 프로젝트 이름에 맞춘다 (7~32칸). 세션 이름 칸이 16칸보다 좁아지면 그만큼 줄인다
-    local w_state=7 w_age=6 w_win=9 w_proj=7 line
+    # 한 행: 선택표시(1) 공백 아이콘(1) 공백 상태(w_state) 공백 경과(w_age) 공백 위치(w_win) 공백 프로젝트(w_proj)
+    # 공백 세션 이름(w_name) 공백 NOTE(나머지). 머리줄도 같은 칸에 맞춘다. 맨 끝 한 칸은 비워 둔다
+    # (마지막 칸에 쓰면 줄이 넘어가는 터미널이 있다).
+    # 프로젝트 칸은 가장 긴 프로젝트 이름에 맞춘다 (7~32칸). 세션 이름 칸은 가장 긴 이름에 맞춘다 (7~24칸).
+    # NOTE가 12칸보다 좁아지면 프로젝트 칸을 줄이고, 그래도 좁으면 NOTE를 빼고 세션 이름이 나머지를 쓴다
+    local w_state=7 w_age=6 w_win=9 w_proj=7 w_name=7 w_note line
     for i in "${ORDER[@]}"; do
         project_of "${R_CWD[i]}"; disp_width "$PROJ"
         ((DW > w_proj)) && w_proj=$DW
+        disp_width "${R_NAME[i]}"
+        ((DW > w_name)) && w_name=$DW
     done
     ((w_proj > 32)) && w_proj=32
-    local spare=$((W - 4 - w_state - 1 - w_age - 1 - w_win - 1 - 1 - 16 - 1))
+    ((w_name > 24)) && w_name=24
+    local fixed=$((4 + w_state + 1 + w_age + 1 + w_win + 1))
+    local spare=$((W - fixed - 1 - w_name - 1 - 12 - 1))
     ((w_proj > spare)) && w_proj=$spare
     ((w_proj < 7)) && w_proj=7
-    local w_name=$((W - 4 - w_state - 1 - w_age - 1 - w_win - 1 - w_proj - 1 - 1))
-    ((w_name < 8)) && w_name=8
+    w_note=$((W - fixed - w_proj - 1 - w_name - 1 - 1))
+    if ((w_note < 12)); then
+        w_note=0
+        w_name=$((W - fixed - w_proj - 1 - 1))
+        ((w_name < 8)) && w_name=8
+    fi
     printf -v line '    %-*s %-*s %-*s %-*s %s' $w_state STATE $w_age AGE $w_win WINDOW $w_proj PROJECT SESSION
+    ((w_note)) && printf -v line '%s%*s NOTE' "$line" $((w_name - 7)) ''
     buf+="${E}[90m$line${E}[0m${E}[K"$'\n'
 
     if ((total == 0)); then
         buf+="${E}[K"$'\n'"  기록된 세션이 없습니다. psmux 창에서 Claude Code를 실행하면 여기에 나타납니다.${E}[K"$'\n'
     fi
-    local row end=$((OFFSET + list_h)) sel ptr style proj name loc stw bg
+    local row end=$((OFFSET + list_h)) sel ptr style proj name loc stw bg pad
     ((end > total)) && end=$total
     for ((row = OFFSET; row < end; row++)); do
         i=${ORDER[row]}
@@ -602,6 +626,20 @@ render() {
         bg=${NAME_BG[${S_COLOR[${R_SID[i]}]:--}]-}
         if [[ -n "$bg" ]]; then name="${E}[27;${bg}m${nm}${E}[0m"
         else name="${nm}${E}[0m"
+        fi
+        # NOTE: 이름 칸의 남은 자리를 채우고 붙인다. 대기 이유는 입력 대기 색, 프롬프트는 흐리게.
+        # 긴 프롬프트는 clip으로 몇 번 만에 자른다 (fit은 한 글자씩 줄여 길면 느리다)
+        if ((w_note)); then
+            note_of "$i"
+            if [[ -n "$NOTE" ]]; then
+                disp_width "$nm"
+                printf -v pad '%*s' $((w_name - DW + 1)) ''
+                clip "$NOTE" "$w_note"
+                [[ "$F" != "$NOTE" ]] && { clip "$F" $((w_note - 1)); F+='…'; }
+                if ((NOTE_NEED)); then name+="${pad}${E}[${COLOR[need]}m${F}${E}[0m"
+                else name+="${pad}${E}[90m${F}${E}[0m"
+                fi
+            fi
         fi
         # 확인하지 않은 입력 대기·실패·완료는 굵게
         style=
