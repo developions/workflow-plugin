@@ -12,7 +12,7 @@
 #                               직전 window로 돌아가고, Enter로 이동한 뒤에도 떠 있다. 보이지 않는 동안에는
 #                               10초에 한 번만 갱신한다. 미리보기는 꺼진 채로 시작한다. 끝내려면 Ctrl+C
 #   agentmon.sh jump <상태> [현재 pane id] [현재 세션 이름]
-#                               need|fail|done|working|latest 상태의 창으로 이동한다. 오래된 것부터,
+#                               need|fail|done|working|latest 상태의 창으로 이동한다. 목록 순서(화면 위치)대로,
 #                               이미 그 상태의 창에 있으면 다음 창으로 (다시 누르면 차례로 돈다)
 #   agentmon.sh enter <대상> [위치]
 #                               잠깐 기다렸다가 대상 창(main2:1.%2)에 Enter를 보낸다 (popup에서 보낸 프롬프트용)
@@ -32,7 +32,7 @@ PSMUX=$(command -v psmux || command -v tmux)
 SELF=${BASH_SOURCE[0]}
 
 # 창 키(서버 pid-pane 번호)로 찾는 표들. 함수마다 다시 채운다
-declare -A S_NAME P_LOC P_SESS P_TGT P_ID P_IDN P_ACT
+declare -A S_NAME P_LOC P_SESS P_TGT P_ID P_IDN P_ACT P_WIDX P_TOP P_LEFT
 
 # 상태별 정렬 순서·아이콘·색
 declare -A PRIO=([need]=0 [fail]=1 [done]=2 [working]=3 [idle]=4 [gone]=5)
@@ -77,7 +77,7 @@ server_of_env() {
     fi
 }
 
-PANES_FMT='#{pid}|#{pane_id}|#{session_name}|#{window_index}|#{window_active}'
+PANES_FMT='#{pid}|#{pane_id}|#{session_name}|#{window_index}|#{pane_top}|#{pane_left}|#{window_active}'
 PRE_FD=        # prefetch_panes가 연 읽기 fd와 그 프로세스
 PRE_PID=
 
@@ -91,10 +91,10 @@ prefetch_panes() {
 
 # psmux 창 목록: 키 → 위치(main:1)·세션 이름·대상(main:1.%2)·pane id·그 window가 세션에서 보이는 중인지(1/0)
 load_panes() {
-    P_LOC=(); P_SESS=(); P_TGT=(); P_ID=(); P_IDN=(); P_ACT=()
+    P_LOC=(); P_SESS=(); P_TGT=(); P_ID=(); P_IDN=(); P_ACT=(); P_WIDX=(); P_TOP=(); P_LEFT=()
     PSMUX_OK=0
     [[ -n "$PSMUX" ]] || return
-    local out= pid id sess idx act key rc
+    local out= pid id sess idx top left act key rc
     if [[ -n "$PRE_FD" ]]; then
         IFS= read -r -d '' -u "$PRE_FD" out
         exec {PRE_FD}<&-
@@ -106,11 +106,13 @@ load_panes() {
         out=$("$PSMUX" list-panes -a -F "$PANES_FMT" 2>/dev/null) || return
     fi
     PSMUX_OK=1
-    while IFS='|' read -r pid id sess idx act; do
+    while IFS='|' read -r pid id sess idx top left act; do
         act=${act%$'\r'}
         [[ "$pid" =~ ^[0-9]+$ && "$id" =~ ^%[0-9]+$ ]] || continue
         key="$pid-${id#%}"
         P_LOC[$key]="$sess:$idx"; P_SESS[$key]=$sess; P_TGT[$key]="$sess:$idx.$id"; P_ID[$key]=$id; P_ACT[$key]=$act
+        # 정렬용 위치: 창 번호, pane의 위쪽 줄·왼쪽 칸
+        P_WIDX[$key]=${idx:-0} P_TOP[$key]=${top:-0} P_LEFT[$key]=${left:-0}
         P_IDN[$id]=$(( ${P_IDN[$id]:-0} + 1 ))
     done <<< "$out"
 }
@@ -138,7 +140,7 @@ pane_key() {
 # 상태 파일을 읽어 R_* 배열에 담고, ORDER에 상태 순서(→ 오래된 순)대로 번호를 담는다.
 # $1=nopanes 이면 psmux를 부르지 않는다 (상태줄 요약용)
 load() {
-    declare -gA S_NAME P_LOC P_SESS P_TGT P_ID P_IDN P_ACT
+    declare -gA S_NAME P_LOC P_SESS P_TGT P_ID P_IDN P_ACT P_WIDX P_TOP P_LEFT
     load_sessions
     if [[ "${1:-}" == nopanes ]]; then PSMUX_OK=0; P_LOC=(); else load_panes; fi
     R_PANE=(); R_STATE=(); R_TIME=(); R_SEEN=(); R_SID=(); R_CWD=(); R_NAME=(); ORDER=()
@@ -182,18 +184,38 @@ load() {
         ORDER+=("$i")
         ((i++))
     done
-    # 상태 순서 → 오래된 순으로 정렬한다. 세션이 몇 개뿐이라 삽입 정렬로 충분하고, sort를 부르면 100ms쯤 든다
-    local a j x b px pb
+    # 상태 순서 → 화면 위치 순으로 정렬한다 (row_before). 세션이 몇 개뿐이라 삽입 정렬로 충분하고,
+    # sort를 부르면 100ms쯤 든다
+    local a j x
     for ((a = 1; a < i; a++)); do
-        x=${ORDER[a]}; px=${PRIO[${R_STATE[x]}]}
+        x=${ORDER[a]}
         for ((j = a - 1; j >= 0; j--)); do
-            b=${ORDER[j]}; pb=${PRIO[${R_STATE[b]}]}
-            ((pb > px || (pb == px && R_TIME[b] > R_TIME[x]))) || break
-            ORDER[j + 1]=$b
+            row_before "$x" "${ORDER[j]}" || break
+            ORDER[j + 1]=${ORDER[j]}
         done
         ORDER[j + 1]=$x
     done
     return 0
+}
+
+# 행 번호 $1이 $2보다 앞이면 0. 상태 순서(입력 대기 → 실패 → 완료 → 작업 중 → 대기 → 종료됨)가 먼저이고,
+# 같은 상태 안에서는 화면에 놓인 순서: 세션 이름 → 창 번호 → 위에서 아래(pane_top) → 왼쪽에서 오른쪽(pane_left).
+# psmux 창 목록이 없으면(상태줄 요약) 바뀐 시각이 오래된 것부터
+row_before() {
+    local x=$1 y=$2 kx=${R_PANE[$1]} ky=${R_PANE[$2]}
+    local px=${PRIO[${R_STATE[x]}]} py=${PRIO[${R_STATE[y]}]}
+    ((px != py)) && { ((px < py)); return; }
+    if [[ -n "${P_SESS[$kx]+x}" && -n "${P_SESS[$ky]+x}" ]]; then
+        local sx=${P_SESS[$kx]} sy=${P_SESS[$ky]}
+        [[ "$sx" != "$sy" ]] && { [[ "$sx" < "$sy" ]]; return; }
+        local vx=${P_WIDX[$kx]} vy=${P_WIDX[$ky]}
+        ((vx != vy)) && { ((vx < vy)); return; }
+        vx=${P_TOP[$kx]} vy=${P_TOP[$ky]}
+        ((vx != vy)) && { ((vx < vy)); return; }
+        vx=${P_LEFT[$kx]} vy=${P_LEFT[$ky]}
+        ((vx != vy)) && { ((vx < vy)); return; }
+    fi
+    ((R_TIME[x] < R_TIME[y]))
 }
 
 # 확인함 표시: 상태와 시각이 그대로일 때만 seen=1로 다시 쓴다
