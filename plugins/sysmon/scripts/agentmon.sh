@@ -8,7 +8,7 @@
 #                               Ctrl+X 세션 끝내기(창 닫기), Tab 미리보기 켜고 끄기, q 종료
 #   agentmon.sh --pick          목록에서 Enter로 이동하면 바로 끝난다. 미리보기는 꺼진 채로 시작한다
 #                               (psmux display-popup용)
-#   agentmon.sh --window        agentmon 전용 window에 띄워 두는 방식 (psmux Alt+m 단축키용). q·Esc는 끝내지 않고
+#   agentmon.sh --window        agentmon 전용 window에 띄워 두는 방식 (psmux Alt+` 단축키용). q·Esc는 끝내지 않고
 #                               직전 window로 돌아가고, Enter로 이동한 뒤에도 떠 있다. 보이지 않는 동안에는
 #                               10초에 한 번만 갱신한다. 미리보기는 꺼진 채로 시작한다. 끝내려면 Ctrl+C
 #   agentmon.sh jump <상태> [현재 pane id] [현재 세션 이름]
@@ -586,8 +586,8 @@ render() {
     fi
 
     local help='↑↓ 선택  Enter 이동  i 입력  ^X 끝내기  Tab 미리보기  q 종료'
-    ((PICK)) && help='↑↓ 선택  Enter 이동하고 닫기  i 입력  ^X 끝내기  Tab 미리보기  Esc·Alt+m 닫기'
-    ((WINMODE)) && help='↑↓ 선택  Enter 이동  i 입력  ^X 끝내기  Tab 미리보기  q·Esc·Alt+m 돌아가기'
+    ((PICK)) && help='↑↓ 선택  Enter 이동하고 닫기  i 입력  ^X 끝내기  Tab 미리보기  Esc·Alt+` 닫기'
+    ((WINMODE)) && help='↑↓ 선택  Enter 이동  i 입력  ^X 끝내기  Tab 미리보기  q·Esc·Alt+` 돌아가기'
     # 알림은 처음 보인 때부터 3초 동안 도움말 자리에 둔다 (2초 갱신에 바로 지워지지 않게)
     if [[ -n "$MSG" ]]; then
         [[ "$MSG" != "$MSG_SHOWN" ]] && { MSG_SHOWN=$MSG; MSG_AT=$now; }
@@ -732,9 +732,10 @@ handle_key() {
             else return 1
             fi
             ;;
-        # psmux는 popup이 떠 있는 동안 누른 Alt+m을 단축키로 쓰지 않고 Alt를 뗀 m으로 popup에 넘긴다.
-        # 그래서 popup을 연 Alt+m으로 다시 닫을 수 있다 (m은 다른 데 쓰지 않는다). window 방식에서는 돌아간다
-        m|M|$'\033m'|$'\033M')
+        # psmux는 popup이 떠 있는 동안 누른 Alt+`을 단축키로 쓰지 않고 Alt를 뗀 `으로 popup에 넘긴다.
+        # 그래서 popup을 연 Alt+`으로 다시 닫을 수 있다 (`은 다른 데 쓰지 않고, 한글 입력 중에도 그대로 들어온다).
+        # window 방식에서는 돌아간다
+        '`'|$'\033`')
             if ((PICK)); then exit 0
             elif ((WINMODE)); then go_back
             else return 1
@@ -749,7 +750,7 @@ handle_key() {
             else MSG="창 ${P_LOC[${R_PANE[${ORDER[SEL]}]}]:-?}(으)로 이동하지 못했습니다"
             fi
             ;;
-        # q: 목록 화면은 끝내고 --window는 돌아간다. popup(--pick)은 Esc·Alt+m으로만 닫는다 (한글 입력 중 ㅂ과 헷갈리지 않게)
+        # q: 목록 화면은 끝내고 --window는 돌아간다. popup(--pick)은 Esc·Alt+`으로만 닫는다 (한글 입력 중 ㅂ과 헷갈리지 않게)
         q|Q)
             if ((PICK)); then return 1
             elif ((WINMODE)); then go_back
@@ -803,7 +804,7 @@ cmd_ui() {
             if IFS= read -rsn1 -t "$wait_s" key; then
                 if ((HIDDEN)); then
                     # 가려진 동안의 목록은 오래됐다: 키가 왔으면 다시 보이는 것이니 먼저 새로 읽는다.
-                    # (Alt+m 단축키가 이 window를 고르면서 r을 보낸다)
+                    # (Alt+` 단축키가 이 window를 고르면서 r을 보낸다)
                     HIDDEN=0
                     load; win_update; HIDDEN=0; PREV_FRESH=
                     printf -v last '%(%s)T' -1
