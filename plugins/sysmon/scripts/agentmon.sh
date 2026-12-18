@@ -573,7 +573,7 @@ render() {
     fi
 
     local help='↑↓ 선택  Enter 이동  i 입력  ^X 끝내기  Tab 미리보기  q 종료'
-    ((PICK)) && help='↑↓ 선택  Enter 이동하고 닫기  i 입력  ^X 끝내기  Tab 미리보기  q·Esc·Alt+m 닫기'
+    ((PICK)) && help='↑↓ 선택  Enter 이동하고 닫기  i 입력  ^X 끝내기  Tab 미리보기  Esc·Alt+m 닫기'
     ((WINMODE)) && help='↑↓ 선택  Enter 이동  i 입력  ^X 끝내기  Tab 미리보기  q·Esc·Alt+m 돌아가기'
     # 알림은 처음 보인 때부터 3초 동안 도움말 자리에 둔다 (2초 갱신에 바로 지워지지 않게)
     if [[ -n "$MSG" ]]; then
@@ -736,7 +736,13 @@ handle_key() {
             else MSG="창 ${P_LOC[${R_PANE[${ORDER[SEL]}]}]:-?}(으)로 이동하지 못했습니다"
             fi
             ;;
-        q|Q) if ((WINMODE)); then go_back; else exit 0; fi ;;
+        # q: 목록 화면은 끝내고 --window는 돌아간다. popup(--pick)은 Esc·Alt+m으로만 닫는다 (한글 입력 중 ㅂ과 헷갈리지 않게)
+        q|Q)
+            if ((PICK)); then return 1
+            elif ((WINMODE)); then go_back
+            else exit 0
+            fi
+            ;;
         $'\003') exit 0 ;;
         *) return 1 ;;
     esac
