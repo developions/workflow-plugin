@@ -569,7 +569,16 @@ render() {
 
     # 한 행: 선택표시(1) 공백 아이콘(1) 공백 상태(w_state) 공백 경과(w_age) 공백 위치(w_win) 공백 프로젝트(w_proj) 공백 세션 이름.
     # 머리줄도 같은 칸에 맞춘다. 맨 끝 한 칸은 비워 둔다 (마지막 칸에 쓰면 줄이 넘어가는 터미널이 있다)
-    local w_state=7 w_age=6 w_win=9 w_proj=16 line
+    # 프로젝트 칸은 가장 긴 프로젝트 이름에 맞춘다 (7~32칸). 세션 이름 칸이 16칸보다 좁아지면 그만큼 줄인다
+    local w_state=7 w_age=6 w_win=9 w_proj=7 line
+    for i in "${ORDER[@]}"; do
+        project_of "${R_CWD[i]}"; disp_width "$PROJ"
+        ((DW > w_proj)) && w_proj=$DW
+    done
+    ((w_proj > 32)) && w_proj=32
+    local spare=$((W - 4 - w_state - 1 - w_age - 1 - w_win - 1 - 1 - 16 - 1))
+    ((w_proj > spare)) && w_proj=$spare
+    ((w_proj < 7)) && w_proj=7
     local w_name=$((W - 4 - w_state - 1 - w_age - 1 - w_win - 1 - w_proj - 1 - 1))
     ((w_name < 8)) && w_name=8
     printf -v line '    %-*s %-*s %-*s %-*s %s' $w_state STATE $w_age AGE $w_win WINDOW $w_proj PROJECT SESSION
@@ -587,11 +596,12 @@ render() {
         loc=${P_LOC[${R_PANE[i]}]:--}
         project_of "${R_CWD[i]}"; fit "$PROJ" "$w_proj"; proj=$F
         fit "${R_NAME[i]}" "$w_name"; name=$F
-        # /color로 정한 세션 색을 이름 배경으로 (선택 행의 반전은 이름 칸에서 잠시 끈다)
+        # 이름 칸은 글자까지만 칠한다: 뒤 채움 공백은 선택 반전·색 없이 둔다
+        local nm=${name%"${name##*[! ]}"}
+        # /color로 정한 세션 색을 이름 배경으로 (선택 행의 반전은 이름 칸에서 끈다)
         bg=${NAME_BG[${S_COLOR[${R_SID[i]}]:--}]-}
-        if [[ -n "$bg" ]]; then
-            local nm=${name%"${name##*[! ]}"}
-            name="${E}[27;${bg}m${nm}${E}[0m${sel}${style}${name:${#nm}}"
+        if [[ -n "$bg" ]]; then name="${E}[27;${bg}m${nm}${E}[0m"
+        else name="${nm}${E}[0m"
         fi
         # 확인하지 않은 입력 대기·실패·완료는 굵게
         style=
