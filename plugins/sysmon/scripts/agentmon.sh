@@ -5,7 +5,7 @@
 #
 # 사용:
 #   agentmon.sh                 목록 화면. ↑↓(k/j) 선택, Enter 이동, i 프롬프트 보내기,
-#                               p 미리보기 켜고 끄기, q 종료
+#                               Ctrl+X 세션 끝내기(창 닫기), p 미리보기 켜고 끄기, q 종료
 #   agentmon.sh --pick          목록에서 Enter로 이동하면 바로 끝난다. 미리보기는 꺼진 채로 시작한다
 #                               (psmux display-popup용)
 #   agentmon.sh --window        agentmon 전용 window에 띄워 두는 방식 (psmux Alt+m 단축키용). q·Esc는 끝내지 않고
@@ -572,9 +572,9 @@ render() {
         done
     fi
 
-    local help='↑↓ 선택  Enter 이동  i 입력  p 미리보기  q 종료'
-    ((PICK)) && help='↑↓ 선택  Enter 이동하고 닫기  i 입력  p 미리보기  q·Esc·Alt+m 닫기'
-    ((WINMODE)) && help='↑↓ 선택  Enter 이동  i 입력  p 미리보기  q·Esc·Alt+m 돌아가기'
+    local help='↑↓ 선택  Enter 이동  i 입력  ^X 끝내기  p 미리보기  q 종료'
+    ((PICK)) && help='↑↓ 선택  Enter 이동하고 닫기  i 입력  ^X 끝내기  p 미리보기  q·Esc·Alt+m 닫기'
+    ((WINMODE)) && help='↑↓ 선택  Enter 이동  i 입력  ^X 끝내기  p 미리보기  q·Esc·Alt+m 돌아가기'
     # 알림은 처음 보인 때부터 3초 동안 도움말 자리에 둔다 (2초 갱신에 바로 지워지지 않게)
     if [[ -n "$MSG" ]]; then
         [[ "$MSG" != "$MSG_SHOWN" ]] && { MSG_SHOWN=$MSG; MSG_AT=$now; }
@@ -595,6 +595,36 @@ fetch_preview() {
 }
 
 # 맨 아래 줄에서 프롬프트를 받아 번호 i의 세션에 보낸다. 빈 줄·Ctrl+C면 보내지 않는다
+kill_row() {
+    local i=$1 key=${R_PANE[$1]} ans= k n_win=0 n_sess=0 warn=
+    local tgt=${P_TGT[$key]-} sess=${P_SESS[$key]-} loc=${P_LOC[$key]-}
+    if ((!IS_TTY)); then MSG='터미널에서 실행할 때만 끝낼 수 있습니다'; return; fi
+    [[ -n "$tgt" ]] || { MSG='그 창을 찾지 못했습니다'; return; }
+    if [[ -n "$SELF_KEY" && "$key" == "$SELF_KEY" ]]; then MSG='agentmon이 떠 있는 창은 끝낼 수 없습니다'; return; fi
+    # 그 window·세션에 남는 pane이 없으면 window·psmux 세션도 함께 닫힌다
+    for k in "${!P_SESS[@]}"; do
+        [[ "${P_SESS[$k]}" == "$sess" ]] || continue
+        ((n_sess++))
+        [[ "${P_LOC[$k]}" == "$loc" ]] && ((n_win++))
+    done
+    if ((n_sess <= 1)); then warn=" psmux 세션 $sess 의 마지막 창이라 세션도 끝납니다."
+    elif ((n_win <= 1)); then warn=" window $loc 의 마지막 창이라 window도 닫힙니다."
+    fi
+    project_of "${R_CWD[i]}"
+    printf '\033[%d;1H\033[K\033[31m%s %s / %s 세션을 끝내고 창(%s)을 닫을까요? 하던 작업은 멈추고 되돌릴 수 없습니다.%s y/N\033[0m' \
+        "$SCR_H" "$loc" "$PROJ" "${R_NAME[i]}" "${P_ID[$key]}" "$warn"
+    IFS= read -rsn1 ans
+    [[ "$ans" == [yY] ]] || { MSG='끝내지 않았습니다'; return; }
+    if "$PSMUX" kill-pane -t "$tgt" >/dev/null 2>&1; then
+        MSG="$loc ${R_NAME[i]} 세션을 끝냈습니다"
+        rm -f "$STATE_DIR/$key" 2>/dev/null
+        load
+        PREV_FRESH=
+    else
+        MSG="창 $loc 을(를) 닫지 못했습니다"
+    fi
+}
+
 prompt_row() {
     local i=$1 pane=${R_PANE[$1]} st=${R_STATE[$1]} ans= text= rc
     if ((!IS_TTY)); then MSG='터미널에서 실행할 때만 입력할 수 있습니다'; return; fi
@@ -666,6 +696,13 @@ handle_key() {
         g) SEL=0 ;;
         G) SEL=$((total - 1)) ;;
         p|P) PREVIEW=$((1 - PREVIEW)) ;;
+        # Ctrl+X: 고른 세션을 끝낸다 (y/N 확인 뒤 그 pane을 닫는다)
+        $'\030')
+            ((total)) || return 0
+            if ((!PSMUX_OK)); then MSG='psmux에 연결하지 못해 끝낼 수 없습니다'
+            else kill_row "${ORDER[SEL]}"
+            fi
+            ;;
         i|I)
             ((total)) || return 0
             if ((!PSMUX_OK)); then MSG='psmux에 연결하지 못해 보낼 수 없습니다'
