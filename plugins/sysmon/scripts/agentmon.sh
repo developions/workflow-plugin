@@ -528,14 +528,26 @@ render() {
         [[ "$PREV_FRESH" == "$p" ]] || PREV_PENDING=1
         cap=${PREV_CACHE[$p]-}
         mapfile -t lines <<< "$cap"
-        local last=$((${#lines[@]} - 1))
-        while ((last >= 0)) && [[ -z "${lines[last]//[[:space:]]/}" ]]; do ((last--)); done
-        local from=$((last - prev_h + 1))
-        ((from < 0)) && from=0
-        # 원래 창이 더 넓으면 줄이 화면 폭을 넘으므로 자른다 (끝 공백은 먼저 지운다)
-        for ((k = from; k <= last; k++)); do
+        # Claude Code 화면은 위에 로고, 맨 아래에 입력창이 있고 그 사이가 수십 줄 비어 있을 때가 많다.
+        # 그대로 옮기면 미리보기가 위아래로 갈라져 보이므로, 이어진 빈 줄은 한 줄로 줄이고 맨 위·맨 아래 빈 줄은 뺀다.
+        # 아래에서부터 prev_h줄을 모은 뒤 차례대로 그린다 (끝 공백은 먼저 지운다)
+        local -a keep=()
+        local n=0 blank=1
+        for ((k = ${#lines[@]} - 1; k >= 0 && n < prev_h; k--)); do
             l=${lines[k]%$'\r'}
             l=${l%"${l##*[! ]}"}
+            if [[ -z "$l" ]]; then
+                ((blank)) && continue
+                blank=1
+            else
+                blank=0
+            fi
+            keep[n++]=$l
+        done
+        ((n > 0)) && [[ -z "${keep[n - 1]}" ]] && ((n--))
+        # 원래 창이 더 넓으면 줄이 화면 폭을 넘으므로 자른다
+        for ((k = n - 1; k >= 0; k--)); do
+            l=${keep[k]}
             ((${#l} * 2 >= W)) && { clip "$l" $((W - 1)); l=$F; }
             buf+="${E}[2m${l}${E}[0m${E}[K"$'\n'
         done
