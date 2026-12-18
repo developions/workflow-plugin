@@ -74,13 +74,34 @@ server_of_env() {
     fi
 }
 
+PANES_FMT='#{pid}|#{pane_id}|#{session_name}|#{window_index}'
+PRE_FD=        # prefetch_panes가 연 읽기 fd와 그 프로세스
+PRE_PID=
+
+# 창 목록을 백그라운드로 미리 요청한다. psmux 실행 한 번이 90ms쯤 걸리므로 그동안 다른 준비(stty,
+# 세션 파일 읽기)를 한다. 바로 다음 load_panes가 이 결과를 받아 쓴다
+prefetch_panes() {
+    [[ -n "$PSMUX" ]] || return
+    exec {PRE_FD}< <("$PSMUX" list-panes -a -F "$PANES_FMT" 2>/dev/null)
+    PRE_PID=$!
+}
+
 # psmux 창 목록: 키 → 위치(main:1)·세션 이름·대상(main:1.%2)·pane id
 load_panes() {
     P_LOC=(); P_SESS=(); P_TGT=(); P_ID=(); P_IDN=()
     PSMUX_OK=0
     [[ -n "$PSMUX" ]] || return
-    local out pid id sess idx key
-    out=$("$PSMUX" list-panes -a -F '#{pid}|#{pane_id}|#{session_name}|#{window_index}' 2>/dev/null) || return
+    local out= pid id sess idx key rc
+    if [[ -n "$PRE_FD" ]]; then
+        IFS= read -r -d '' -u "$PRE_FD" out
+        exec {PRE_FD}<&-
+        wait "$PRE_PID" 2>/dev/null; rc=$?
+        PRE_FD= PRE_PID=
+        # 127: bash가 그 프로세스를 이미 거둬 종료값을 모른다 → 출력이 있으면 성공으로 본다
+        ((rc == 0)) || { ((rc == 127)) && [[ -n "$out" ]]; } || return
+    else
+        out=$("$PSMUX" list-panes -a -F "$PANES_FMT" 2>/dev/null) || return
+    fi
     PSMUX_OK=1
     while IFS='|' read -r pid id sess idx; do
         idx=${idx%$'\r'}
@@ -118,7 +139,7 @@ load() {
     load_sessions
     if [[ "${1:-}" == nopanes ]]; then PSMUX_OK=0; P_LOC=(); else load_panes; fi
     R_PANE=(); R_STATE=(); R_TIME=(); R_SEEN=(); R_SID=(); R_CWD=(); R_NAME=(); ORDER=()
-    local f n st t seen sid cwd pane i=0 keys=
+    local f n st t seen sid cwd pane i=0
     for f in "$STATE_DIR"/*; do
         [[ -f "$f" ]] || continue
         n=${f##*/}
@@ -153,13 +174,23 @@ load() {
         else
             R_NAME[i]=${S_NAME[$sid]}
         fi
+        [[ "$t" =~ ^[0-9]+$ ]] || t=0
         R_PANE[i]=$pane; R_STATE[i]=$st; R_TIME[i]=$t; R_SEEN[i]=${seen:-0}; R_SID[i]=$sid; R_CWD[i]=$cwd
-        keys+="${PRIO[$st]} $t $i"$'\n'
+        ORDER+=("$i")
         ((i++))
     done
-    ((i)) || return 0
-    local p tt idx
-    while read -r p tt idx; do ORDER+=("$idx"); done < <(printf '%s' "$keys" | sort -n -k1,1 -k2,2)
+    # 상태 순서 → 오래된 순으로 정렬한다. 세션이 몇 개뿐이라 삽입 정렬로 충분하고, sort를 부르면 100ms쯤 든다
+    local a j x b px pb
+    for ((a = 1; a < i; a++)); do
+        x=${ORDER[a]}; px=${PRIO[${R_STATE[x]}]}
+        for ((j = a - 1; j >= 0; j--)); do
+            b=${ORDER[j]}; pb=${PRIO[${R_STATE[b]}]}
+            ((pb > px || (pb == px && R_TIME[b] > R_TIME[x]))) || break
+            ORDER[j + 1]=$b
+        done
+        ORDER[j + 1]=$x
+    done
+    return 0
 }
 
 # 확인함 표시: 상태와 시각이 그대로일 때만 seen=1로 다시 쓴다
@@ -236,12 +267,13 @@ cmd_jump() {
     pane_key "$cur_id" "$cur_sess" && cur=$PKEY
     local cand=() i
     if [[ "$want" == latest ]]; then
-        local keys= t idx
+        # 지금 창을 뺀 것 가운데 가장 최근에 바뀐 하나
+        local best=
         for i in "${ORDER[@]}"; do
-            [[ "${R_STATE[i]}" != gone && "${R_PANE[i]}" != "$cur" ]] && keys+="${R_TIME[i]} $i"$'\n'
+            [[ "${R_STATE[i]}" != gone && "${R_PANE[i]}" != "$cur" ]] || continue
+            [[ -z "$best" ]] || ((R_TIME[i] > R_TIME[best])) && best=$i
         done
-        while read -r t idx; do [[ -n "$idx" ]] && cand+=("$idx"); done < <(printf '%s' "$keys" | sort -rn -k1,1)
-        cand=("${cand[@]:0:1}")
+        [[ -n "$best" ]] && cand=("$best")
     else
         for i in "${ORDER[@]}"; do [[ "${R_STATE[i]}" == "$want" ]] && cand+=("$i"); done
     fi
@@ -379,6 +411,11 @@ MSG_AT=0
 SCR_H=24       # 화면 높이·폭 (입력 줄 위치에도 쓴다)
 SCR_W=80
 SIZE_DIRTY=1   # 1이면 다음에 그릴 때 화면 크기를 다시 읽는다 (처음, 창 크기가 바뀌었을 때)
+IS_TTY=0       # 터미널에서 실행 중이면 1 (키 입력을 받는다)
+declare -A PREV_CACHE   # 미리보기: 창 키 → 마지막으로 받은 화면
+PREV_FRESH=    # 이번 선택·갱신 주기에 화면을 새로 받은 창 키
+PREV_PENDING=0 # 1이면 선택한 창의 화면을 아직 새로 받지 않았다 (키 입력이 멈추면 받는다)
+PREV_ON=0      # 미리보기가 화면에 보이면 1
 
 # 화면 크기를 SCR_H·SCR_W에 읽는다. 외부 명령이라 한 번에 50ms쯤 걸리므로 그릴 때마다 부르지 않고,
 # 처음과 SIGWINCH(창 크기 바뀜) 뒤에만 부른다
@@ -468,6 +505,7 @@ render() {
     done
 
     # 미리보기: 선택한 창의 마지막 줄들
+    PREV_ON=0 PREV_PENDING=0
     if ((prev_h && total)); then
         local p=${R_PANE[${ORDER[SEL]}]} cap l rule= label
         local -a lines=()
@@ -476,7 +514,11 @@ render() {
         disp_width "$label"
         printf -v rule '%*s' $((W - 1 - 2 - DW > 0 ? W - 1 - 2 - DW : 1)) ''
         buf+="${E}[90m──${label}${rule// /─}${E}[0m${E}[K"$'\n'
-        cap=$("$PSMUX" capture-pane -p -t "${P_TGT[$p]}" 2>/dev/null)
+        # 여기서 화면을 받으면(psmux 실행 한 번에 100ms쯤) 선택을 옮길 때마다 그만큼 늦어진다. 받아 둔 것이
+        # 있으면 그것을 그리고, 새 화면은 키 입력이 멈춘 뒤 fetch_preview가 받아 다시 그린다
+        PREV_ON=1
+        [[ "$PREV_FRESH" == "$p" ]] || PREV_PENDING=1
+        cap=${PREV_CACHE[$p]-}
         mapfile -t lines <<< "$cap"
         local last=$((${#lines[@]} - 1))
         while ((last >= 0)) && [[ -z "${lines[last]//[[:space:]]/}" ]]; do ((last--)); done
@@ -501,10 +543,21 @@ render() {
     printf '%s' "${E}[H${buf}${E}[J${E}[${H};1H${E}[90m${help}${E}[0m${E}[K"
 }
 
+# 선택한 창의 화면을 받아 PREV_CACHE에 둔다 (미리보기가 보일 때만)
+fetch_preview() {
+    PREV_PENDING=0
+    ((PREV_ON && PSMUX_OK)) || return 1
+    # SEL_PANE은 render가 맞춰 둔 선택한 창의 키다 (load 직후에는 SEL 번호가 다른 창을 가리킬 수 있다)
+    local p=$SEL_PANE
+    [[ -n "$p" && -n "${P_TGT[$p]-}" ]] || return 1
+    PREV_CACHE[$p]=$("$PSMUX" capture-pane -p -t "${P_TGT[$p]}" 2>/dev/null)
+    PREV_FRESH=$p
+}
+
 # 맨 아래 줄에서 프롬프트를 받아 번호 i의 세션에 보낸다. 빈 줄·Ctrl+C면 보내지 않는다
 prompt_row() {
     local i=$1 pane=${R_PANE[$1]} st=${R_STATE[$1]} ans= text= rc
-    if [[ -z "$TTY_SAVED" ]]; then MSG='터미널에서 실행할 때만 입력할 수 있습니다'; return; fi
+    if ((!IS_TTY)); then MSG='터미널에서 실행할 때만 입력할 수 있습니다'; return; fi
     if [[ "$st" == gone ]]; then MSG="창 ${P_LOC[$pane]:-$pane}의 Claude가 끝나서 보낼 수 없습니다"; return; fi
     project_of "${R_CWD[i]}"
     local where="${P_LOC[$pane]:-$pane} $PROJ / ${R_NAME[i]}"
@@ -517,7 +570,7 @@ prompt_row() {
         printf '\033[%d;1H\033[K' "$SCR_H"
     fi
     # 줄 편집(read -e)을 위해 터미널을 원래대로 돌리고, 커서와 줄바꿈을 켠다
-    stty "$TTY_SAVED" 2>/dev/null
+    stty echo icanon 2>/dev/null
     printf '\033[?25h\033[?7h'
     # read -e는 SIGINT trap이 있으면 Ctrl+C에도 입력을 계속 받는다. 그래서 하위 셸에서 기본 동작으로 받아
     # Ctrl+C면 하위 셸만 끝나게 한다. 줄 편집 화면은 터미널로, 입력한 글은 fd 3으로 돌려받는다
@@ -579,13 +632,21 @@ handle_key() {
 }
 
 cmd_ui() {
-    TTY_SAVED=
+    # 시작을 빠르게: 외부 명령을 줄이고(Git Bash에서 하나에 60~100ms) 겹쳐서 돌린다.
+    # - 창 목록은 백그라운드로 먼저 요청해 두고 그동안 stty와 세션 파일 읽기를 한다
+    # - stty는 한 번만 부른다. 끌 때는 바꾼 것(echo·icanon)만 되돌리므로 원래 설정을 따로 읽어 두지 않는다
+    # - 화면 크기는 checkwinsize가 방금 끝난 stty 뒤에 채워 준 LINES·COLUMNS를 쓴다 (없으면 read_size)
+    prefetch_panes
+    shopt -s checkwinsize
     if [[ -t 0 ]]; then
-        TTY_SAVED=$(stty -g 2>/dev/null)
+        IS_TTY=1
         stty -echo -icanon min 1 time 0 2>/dev/null
+        if [[ "${LINES:-}" =~ ^[1-9][0-9]*$ && "${COLUMNS:-}" =~ ^[1-9][0-9]*$ ]]; then
+            SCR_H=$LINES SCR_W=$COLUMNS SIZE_DIRTY=0
+        fi
     fi
     cleanup() {
-        [[ -n "$TTY_SAVED" ]] && stty "$TTY_SAVED" 2>/dev/null
+        ((IS_TTY)) && stty echo icanon 2>/dev/null
         printf '\033[0m\033[?7h\033[?25h\033[?1049l'
     }
     trap 'exit 0' INT TERM
@@ -596,22 +657,29 @@ cmd_ui() {
 
     load
     render
-    local last now key
+    local last now key wait_s
     printf -v last '%(%s)T' -1
     while true; do
-        if [[ -n "$TTY_SAVED" ]]; then
-            if IFS= read -rsn1 -t 0.2 key; then
+        if ((IS_TTY)); then
+            # 미리보기를 받을 게 있으면 키 입력이 0.1초 멈출 때까지만 기다린다
+            wait_s=0.2
+            ((PREV_PENDING)) && wait_s=0.1
+            if IFS= read -rsn1 -t "$wait_s" key; then
                 handle_key "$key" && render
                 continue
             fi
         else
             sleep 0.2
         fi
+        # 키 입력이 멈췄다: 선택한 창의 화면을 받아 미리보기를 채운다
+        if ((PREV_PENDING)); then fetch_preview && render; fi
         # 창 크기가 바뀌었으면 갱신 주기를 기다리지 않고 다시 그린다
         ((SIZE_DIRTY)) && render
         printf -v now '%(%s)T' -1
         if ((now - last >= INTERVAL)); then
             load
+            PREV_FRESH=
+            fetch_preview
             render
             last=$now
         fi
