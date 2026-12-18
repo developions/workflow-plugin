@@ -5,7 +5,7 @@
 #
 # 사용:
 #   agentmon.sh                 목록 화면. ↑↓(k/j) 선택, Enter 이동, i 프롬프트 보내기,
-#                               Ctrl+X 세션 끝내기(창 닫기), p 미리보기 켜고 끄기, q 종료
+#                               Ctrl+X 세션 끝내기(창 닫기), Tab 미리보기 켜고 끄기, q 종료
 #   agentmon.sh --pick          목록에서 Enter로 이동하면 바로 끝난다. 미리보기는 꺼진 채로 시작한다
 #                               (psmux display-popup용)
 #   agentmon.sh --window        agentmon 전용 window에 띄워 두는 방식 (psmux Alt+m 단축키용). q·Esc는 끝내지 않고
@@ -572,9 +572,9 @@ render() {
         done
     fi
 
-    local help='↑↓ 선택  Enter 이동  i 입력  ^X 끝내기  p 미리보기  q 종료'
-    ((PICK)) && help='↑↓ 선택  Enter 이동하고 닫기  i 입력  ^X 끝내기  p 미리보기  q·Esc·Alt+m 닫기'
-    ((WINMODE)) && help='↑↓ 선택  Enter 이동  i 입력  ^X 끝내기  p 미리보기  q·Esc·Alt+m 돌아가기'
+    local help='↑↓ 선택  Enter 이동  i 입력  ^X 끝내기  Tab 미리보기  q 종료'
+    ((PICK)) && help='↑↓ 선택  Enter 이동하고 닫기  i 입력  ^X 끝내기  Tab 미리보기  q·Esc·Alt+m 닫기'
+    ((WINMODE)) && help='↑↓ 선택  Enter 이동  i 입력  ^X 끝내기  Tab 미리보기  q·Esc·Alt+m 돌아가기'
     # 알림은 처음 보인 때부터 3초 동안 도움말 자리에 둔다 (2초 갱신에 바로 지워지지 않게)
     if [[ -n "$MSG" ]]; then
         [[ "$MSG" != "$MSG_SHOWN" ]] && { MSG_SHOWN=$MSG; MSG_AT=$now; }
@@ -696,7 +696,8 @@ handle_key() {
         $'\033[B'|$'\033OB'|j) ((SEL < total - 1)) && ((SEL++)) ;;
         g) SEL=0 ;;
         G) SEL=$((total - 1)) ;;
-        p|P) PREVIEW=$((1 - PREVIEW)) ;;
+        # Tab: 미리보기 켜고 끄기 (한글 입력 상태에서도 그대로 들어온다)
+        $'\t') PREVIEW=$((1 - PREVIEW)) ;;
         # Ctrl+X: 고른 세션을 끝낸다 (Ctrl+X를 한 번 더 누르거나 y면 그 pane을 닫는다)
         $'\030')
             ((total)) || return 0
