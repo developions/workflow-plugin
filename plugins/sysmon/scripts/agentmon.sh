@@ -8,6 +8,9 @@
 #                               p 미리보기 켜고 끄기, q 종료
 #   agentmon.sh --pick          목록에서 Enter로 이동하면 바로 끝난다. 미리보기는 꺼진 채로 시작한다
 #                               (psmux display-popup용)
+#   agentmon.sh --window        agentmon 전용 window에 띄워 두는 방식 (psmux Alt+m 단축키용). q·Esc는 끝내지 않고
+#                               직전 window로 돌아가고, Enter로 이동한 뒤에도 떠 있다. 보이지 않는 동안에는
+#                               10초에 한 번만 갱신한다. 미리보기는 꺼진 채로 시작한다. 끝내려면 Ctrl+C
 #   agentmon.sh jump <상태> [현재 pane id] [현재 세션 이름]
 #                               need|fail|done|working|latest 상태의 창으로 이동한다. 오래된 것부터,
 #                               이미 그 상태의 창에 있으면 다음 창으로 (다시 누르면 차례로 돈다)
@@ -29,7 +32,7 @@ PSMUX=$(command -v psmux || command -v tmux)
 SELF=${BASH_SOURCE[0]}
 
 # 창 키(서버 pid-pane 번호)로 찾는 표들. 함수마다 다시 채운다
-declare -A S_NAME P_LOC P_SESS P_TGT P_ID P_IDN
+declare -A S_NAME P_LOC P_SESS P_TGT P_ID P_IDN P_ACT
 
 # 상태별 정렬 순서·아이콘·색
 declare -A PRIO=([need]=0 [fail]=1 [done]=2 [working]=3 [idle]=4 [gone]=5)
@@ -74,7 +77,7 @@ server_of_env() {
     fi
 }
 
-PANES_FMT='#{pid}|#{pane_id}|#{session_name}|#{window_index}'
+PANES_FMT='#{pid}|#{pane_id}|#{session_name}|#{window_index}|#{window_active}'
 PRE_FD=        # prefetch_panes가 연 읽기 fd와 그 프로세스
 PRE_PID=
 
@@ -86,12 +89,12 @@ prefetch_panes() {
     PRE_PID=$!
 }
 
-# psmux 창 목록: 키 → 위치(main:1)·세션 이름·대상(main:1.%2)·pane id
+# psmux 창 목록: 키 → 위치(main:1)·세션 이름·대상(main:1.%2)·pane id·그 window가 세션에서 보이는 중인지(1/0)
 load_panes() {
-    P_LOC=(); P_SESS=(); P_TGT=(); P_ID=(); P_IDN=()
+    P_LOC=(); P_SESS=(); P_TGT=(); P_ID=(); P_IDN=(); P_ACT=()
     PSMUX_OK=0
     [[ -n "$PSMUX" ]] || return
-    local out= pid id sess idx key rc
+    local out= pid id sess idx act key rc
     if [[ -n "$PRE_FD" ]]; then
         IFS= read -r -d '' -u "$PRE_FD" out
         exec {PRE_FD}<&-
@@ -103,11 +106,11 @@ load_panes() {
         out=$("$PSMUX" list-panes -a -F "$PANES_FMT" 2>/dev/null) || return
     fi
     PSMUX_OK=1
-    while IFS='|' read -r pid id sess idx; do
-        idx=${idx%$'\r'}
+    while IFS='|' read -r pid id sess idx act; do
+        act=${act%$'\r'}
         [[ "$pid" =~ ^[0-9]+$ && "$id" =~ ^%[0-9]+$ ]] || continue
         key="$pid-${id#%}"
-        P_LOC[$key]="$sess:$idx"; P_SESS[$key]=$sess; P_TGT[$key]="$sess:$idx.$id"; P_ID[$key]=$id
+        P_LOC[$key]="$sess:$idx"; P_SESS[$key]=$sess; P_TGT[$key]="$sess:$idx.$id"; P_ID[$key]=$id; P_ACT[$key]=$act
         P_IDN[$id]=$(( ${P_IDN[$id]:-0} + 1 ))
     done <<< "$out"
 }
@@ -135,7 +138,7 @@ pane_key() {
 # 상태 파일을 읽어 R_* 배열에 담고, ORDER에 상태 순서(→ 오래된 순)대로 번호를 담는다.
 # $1=nopanes 이면 psmux를 부르지 않는다 (상태줄 요약용)
 load() {
-    declare -gA S_NAME P_LOC P_SESS P_TGT P_ID P_IDN
+    declare -gA S_NAME P_LOC P_SESS P_TGT P_ID P_IDN P_ACT
     load_sessions
     if [[ "${1:-}" == nopanes ]]; then PSMUX_OK=0; P_LOC=(); else load_panes; fi
     R_PANE=(); R_STATE=(); R_TIME=(); R_SEEN=(); R_SID=(); R_CWD=(); R_NAME=(); ORDER=()
@@ -212,8 +215,8 @@ goto_row() {
     if [[ -z "$cur" || "${P_SESS[$cur]-}" != "$sess" ]]; then
         "$PSMUX" switch-client -t "$sess" >/dev/null 2>&1
     fi
-    "$PSMUX" select-window -t "${tgt%.%*}" >/dev/null 2>&1 || return 1
-    "$PSMUX" select-pane -t "$tgt" >/dev/null 2>&1 || return 1
+    # 두 명령을 이어 한 번에 실행한다 (psmux 실행 한 번이 90ms쯤이다. 앞이 실패하면 뒤는 실행되지 않는다)
+    "$PSMUX" select-window -t "${tgt%.%*}" \; select-pane -t "$tgt" >/dev/null 2>&1 || return 1
     mark_seen "$i"
     return 0
 }
@@ -405,6 +408,11 @@ SEL_PANE=
 OFFSET=0
 PREVIEW=1
 PICK=0
+WINMODE=0      # --window: agentmon 전용 window에 떠 있는다. q·Enter 뒤에도 끝나지 않는다
+HIDDEN=0       # (--window) 이 window가 보이지 않으면 1: 갱신을 느리게 하고 미리보기를 받지 않는다
+HIDDEN_INTERVAL=10
+SELF_KEY=      # (--window) 이 창의 키와 세션 이름
+SELF_SESS=
 MSG=           # 도움말 자리에 잠시 보일 알림
 MSG_SHOWN=
 MSG_AT=0
@@ -535,6 +543,7 @@ render() {
 
     local help='↑↓ 선택  Enter 이동  i 입력  p 미리보기  q 종료'
     ((PICK)) && help='↑↓ 선택  Enter 이동하고 닫기  i 입력  p 미리보기  q 닫기'
+    ((WINMODE)) && help='↑↓ 선택  Enter 이동  i 입력  p 미리보기  q 돌아가기'
     # 알림은 처음 보인 때부터 3초 동안 도움말 자리에 둔다 (2초 갱신에 바로 지워지지 않게)
     if [[ -n "$MSG" ]]; then
         [[ "$MSG" != "$MSG_SHOWN" ]] && { MSG_SHOWN=$MSG; MSG_AT=$now; }
@@ -595,6 +604,24 @@ prompt_row() {
     fi
 }
 
+# (--window) 이 창의 키·세션을 알아 두고, 이 window가 지금 보이는지에 따라 HIDDEN을 맞춘다. load 뒤에 부른다
+win_update() {
+    ((WINMODE)) || return 0
+    if [[ -z "$SELF_KEY" ]]; then
+        server_of_env
+        [[ -n "$SRV" && "${TMUX_PANE:-}" =~ ^%[0-9]+$ ]] && SELF_KEY="$SRV-${TMUX_PANE#%}"
+    fi
+    [[ -n "$SELF_KEY" && -n "${P_SESS[$SELF_KEY]+x}" ]] || return 0
+    SELF_SESS=${P_SESS[$SELF_KEY]}
+    if [[ "${P_ACT[$SELF_KEY]-}" == 1 ]]; then HIDDEN=0; else HIDDEN=1; fi
+}
+
+# (--window) 직전에 보던 window로 돌아간다. agentmon은 끝내지 않는다
+go_back() {
+    "$PSMUX" last-window ${SELF_SESS:+-t "$SELF_SESS"} >/dev/null 2>&1 || { MSG='돌아갈 창이 없습니다'; return; }
+    HIDDEN=1
+}
+
 handle_key() {
     local k=$1 rest=
     if [[ "$k" == $'\033' ]]; then
@@ -614,16 +641,19 @@ handle_key() {
             else prompt_row "${ORDER[SEL]}"
             fi
             ;;
-        r|R) load ;;
+        r|R) load; win_update; PREV_FRESH= ;;
+        $'\033') ((WINMODE)) && go_back || return 1 ;;
         ''|$'\r'|$'\n')
             ((total)) || return 0
             if ((!PSMUX_OK)); then MSG='psmux에 연결하지 못해 이동할 수 없습니다'
-            elif PKEY=; pane_key "${TMUX_PANE:-}"; goto_row "${ORDER[SEL]}" "$PKEY"; then
+            elif PKEY=$SELF_KEY; [[ -n "$PKEY" ]] || pane_key "${TMUX_PANE:-}"; goto_row "${ORDER[SEL]}" "$PKEY"; then
                 ((PICK)) && exit 0
+                ((WINMODE)) && HIDDEN=1
             else MSG="창 ${P_LOC[${R_PANE[${ORDER[SEL]}]}]:-?}(으)로 이동하지 못했습니다"
             fi
             ;;
-        q|Q|$'\003') exit 0 ;;
+        q|Q) if ((WINMODE)); then go_back; else exit 0; fi ;;
+        $'\003') exit 0 ;;
         *) return 1 ;;
     esac
     [[ "$k" == $'\033[A' || "$k" == $'\033OA' || "$k" == k || "$k" == $'\033[B' || "$k" == $'\033OB' || "$k" == j || "$k" == g || "$k" == G ]] && \
@@ -656,15 +686,26 @@ cmd_ui() {
     printf '\033[?1049h\033[?25l\033[?7l\033[H\033[2J'
 
     load
+    win_update
     render
-    local last now key wait_s
+    local last now key wait_s every
     printf -v last '%(%s)T' -1
     while true; do
         if ((IS_TTY)); then
-            # 미리보기를 받을 게 있으면 키 입력이 0.1초 멈출 때까지만 기다린다
+            # 미리보기를 받을 게 있으면 키 입력이 0.1초 멈출 때까지만 기다린다.
+            # 가려져 있으면(--window) 받을 것도 그릴 것도 없으니 길게 기다린다 (키가 오면 바로 깬다)
             wait_s=0.2
             ((PREV_PENDING)) && wait_s=0.1
+            ((HIDDEN)) && wait_s=1
             if IFS= read -rsn1 -t "$wait_s" key; then
+                if ((HIDDEN)); then
+                    # 가려진 동안의 목록은 오래됐다: 키가 왔으면 다시 보이는 것이니 먼저 새로 읽는다.
+                    # (Alt+m 단축키가 이 window를 고르면서 r을 보낸다)
+                    HIDDEN=0
+                    load; win_update; HIDDEN=0; PREV_FRESH=
+                    printf -v last '%(%s)T' -1
+                    [[ "$key" == [rR] ]] && { render; continue; }
+                fi
                 handle_key "$key" && render
                 continue
             fi
@@ -672,14 +713,17 @@ cmd_ui() {
             sleep 0.2
         fi
         # 키 입력이 멈췄다: 선택한 창의 화면을 받아 미리보기를 채운다
-        if ((PREV_PENDING)); then fetch_preview && render; fi
+        if ((PREV_PENDING && !HIDDEN)); then fetch_preview && render; fi
         # 창 크기가 바뀌었으면 갱신 주기를 기다리지 않고 다시 그린다
         ((SIZE_DIRTY)) && render
         printf -v now '%(%s)T' -1
-        if ((now - last >= INTERVAL)); then
+        every=$INTERVAL
+        ((HIDDEN)) && every=$HIDDEN_INTERVAL
+        if ((now - last >= every)); then
             load
+            win_update
             PREV_FRESH=
-            fetch_preview
+            ((HIDDEN)) || fetch_preview
             render
             last=$now
         fi
@@ -694,7 +738,8 @@ case "${1:-}" in
     summary) cmd_summary ;;
     list) cmd_list ;;
     --pick) PICK=1; PREVIEW=0; cmd_ui ;;
+    --window) WINMODE=1; PREVIEW=0; cmd_ui ;;
     ''|ui) cmd_ui ;;
-    -h|--help) sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    -h|--help) sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *) printf '알 수 없는 명령: %s (agentmon.sh --help)\n' "$1" >&2; exit 1 ;;
 esac
