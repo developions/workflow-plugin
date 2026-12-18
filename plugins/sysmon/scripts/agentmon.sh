@@ -497,12 +497,25 @@ render() {
     local i st s
     for i in "${ORDER[@]}"; do ((cnt[${R_STATE[i]}]++)); done
 
-    local buf="${E}[1magentmon${E}[0m  " clock
+    # 맨 윗줄: 왼쪽 agentmon, 가운데 상태별 개수, 오른쪽 시계 (마지막 한 칸은 비운다).
+    # 화면이 좁으면 가운데 자리를 양쪽과 두 칸씩 띄운 데까지만 옮긴다
+    local counts= plain= clock pad1 pad2 start
     for s in need fail done working idle; do
-        buf+="${E}[${COLOR[$s]}m${ICON[$s]} $s ${cnt[$s]:-0}${E}[0m  "
+        counts+="${E}[${COLOR[$s]}m${ICON[$s]} $s ${cnt[$s]:-0}${E}[0m"
+        plain+="${ICON[$s]} $s ${cnt[$s]:-0}"
+        [[ "$s" != idle ]] && { counts+='  '; plain+='  '; }
     done
     printf -v clock '%(%H:%M:%S)T' -1
-    buf+="${E}[90m$clock${E}[0m${E}[K"$'\n'
+    disp_width "$plain"
+    start=$(( (W - DW) / 2 ))
+    ((start < 8 + 2)) && start=10
+    pad1=$((start - 8))
+    pad2=$((W - 1 - ${#clock} - start - DW))
+    # 시계까지 들어갈 자리가 없으면 시계를 뺀다
+    ((pad2 < 2)) && { pad2=0; clock=; }
+    local buf
+    printf -v buf '%s%*s%s%*s%s' "${E}[1magentmon${E}[0m" $pad1 '' "$counts" $pad2 '' "${E}[90m$clock${E}[0m${E}[K"
+    buf+=$'\n'
 
     # 한 행: 선택표시(1) 공백 아이콘(1) 공백 상태(w_state) 공백 경과(w_age) 공백 위치(w_win) 공백 프로젝트(w_proj) 공백 세션 이름.
     # 머리줄도 같은 칸에 맞춘다. 맨 끝 한 칸은 비워 둔다 (마지막 칸에 쓰면 줄이 넘어가는 터미널이 있다)
