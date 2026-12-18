@@ -137,6 +137,7 @@ collect_colors() {
     done <<< "$out"
     for f in "${COL_FILES[@]}"; do
         sid=${f##*/}; sid=${sid%.jsonl}
+        [[ -n "$f" && -n "$sid" ]] || continue
         c=${got[$f]:--}
         [[ "${S_COLOR[$sid]-}" == "$c" ]] || { S_COLOR[$sid]=$c; changed=1; }
     done
@@ -172,7 +173,10 @@ load_colors() {
             if [[ ! -f "$f" ]]; then
                 for f in "$PROJ_DIR"/*/"$sid".jsonl; do [[ -f "$f" ]] && break; f=; done
             fi
-            S_TRANS[$sid]=${f:-!}
+            # 못 찾으면 f가 비어 있다: '!'로 둬야 아래에서 건너뛴다 (빈 경로가 grep 대상에 들어가면
+            # 다음 갱신의 collect_colors가 S_COLOR[""]로 'bad array subscript'를 내고 끝나 popup이 닫힌다)
+            f=${f:-!}
+            S_TRANS[$sid]=$f
         fi
         [[ "$f" == '!' ]] && continue
         # 처음 보는 세션이거나 스탬프 뒤에 바뀐 기록만 다시 읽는다
