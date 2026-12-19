@@ -25,14 +25,57 @@
 # 프로세스라 pane으로 묶는다. 대기(idle) 중인 teammate는 Stop의 background_tasks에 running으로 남으므로
 # teammate는 이 표시로만 센다. AGENT_STALE(1800)초 넘은 표시는 끝을 놓친 것으로 보고 지운다.
 # .agents/.wait: Stop 때 에이전트 때문에 done 대신 working으로 둔 표시
-# psmux 밖(TMUX_PANE 없음)이거나 agentmon을 설치하지 않았으면 아무것도 하지 않는다.
+# psmux 밖(TMUX_PANE 없음)이면 창의 상태는 남기지 않는다. 다만 백그라운드 세션(claude --bg·claude agents로 띄운 세션.
+# 세션 파일에 kind "bg")이면 턴이 끝날 때(stop·fail·interrupt) 그 완료를 누가 보고 있었는지를
+# ~/.claude/agentmon/watched/<jobId>에 남긴다: 보고 있었으면(세션 파일에 "unwatched":true가 없음) 끝난 시각(epoch),
+# 아니면 빈 파일. 새 턴이 시작되면(prompt) 비운다. agentmon.sh의 bg_row가 읽어, 보고 있던 완료인데 지금은 아무도
+# 보고 있지 않으면 확인한 것으로 친다 (끝나자마자 나가도, 상태줄 요약이 돌지 않아도 된다). 서브에이전트 이벤트는 무시한다.
+# agentmon을 설치하지 않았으면 아무것도 하지 않는다.
 # hook마다 불리므로 bash 내장 기능만 쓴다 (Windows에서 외부 프로그램 실행이 느리다). 항상 0으로 끝난다.
 
 # 프롬프트를 글자 단위로 자르도록 (LANG이 없으면 바이트로 잘라 한글이 깨진다)
 LC_CTYPE=C.UTF-8
 
 pane=${TMUX_PANE#%}
-[[ "$pane" =~ ^[0-9]+$ ]] || exit 0
+if [[ ! "$pane" =~ ^[0-9]+$ ]]; then
+    # psmux 밖: 백그라운드 세션이면 이 완료를 누가 보고 있었는지만 남긴다 (위 설명)
+    case "${1:-}" in stop|fail|interrupt|prompt) ;; *) exit 0 ;; esac
+    [[ -f "$HOME/.claude/scripts/agentmon.sh" ]] || exit 0
+    json=
+    IFS= read -r -d '' json
+    [[ $json =~ \"agent_id\"[[:space:]]*:[[:space:]]*\"[^\"] ]] && exit 0
+    [[ $json =~ \"session_id\"[[:space:]]*:[[:space:]]*\"([A-Za-z0-9-]+)\" ]] || exit 0
+    sid=${BASH_REMATCH[1]}
+    # 이 세션의 세션 파일(~/.claude/sessions/<claude pid>.json)을 찾는다. CLAUDE_PID가 있으면 그 파일부터 본다.
+    # 맨 앞의 sessionId가 지금 id다 (뒤의 formerNames에는 예전 id가 있다)
+    files=()
+    [[ "${CLAUDE_PID:-}" =~ ^[0-9]+$ ]] && files+=("$HOME/.claude/sessions/$CLAUDE_PID.json")
+    files+=("$HOME/.claude/sessions"/*.json)
+    C=
+    for f in "${files[@]}"; do
+        [[ -f "$f" ]] || continue
+        C=
+        IFS= read -r -d '' C < "$f"
+        [[ $C =~ \"sessionId\"[[:space:]]*:[[:space:]]*\"([^\"]*)\" && "${BASH_REMATCH[1]}" == "$sid" ]] && break
+        C=
+    done
+    [[ $C =~ \"kind\"[[:space:]]*:[[:space:]]*\"bg\" ]] || exit 0
+    [[ $C =~ \"jobId\"[[:space:]]*:[[:space:]]*\"([A-Za-z0-9_-]+)\" ]] || exit 0
+    wdir="$HOME/.claude/agentmon/watched"
+    wf="$wdir/${BASH_REMATCH[1]}"
+    if [[ "$1" == prompt ]]; then
+        [[ -s "$wf" ]] && : > "$wf" 2>/dev/null
+        exit 0
+    fi
+    [[ -d "$wdir" ]] || mkdir -p "$wdir" 2>/dev/null || exit 0
+    if [[ $C =~ \"unwatched\"[[:space:]]*:[[:space:]]*true ]]; then
+        : > "$wf" 2>/dev/null
+    else
+        printf -v now '%(%s)T' -1
+        printf '%s\n' "$now" > "$wf" 2>/dev/null
+    fi
+    exit 0
+fi
 # 서버 pid: psmux는 소켓 경로(/tmp/psmux-<pid>/default,...), tmux는 둘째 칸 (agentmon.sh server_of_env와 같다)
 if [[ "${TMUX:-}" =~ psmux-([0-9]+)/ ]]; then srv=${BASH_REMATCH[1]}
 elif [[ "${TMUX:-}" =~ ^[^,]*,([0-9]+), ]]; then srv=${BASH_REMATCH[1]}

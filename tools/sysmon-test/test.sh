@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# sysmon 플러그인의 worklog.sh·worklog-hook.sh·agentmon.sh(sessions, 백그라운드 세션 NOTE)를 임시 HOME에서 시험한다.
+# sysmon 플러그인의 worklog.sh·worklog-hook.sh·agentmon.sh(sessions, 백그라운드 세션 NOTE, 보다가 나간 세션)·
+# agentmon-hook.sh(watched 표시)를 임시 HOME에서 시험한다.
 # 실제 ~/.claude는 건드리지 않는다. agentmon은 창 목록만 답하는 가짜 psmux로, worklog는 가짜 agentmon.sh로 돌린다.
 # Windows Git Bash(Bash 5) 전용 (sysmon 스크립트와 같다).
 # 사용: bash tools/sysmon-test/test.sh
@@ -264,6 +265,57 @@ bgs w-2 혼자끝남 j2 idle 1
 out=$(aw summary)
 [[ "$(sf j2 3)" == 1 ]] && ok 'agentmon 보다가 나감: summary가 나간 것을 보고 확인함으로 바꿈' || bad "agentmon 보다가 나감: summary 확인 — $(cat "$S/bg-j2")"
 has "$out" 'done 2' 'agentmon 보다가 나감: summary는 확인하지 않은 완료만 셈 (w-1·w-3)'
+
+# ---------------------------------------------------------------- agentmon-hook: 완료를 누가 보고 있었는지 (watched)
+
+# psmux 밖의 백그라운드 세션에서 턴이 끝날 때 hook이 ~/.claude/agentmon/watched/<jobId>를 남기고,
+# agentmon이 그것으로 '끝나자마자 나간 세션'도 확인함으로 바꾼다 (상태줄 요약이 그 사이에 돌지 않아도)
+W="$H/.claude/agentmon/watched"; mkdir -p "$H/.claude/scripts"; : > "$H/.claude/scripts/agentmon.sh"
+# hook 이벤트 하나: $1=세션 id $2=인자 $3=JSON 나머지 필드 (psmux 밖, CLAUDE_PID 없음)
+hk() { printf '{"session_id":"%s"%s}' "$1" "${3-}" | env -u TMUX_PANE -u TMUX -u CLAUDE_PID HOME="$H" bash "$src/agentmon-hook.sh" "$2"; }
+for j in k1 k2 k3; do printf 'working\t%s\t0\t%s\tC:\\w\t-\t-\n' $((now - 50)) "k-${j#k}" > "$S/bg-$j"; done
+bgs k-1 막나감 k1 idle          # 보고 있는 동안 끝났고, 요약이 돌기 전에 나간다
+bgs k-2 안보고끝남 k2 idle 1    # 아무도 보지 않는 동안 끝났다
+bgs k-3 앞선턴표시 k3 idle 1    # 표시가 앞선 턴의 것이다 (hook 없이 끝난 턴)
+hk k-1 stop ',"hook_event_name":"Stop"'
+[[ "$(cat "$W/k1" 2>/dev/null)" =~ ^[0-9]+$ ]] && ok 'hook watched: 보고 있는 완료는 끝난 시각을 남김' || bad "hook watched: 보고 있는 완료 — $(cat "$W/k1" 2>&1)"
+hk k-2 stop ',"hook_event_name":"Stop"'
+[[ -f "$W/k2" && ! -s "$W/k2" ]] && ok 'hook watched: 보지 않는 완료는 빈 파일' || bad "hook watched: 보지 않는 완료 — $(ls -l "$W" 2>&1)"
+printf '%s\n' $((now - 500)) > "$W/k3"
+: > "$W/dead"
+bgs k-1 막나감 k1 idle 1
+out=$(aw sessions)
+[[ -z "$(row "$out" k-1)" && "$(sf k1 1)|$(sf k1 3)" == 'done|1' ]] \
+    && ok 'hook watched: 끝나자마자 나가도(요약이 못 봄) 확인함이 되어 숨음' || bad "hook watched: 끝나자마자 나감 — $(cat "$S/bg-k1")"
+[[ "$(row "$out" k-2)" == $'done\tk-2' && "$(sf k2 3)" == 0 ]] \
+    && ok 'hook watched: 보지 않는 동안 끝난 세션은 확인하지 않은 완료로 보임' || bad "hook watched: 안 보고 끝남 — $(cat "$S/bg-k2")"
+[[ "$(row "$out" k-3)" == $'done\tk-3' && "$(sf k3 3)" == 0 ]] \
+    && ok 'hook watched: 완료보다 오래된 표시(앞선 턴)는 쓰지 않음' || bad "hook watched: 앞선 턴 표시 — $(cat "$S/bg-k3")"
+[[ ! -e "$W/dead" && -e "$W/k1" ]] && ok 'hook watched: 끝난 세션의 표시는 지우고 살아 있는 세션 것은 둠' || bad "hook watched: 표시 정리 — $(ls "$W")"
+hk k-1 prompt ',"hook_event_name":"UserPromptSubmit","prompt":"다음 요청"'
+[[ -f "$W/k1" && ! -s "$W/k1" ]] && ok 'hook watched: 새 턴이 시작되면 비움' || bad "hook watched: prompt — $(cat "$W/k1" 2>&1)"
+bgs k-1 막나감 k1 idle
+hk k-1 interrupt ',"hook_event_name":"Interrupt"'
+[[ "$(cat "$W/k1")" =~ ^[0-9]+$ ]] && ok 'hook watched: 중단(interrupt)도 남김' || bad "hook watched: interrupt — $(cat "$W/k1" 2>&1)"
+: > "$W/k1"
+hk k-1 fail ',"hook_event_name":"StopFailure"'
+[[ "$(cat "$W/k1")" =~ ^[0-9]+$ ]] && ok 'hook watched: 실패(fail)도 남김' || bad "hook watched: fail — $(cat "$W/k1" 2>&1)"
+: > "$W/k1"
+hk k-1 stop ',"hook_event_name":"SubagentStop","agent_id":"a1"'
+[[ ! -s "$W/k1" ]] && ok 'hook watched: 서브에이전트 이벤트는 무시' || bad 'hook watched: 서브에이전트 이벤트로 표시를 남김'
+# 백그라운드가 아닌 세션(psmux 밖의 보통 세션)과 세션 파일이 없는 세션은 남기지 않는다
+printf '{"sessionId":"n-1","name":"보통","cwd":"C:\\\\w","kind":"interactive","jobId":"n1"}\n' > "$H/.claude/sessions/n-1.json"
+hk n-1 stop ',"hook_event_name":"Stop"'; hk n-9 stop ',"hook_event_name":"Stop"'
+[[ ! -e "$W/n1" && "$(ls "$W")" == $'k1\nk2\nk3' ]] && ok 'hook watched: 백그라운드가 아닌 세션·모르는 세션은 남기지 않음' || bad "hook watched: 남기면 안 됨 — $(ls "$W")"
+# CLAUDE_PID가 있으면 그 세션 파일(<pid>.json)에서 찾는다. 예전 id(formerNames)로는 찾지 않는다
+printf '{"pid":777,"sessionId":"k-5","cwd":"C:\\\\w","kind":"bg","jobId":"k5","status":"idle","formerNames":[{"name":"x","sessionId":"k-old"}]}\n' > "$H/.claude/sessions/777.json"
+printf '{"session_id":"k-5","hook_event_name":"Stop"}' | env -u TMUX_PANE -u TMUX CLAUDE_PID=777 HOME="$H" bash "$src/agentmon-hook.sh" stop
+[[ "$(cat "$W/k5" 2>/dev/null)" =~ ^[0-9]+$ ]] && ok 'hook watched: CLAUDE_PID의 세션 파일' || bad "hook watched: CLAUDE_PID — $(ls "$W")"
+rm -f "$W/k5"; hk k-old stop ',"hook_event_name":"Stop"'
+[[ ! -e "$W/k5" ]] && ok 'hook watched: 예전 세션 id로는 찾지 않음' || bad 'hook watched: 예전 id로 표시를 남김'
+# psmux 창 안의 세션은 지금처럼 창의 상태 파일만 남긴다
+printf '{"session_id":"k-5","cwd":"C:\\\\w","hook_event_name":"Stop"}' | env -u CLAUDE_PID TMUX_PANE=%7 TMUX=/tmp/psmux-100/default,1,0 HOME="$H" bash "$src/agentmon-hook.sh" stop
+[[ "$(cut -f1,4 "$S/100-7" 2>/dev/null)" == $'done\tk-5' && ! -e "$W/k5" ]] && ok 'hook watched: psmux 창 안에서는 창의 상태만 남김' || bad "hook watched: psmux 창 안 — $(cat "$S/100-7" 2>&1) / $(ls "$W")"
 
 echo
 echo "합계: PASS $pass, FAIL $fail"
