@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Claude Code 세션들의 사용자 요청을 요청 하나에 한 행씩(요청 요약·상태·걸린 시간·명령 수·커밋) 시간순으로 보여 준다.
+# Claude Code 세션들의 사용자 요청을 요청 하나에 한 행씩(요청 요약·상태·걸린 시간·명령 수·커밋) 보여 준다.
+# 끝난 요청은 끝난 순서로 쌓고(시각 칸: 시작~종료), 진행 중인 요청은 화면 아래 '진행 중' 구역에 고정한다.
 # 이력은 sysmon 플러그인의 hook(worklog-hook.sh)이 ~/.claude/worklog/<날짜>.log에 남긴 것을 읽고,
 # 세션 이름은 ~/.claude/sessions/*.json(/rename), 색은 세션 기록의 /color에서 가져온다.
 #
 # 사용:
 #   worklog.sh [날짜]       이력 화면. 날짜는 2026-12-18 형식이나 -1(어제)·-2처럼 며칠 전 (기본 오늘).
-#                           ↑↓(k/j)·PgUp/PgDn·Home/End(g/G) 스크롤, ←→(h/l) 전날·다음날, t 오늘, q 종료.
+#                           ↑↓(k/j)·PgUp/PgDn·Home/End(g/G) 스크롤, ←→(h/l) 전날·다음날, t 오늘, q 종료,
+#                           s/S 다음·이전 세션만 보기, a 모든 세션.
 #                           맨 아래를 보고 있으면 새 이력을 따라 내려간다
 #   worklog.sh list [날짜]  그날 이력을 한 번 출력한다
 # 환경 변수: WORKLOG_INTERVAL 새 이력 확인 주기(초, 기본 1), WORKLOG_KEEP_DAYS 이력 보관 일수(기본 30)
@@ -41,9 +43,15 @@ E=$'\033' NL=$'\n'
 
 # 이력 행. 요청 행(L_RQ=1)은 req 줄로 생기고, 같은 세션의 need·resume·done·fail·stop 줄이 그 행의
 # 상태(L_KIND)와 결과 칸(L_EXTRA)을 바꾼다. 1.15.0까지의 줄(cmd 등, 요청 없이 남긴 need·done)은 줄마다 한 행
-L_T=() L_SID=() L_CWD=() L_KIND=() L_TEXT=() L_EXTRA=() L_RQ=()
+# L_E는 끝난 시각 (진행 중인 요청 행은 빈 값, 1.15.0까지의 줄은 그 줄의 시각)
+L_T=() L_E=() L_SID=() L_CWD=() L_KIND=() L_TEXT=() L_EXTRA=() L_RQ=()
 N=0
 declare -A OPEN=()   # 세션 id → 아직 끝나지 않은 요청 행 번호
+DONE_IDX=()          # 끝난 행 번호를 끝난 순서로
+HAS_RQ=0             # 그날 요청 행이 있으면 1 (시각 칸을 시작~종료 폭으로)
+DAY_SIDS=()          # 그날 이력에 나온 세션 id (처음 나온 순서). s/S로 고르는 목록
+declare -A DAY_SID_SET=()
+FILTER=              # 보고 있는 세션 id (빈 값이면 모든 세션)
 FD=         # 읽고 있는 이력 파일의 fd (끝까지 읽은 뒤에도 열어 두고 덧붙는 줄을 이어 읽는다)
 PART=       # 덜 써진 마지막 줄
 DAY=        # 보고 있는 날짜 (YYYY-MM-DD)와 그날 정오의 epoch
@@ -70,9 +78,9 @@ today() { local t; printf -v t '%(%s)T' -1; printf -v TODAY '%(%Y-%m-%d)T' "$t";
 open_day() {
     [[ -n "$FD" ]] && exec {FD}<&-
     FD= PART=
-    L_T=() L_SID=() L_CWD=() L_KIND=() L_TEXT=() L_EXTRA=() L_RQ=()
+    L_T=() L_E=() L_SID=() L_CWD=() L_KIND=() L_TEXT=() L_EXTRA=() L_RQ=()
     N=0
-    OPEN=()
+    OPEN=() DONE_IDX=() HAS_RQ=0 DAY_SIDS=() DAY_SID_SET=()
     local f="$LOG_DIR/$DAY.log"
     [[ -f "$f" ]] && exec {FD}< "$f"
     read_new
@@ -99,13 +107,19 @@ read_new() {
         [[ "$t" =~ ^[0-9]+$ && -n "$kind" ]] || continue
         local o=${OPEN[$sid]-}
         case "$kind" in
-            req) OPEN[$sid]=$N ;;
+            req)
+                # 끝 기록 없이 남은 앞 요청(세션이 비정상으로 끝난 경우 등)은 여기서 닫는다
+                if [[ -n "$o" ]]; then
+                    L_KIND[o]=stop; L_EXTRA[o]='끝 기록 없음'; L_E[o]=$t; DONE_IDX+=("$o")
+                fi
+                OPEN[$sid]=$N
+                ;;
             need|resume|done|fail|stop)
                 if [[ -n "$o" ]]; then
                     case "$kind" in
                         need) L_KIND[o]=need; L_EXTRA[o]="승인 대기${text:+: $text}" ;;
                         resume) L_KIND[o]=req; L_EXTRA[o]= ;;
-                        *) L_KIND[o]=$kind; L_EXTRA[o]=$text; unset 'OPEN[$sid]' ;;
+                        *) L_KIND[o]=$kind; L_EXTRA[o]=$text; L_E[o]=$t; DONE_IDX+=("$o"); unset 'OPEN[$sid]' ;;
                     esac
                     got=0
                     continue
@@ -113,9 +127,10 @@ read_new() {
                 [[ "$kind" == resume ]] && continue
                 ;;
         esac
-        L_T[N]=$t L_SID[N]=$sid L_CWD[N]=$cwd L_KIND[N]=$kind L_TEXT[N]=$text L_EXTRA[N]= L_RQ[N]=0
-        [[ "$kind" == req ]] && L_RQ[N]=1
+        L_T[N]=$t L_SID[N]=$sid L_CWD[N]=$cwd L_KIND[N]=$kind L_TEXT[N]=$text L_EXTRA[N]= L_RQ[N]=0 L_E[N]=$t
+        if [[ "$kind" == req ]]; then L_RQ[N]=1 L_E[N]=; HAS_RQ=1; else DONE_IDX+=("$N"); fi
         SEEN_SID[$sid]=1
+        if [[ -z "${DAY_SID_SET[$sid]-}" ]]; then DAY_SID_SET[$sid]=1; DAY_SIDS+=("$sid"); fi
         ((N++))
         got=0
     done
@@ -256,10 +271,47 @@ name_of() {
     fi
 }
 
-# 한 행 → ROW (세션 칸 폭 $2, 내용 칸 폭 $3)
+# 초 → V ("13초", "2분 13초", "1시간 5분")
+dur() {
+    local s=$1 m
+    ((s < 0)) && s=0
+    if ((s < 60)); then V="${s}초"
+    elif ((s < 3600)); then V="$((s / 60))분"; ((s % 60)) && V+=" $((s % 60))초"
+    else V="$((s / 3600))시간"; m=$(( (s % 3600) / 60 )); ((m)) && V+=" ${m}분"
+    fi
+    return 0
+}
+
+# 보여 줄 행 번호 → VD(끝난 행, 끝난 순서), VO(진행 중인 요청 행, 시작 순서). FILTER 세션만
+build_view() {
+    local i j x
+    VD=() VO=()
+    for i in "${DONE_IDX[@]}"; do
+        [[ -z "$FILTER" || "${L_SID[i]}" == "$FILTER" ]] && VD+=("$i")
+    done
+    for i in "${OPEN[@]}"; do
+        [[ -z "$FILTER" || "${L_SID[i]}" == "$FILTER" ]] || continue
+        # 시작 순서로 끼워 넣는다 (진행 중인 요청은 몇 개 안 된다)
+        VO+=("$i")
+        for ((j = ${#VO[@]} - 1; j > 0; j--)); do
+            ((VO[j - 1] > VO[j])) || break
+            x=${VO[j]}; VO[j]=${VO[j - 1]}; VO[j - 1]=$x
+        done
+    done
+}
+
+# 시각 칸 폭: 요청 행이 있으면 "HH:MM:SS~HH:MM:SS"
+time_width() { TW=8; ((HAS_RQ)) && TW=17; return 0; }
+
+# 한 행 → ROW (세션 칸 폭 $2, 내용 칸 폭 $3). 시각 칸 폭은 TW, 진행 중 경과 시간은 NOW 기준
 format_row() {
-    local i=$1 sw=$2 aw=$3 tm sq kind=${L_KIND[$1]} c
+    local i=$1 sw=$2 aw=$3 tm te sq kind=${L_KIND[$1]} c
     printf -v tm '%(%H:%M:%S)T' "${L_T[i]}"
+    if ((${L_RQ[i]:-0})) && [[ -n "${L_E[i]-}" ]]; then
+        printf -v te '%(%H:%M:%S)T' "${L_E[i]}"
+        tm+="~$te"
+    fi
+    printf -v tm '%-*s' "$TW" "$tm"
     name_of "${L_SID[i]}" "${L_CWD[i]}"
     c=${S_COLOR[${L_SID[i]}]-}
     if [[ -n "$c" && -n "${NAME_FG[$c]-}" ]]; then sq="${E}[${NAME_FG[$c]}m■${E}[0m"; else sq="${E}[90m□${E}[0m"; fi
@@ -271,6 +323,8 @@ format_row() {
         # 요청 행: 요청 요약 + 결과 칸 (결과 칸은 남는 폭까지, 최소 내용 칸의 절반)
         local w=$((aw - 2)) ex=${L_EXTRA[i]-} tw ew
         [[ "$kind" == req && -z "$ex" ]] && ex='진행 중'
+        # 진행 중인 요청은 지금까지 걸린 시간을 붙인다
+        if [[ -z "${L_E[i]-}" ]]; then dur $((NOW - L_T[i])); ex+=" · $V"; fi
         disp_width "${L_TEXT[i]}"; tw=$DW
         disp_width "$ex"; ew=$((DW + 2))
         ((ew > w / 2 && tw + ew > w)) && ew=$((w / 2))
@@ -319,44 +373,72 @@ render() {
     local W=$SCR_W H=$SCR_H i line title count
     local list_h=$((H - 5))
     ((list_h < 1)) && list_h=1
-    # 맨 아래를 보고 있었으면 새 행을 따라간다
-    ((FOLLOW)) && OFFSET=$((N - list_h))
-    ((OFFSET > N - list_h)) && OFFSET=$((N - list_h))
+    today
+    build_view
+    local nd=${#VD[@]} no=${#VO[@]}
+    # 진행 중 구역: 구분선 + 진행 중인 요청 (목록 높이의 절반까지)
+    local ph=0 pshow=0
+    if ((no)); then
+        local pmax=$((list_h / 2)); ((pmax < 2)) && pmax=2
+        pshow=$no; ((pshow + 1 > pmax)) && pshow=$((pmax - 1))
+        ph=$((pshow + 1))
+    fi
+    local fh=$((list_h - ph))
+    ((fh < 0)) && fh=0
+    # 맨 아래를 보고 있었으면 새로 끝난 행을 따라간다
+    ((FOLLOW)) && OFFSET=$((nd - fh))
+    ((OFFSET > nd - fh)) && OFFSET=$((nd - fh))
     ((OFFSET < 0)) && OFFSET=0
-    FOLLOW=$(( OFFSET >= N - list_h ))
+    FOLLOW=$(( OFFSET >= nd - fh ))
 
     local max=$(( W / 3 )); ((max < 7)) && max=7
     session_width "$max"
-    local aw=$(( W - 8 - 2 - 2 - SW - 2 ))
+    time_width
+    local aw=$(( W - TW - 2 - 2 - SW - 2 ))
     ((aw < 4)) && aw=4
 
     printf -v line '%*s' "$W" ''; line=${line// /─}
-    today
     title="WORKLOG  $DAY"
     [[ "$DAY" == "$TODAY" ]] && title+=' (오늘)'
-    count="${N}건"
+    if [[ -n "$FILTER" ]]; then
+        local fc=
+        for ((i = N - 1; i >= 0; i--)); do [[ "${L_SID[i]}" == "$FILTER" ]] && { fc=${L_CWD[i]}; break; }; done
+        name_of "$FILTER" "$fc"; title+="  · 세션 $NM"
+    fi
+    count="${nd}건"
+    ((no)) && count+=" · 진행 중 $no"
 
     local out
     disp_width "$title"; local tw=$DW
     disp_width "$count"; local cw=$DW
     printf -v out '%s%s%*s%s%s%s\n' "${E}[36m" "$title" $((W - tw - cw - 1)) '' "${E}[90m" "$count" "${E}[0m${E}[K"
     out+="${E}[90m$line${E}[0m${E}[K${NL}"
-    out+="${E}[90mTIME      SESSION$( printf '%*s' $((SW + 2 - 7)) '')  ACTIVITY${E}[0m${E}[K${NL}"
+    out+="${E}[90m$(printf '%-*s' "$TW" TIME)  SESSION$( printf '%*s' $((SW + 2 - 7)) '')  ACTIVITY${E}[0m${E}[K${NL}"
 
-    if ((N == 0)); then
-        out+="${E}[90m이력이 없습니다${E}[0m${E}[K${NL}"
-        for ((i = 1; i < list_h; i++)); do out+="${E}[K${NL}"; done
+    local k=0
+    if ((nd + no == 0)); then
+        out+="${E}[90m이력이 없습니다${E}[0m${E}[K${NL}"; k=1
     else
-        for ((i = OFFSET; i < OFFSET + list_h; i++)); do
-            if ((i < N)); then format_row "$i" "$SW" "$aw"; out+="$ROW${E}[K${NL}"
-            else out+="${E}[K${NL}"
-            fi
+        for ((i = OFFSET; i < OFFSET + fh && i < nd; i++)); do
+            format_row "${VD[i]}" "$SW" "$aw"; out+="$ROW${E}[K${NL}"; ((k++))
+        done
+    fi
+    # 진행 중 구역이 화면 아래에 붙도록 빈 줄로 채운다
+    for ((; k < fh; k++)); do out+="${E}[K${NL}"; done
+    if ((no)); then
+        local sep=" 진행 중 $no "
+        ((pshow < no)) && sep+="(아래 $((no - pshow))개 안 보임) "
+        disp_width "$sep"
+        local half=$(( (W - DW) / 2 )); ((half < 0)) && half=0
+        out+="${E}[90m${line:0:half}${E}[33m$sep${E}[90m${line:0:W - DW - half}${E}[0m${E}[K${NL}"
+        for ((i = 0; i < pshow; i++)); do
+            format_row "${VO[i]}" "$SW" "$aw"; out+="$ROW${E}[K${NL}"
         done
     fi
     out+="${E}[90m$line${E}[0m${E}[K${NL}"
-    local help='↑↓ 스크롤  ←→ 날짜  t 오늘  End 최신  q 종료'
-    if ((N > list_h)); then
-        help="$((OFFSET + 1))-$((OFFSET + list_h > N ? N : OFFSET + list_h))/$N  $help"
+    local help='↑↓ 스크롤  ←→ 날짜  s/S 세션  a 전체  t 오늘  End 최신  q 종료'
+    if ((nd > fh)); then
+        help="$((OFFSET + 1))-$((OFFSET + fh > nd ? nd : OFFSET + fh))/$nd  $help"
     fi
     fit "$help" "$W"
     out+="${E}[90m$F${E}[0m"
@@ -374,6 +456,18 @@ go_day() {
     open_day
     refresh_meta
     FOLLOW=1
+    return 0
+}
+
+# 그날 이력에 나온 세션 가운데 다음($1=1)·이전($1=-1) 세션만 보도록 FILTER를 바꾼다.
+# 목록 끝을 넘으면 모든 세션으로 돌아간다
+next_session() {
+    local n=${#DAY_SIDS[@]} i cur=-1
+    ((n)) || return 1
+    for ((i = 0; i < n; i++)); do [[ "${DAY_SIDS[i]}" == "$FILTER" ]] && cur=$i; done
+    [[ -z "$FILTER" ]] && cur=$(( $1 > 0 ? -1 : n ))
+    i=$((cur + $1))
+    if ((i < 0 || i >= n)); then FILTER=; else FILTER=${DAY_SIDS[i]}; fi
     return 0
 }
 
@@ -398,6 +492,9 @@ handle_key() {
         $'\033[D'|$'\033OD'|h) go_day -1 ;;
         $'\033[C'|$'\033OC'|l) go_day 1 || return 1 ;;
         t|T) today; [[ "$DAY" == "$TODAY" ]] && return 1; set_day "$NOW"; open_day; refresh_meta; FOLLOW=1 ;;
+        s) next_session 1 || return 1; FOLLOW=1 ;;
+        S) next_session -1 || return 1; FOLLOW=1 ;;
+        a|A) [[ -n "$FILTER" ]] || return 1; FILTER=; FOLLOW=1 ;;
         q|Q|$'\003') exit 0 ;;
         *) return 1 ;;
     esac
@@ -424,12 +521,17 @@ cmd_list() {
     set_day "$P_T"
     load_cache; open_day; refresh_meta
     local i W=${COLUMNS:-100}
+    today
+    build_view
     session_width 24
-    for ((i = 0; i < N; i++)); do
-        format_row "$i" "$SW" "$((W - 14 - SW))"
-        printf '%s\n' "$ROW"
-    done
-    ((N)) || printf '%s 이력이 없습니다\n' "$DAY"
+    time_width
+    local aw=$((W - TW - 6 - SW))
+    for i in "${VD[@]}"; do format_row "$i" "$SW" "$aw"; printf '%s\n' "$ROW"; done
+    if ((${#VO[@]})); then
+        printf '\033[33m── 진행 중 %s ──\033[0m\n' "${#VO[@]}"
+        for i in "${VO[@]}"; do format_row "$i" "$SW" "$aw"; printf '%s\n' "$ROW"; done
+    fi
+    ((${#VD[@]} + ${#VO[@]})) || printf '%s 이력이 없습니다\n' "$DAY"
 }
 
 cmd_ui() {
@@ -485,13 +587,15 @@ cmd_ui() {
         # 이름·색은 5초에 한 번 (새 세션이 이력에 나오면 바로). 진행 중인 세션 기록은 계속 바뀌어
         # 새 행마다 읽으면 grep이 자꾸 돈다
         if ((nsid != ${#SEEN_SID[@]} || now - meta >= 5)); then refresh_meta; meta=$now; ch=1; fi
+        # 진행 중인 요청이 있으면 걸린 시간이 바뀌므로 다시 그린다
+        ((${#OPEN[@]})) && ch=1
         ((ch)) && render
     done
 }
 
 case "${1:-}" in
     list) shift; cmd_list "$@" ;;
-    -h|--help) sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    -h|--help) sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     ''|-[0-9]*|[0-9][0-9][0-9][0-9]-*) cmd_ui "$@" ;;
     *) printf '알 수 없는 명령: %s (worklog.sh --help)\n' "$1" >&2; exit 1 ;;
 esac
