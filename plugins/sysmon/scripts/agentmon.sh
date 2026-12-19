@@ -4,7 +4,8 @@
 # ~/.claude/agentmon/state/에 남긴 것을 읽고, 세션 이름은 ~/.claude/sessions/*.json에서 가져온다.
 # psmux 창 없이 도는 백그라운드 세션(claude --bg, claude agents)은 세션 파일의 status로 상태를 정해
 # 따로 한 행으로 보여 준다. 그 세션을 어느 psmux 창이 보여 주고 있는지(claude agents·claude attach) 알아내면
-# WINDOW 칸에 그 창을 적고 이동·미리보기도 그 창으로 한다. 모르면 WINDOW 칸이 bg이고 claude attach <id>를 알려 준다.
+# WINDOW 칸에 그 창을 적고 이동·미리보기도 그 창으로 한다. 모르면 WINDOW 칸이 bg이고, Enter를 누르면 새 window를
+# 만들어 거기서 claude attach <id>로 연다.
 # 미리 띄워 둔 예비 세션(spare)은 보여 주지 않는다.
 #
 # 사용:
@@ -20,6 +21,7 @@
 #                               이미 그 상태의 창에 있으면 다음 창으로 (다시 누르면 차례로 돈다)
 #   agentmon.sh summary         psmux 상태줄용 요약 (예: need 2 fail 1). psmux를 부르지 않는다
 #   agentmon.sh list            상태 목록을 한 번 출력한다
+#   agentmon.sh attach <jobId>  claude attach <jobId>를 실행한다 (bg 행에서 Enter를 누르면 새 window가 이 명령으로 뜬다)
 # 환경 변수: AGENTMON_INTERVAL 목록 갱신 주기(초, 기본 2)
 # Windows Git Bash + psmux(tmux 호환) 전용.
 
@@ -329,13 +331,19 @@ pane_key() {
 # bash 내장 기능만으로 읽어 한 번에 10ms쯤이다 (Git Bash가 아닌 셸에서 띄운 claude는 /proc에 없어 찾지 못한다).
 #   claude attach <id|이름>, claude --resume <백그라운드 세션 id>  → 대상이 명령줄에 있다
 #   claude agents                                               → 목록에서 연 세션은 어디에도 남지 않는다.
-#       그래서 창을 모르는 '누가 보고 있는 세션'(unwatched가 아님)이 하나이고, 대상을 모르는 창도 하나일 때만 짝짓는다
+#       창을 모르는 '누가 보고 있는 세션'(unwatched가 아님)이 하나이고 대상을 모르는 창도 하나면 그 둘이 짝이다
 #       (대상을 모르는 창: claude agents, 대상을 못 찾은 claude attach, 백그라운드로 보낸 세션을 더는 보여 주지 않는 창).
-#       둘 이상이면 어느 쪽인지 알 수 없어 bg로 둔다
+#       둘 이상이면 그 창들의 화면에서 입력란 테두리에 적힌 세션 이름(──── qq1 ────)을 읽어 짝짓는다 (1.20.0,
+#       match_screens). 이름이 없거나 겹쳐 그래도 모르면 bg로 둔다
 declare -A VIEW_OF=()   # 백그라운드 세션 id → 그 세션을 보여 주는 창 키
 V_KIND=(); V_ARG=(); V_PANE=()   # 찾은 프로세스: 종류(agents·attach·resume)·대상·창 키(psmux 창이 아니면 빈 값)
-PARK_N=0                # 백그라운드로 보낸 세션을 더는 보여 주지 않는 창의 수와 그 창 키 (load가 센다)
-PARK_PANE=
+PARK_PANES=()           # 백그라운드로 보낸 세션을 더는 보여 주지 않는 창의 키들 (load가 담는다)
+VIEW_CACHE="$HOME/.claude/agentmon/views"   # 화면에서 알아낸 짝: 창 키, 세션 id(모르면 -), 화면을 받은 시각
+VIEW_TTL=15             # 짝을 아는 창의 화면을 다시 받는 주기(초)
+VIEW_RETRY=6            # 짝을 모르는 창의 화면을 다시 받는 주기(초)
+VIEW_LAZY=0             # 1이면 짝을 아는 창은 오래됐어도 화면을 받지 않는다 (jump, 목록 화면의 첫 읽기)
+VIEW_READ=0
+declare -A VC_SID=() VC_CHK=() SN=()
 
 # /proc 번호 $1의 프로세스에서 부모로 올라가며 TMUX·TMUX_PANE을 찾아 창 키를 VP에 담는다 (지금 있는 창이 아니면 빈 값)
 proc_pane() {
@@ -428,11 +436,113 @@ resolve_bg() {
     return 0
 }
 
-# 백그라운드 세션마다 그 세션을 보여 주는 창을 VIEW_OF에 정한다. load가 창의 행을 다 만든 뒤(FOLLOWED·PARK_N) 부른다
+# 창 $@의 화면에서 Claude Code 입력란 위 테두리에 적힌 세션 이름(──── qq1 ────)을 SN[창 키]에 담는다 (없으면 빈 값).
+# psmux 실행 한 번이 100~200ms라 같은 psmux 세션의 창들은 한 번에 받는다: 창마다 capture-pane 뒤에 구분 줄을 찍는다
+screen_names() {
+    local p s sep line name out pi
+    local -A bysess=()
+    local -a args ps
+    SN=()
+    for p in "$@"; do
+        [[ -n "${P_TGT[$p]-}" ]] && bysess[${P_SESS[$p]}]+="$p "
+    done
+    sep="<<agentmon-$$-$RANDOM>>"
+    for s in "${!bysess[@]}"; do
+        ps=(${bysess[$s]}); args=()
+        for p in "${ps[@]}"; do
+            ((${#args[@]})) && args+=(';')
+            args+=(capture-pane -p -t "${P_TGT[$p]}" ';' display-message -p "$sep")
+        done
+        out=$("$PSMUX" "${args[@]}" 2>/dev/null) || continue
+        pi=0 name=
+        while IFS= read -r line; do
+            if [[ "$line" == *"$sep"* ]]; then
+                ((pi < ${#ps[@]})) && SN[${ps[pi]}]=$name
+                ((pi++)); name=
+                continue
+            fi
+            # 가로줄로 시작하는 줄만 본다. 화면에 여러 개면 맨 아래 것(지금 입력란)을 쓴다
+            [[ "$line" == ───* ]] || continue
+            line=${line%$'\r'}
+            # 이름은 줄 오른쪽 끝 가까이에 있다 (──────── qq1 ─)
+            [[ "$line" =~ ^───+\ (.+)\ ─+[[:space:]]*$ ]] && name=${BASH_REMATCH[1]}
+        done <<< "$out"
+    done
+}
+
+# 대상을 모르는 창(cp)과 창을 모르는 세션(want)이 1:1이 아닐 때, 창의 화면에 적힌 세션 이름으로 짝짓는다.
+# assign_views의 want·cp를 그대로 쓰고(짝지은 세션은 want에서, 창은 cp에서 뺀다) VIEW_OF에 담는다.
+# 화면을 받는 것은 느려서(창 하나에 100~200ms) 알아낸 짝을 VIEW_CACHE에 남겨 두고 다시 쓴다:
+#   짝을 아는 창은 VIEW_TTL초마다, 모르는 창(목록 화면이거나 이름 없는 세션)은 VIEW_RETRY초마다 다시 받는다.
+#   VIEW_LAZY=1(jump, 목록 화면의 첫 읽기)이면 짝을 아는 창은 오래됐어도 받지 않는다.
+# 입력란이 안 보일 때(권한 확인 화면 등)는 이름을 못 읽으므로 마지막으로 알아낸 짝을 그대로 쓴다
+match_screens() {
+    local now p sid t b n k dirty=0 out
+    local -a todo=()
+    local -A fresh=()
+    printf -v now '%(%s)T' -1
+    if ((!VIEW_READ)); then
+        VIEW_READ=1
+        if [[ -f "$VIEW_CACHE" ]]; then
+            while IFS=$'\t' read -r p sid t; do
+                [[ -n "$p" && "$t" =~ ^[0-9]+$ ]] || continue
+                [[ "$sid" == - ]] && sid=
+                VC_SID[$p]=$sid; VC_CHK[$p]=$t
+            done < "$VIEW_CACHE"
+        fi
+    fi
+    for p in "${cp[@]}"; do
+        [[ -n "$p" ]] || continue
+        sid=${VC_SID[$p]-}; t=${VC_CHK[$p]:-0}
+        if [[ -n "$sid" && -n "${want[$sid]-}" ]]; then
+            ((VIEW_LAZY || now - t < VIEW_TTL)) && continue
+        else
+            ((now - t < VIEW_RETRY)) && continue
+        fi
+        todo+=("$p")
+    done
+    if ((${#todo[@]})); then
+        screen_names "${todo[@]}"
+        for p in "${todo[@]}"; do
+            VC_CHK[$p]=$now; dirty=1
+            [[ -n "${SN[$p]-}" ]] || continue
+            # 그 이름의 세션이 want에 하나뿐일 때만 짝이다. 이름은 보이는데 want에 없으면 전에 알던 짝은 틀린 것이다
+            sid= n=0
+            for b in "${!want[@]}"; do
+                [[ "${S_NAME[$b]-}" == "${SN[$p]}" ]] && { sid=$b; ((n++)); }
+            done
+            ((n == 1)) || sid=
+            VC_SID[$p]=$sid
+            [[ -n "$sid" ]] && fresh[$p]=1
+        done
+    fi
+    # 방금 화면에서 확인한 짝을 먼저, 그다음 전에 알아 둔 짝을 쓴다
+    for t in 1 0; do
+        for k in "${!cp[@]}"; do
+            p=${cp[k]}
+            [[ -n "$p" ]] || continue
+            ((t)) && [[ -z "${fresh[$p]-}" ]] && continue
+            sid=${VC_SID[$p]-}
+            [[ -n "$sid" && -n "${want[$sid]-}" ]] || continue
+            VIEW_OF[$sid]=$p
+            unset "want[$sid]" "cp[$k]"
+        done
+    done
+    if ((dirty)); then
+        out=
+        for p in "${!VC_CHK[@]}"; do
+            [[ -n "${P_LOC[$p]+x}" ]] && out+="$p"$'\t'"${VC_SID[$p]:--}"$'\t'"${VC_CHK[$p]}"$'\n'
+        done
+        printf '%s' "$out" > "$VIEW_CACHE" 2>/dev/null
+    fi
+}
+
+# 백그라운드 세션마다 그 세션을 보여 주는 창을 VIEW_OF에 정한다. load가 창의 행을 다 만든 뒤(FOLLOWED·PARK_PANES) 부른다
 assign_views() {
     VIEW_OF=()
     local -A want=()    # 누가 보고 있는데 어느 창인지 아직 모르는 백그라운드 세션
-    local b k cands=$PARK_N cpane=$PARK_PANE
+    local -a cp=("${PARK_PANES[@]}")    # 대상을 모르는 창의 키 (psmux 창이 아니면 빈 값)
+    local b k
     for b in "${S_BGS[@]}"; do
         [[ -z "${FOLLOWED[$b]-}" && -z "${S_UNW[$b]-}" ]] && want[$b]=1
     done
@@ -448,10 +558,14 @@ assign_views() {
             # 백그라운드 세션이 아닌 것을 이어 가는 보통 세션이다
             [[ "${V_KIND[k]}" == resume ]] && continue
         fi
-        ((cands++)); cpane=${V_PANE[k]}
+        cp+=("${V_PANE[k]}")
     done
-    if ((cands == 1 && ${#want[@]} == 1)) && [[ -n "$cpane" ]]; then
-        for b in "${!want[@]}"; do VIEW_OF[$b]=$cpane; done
+    ((${#cp[@]} && ${#want[@]})) || return 0
+    # 1:1이 아니면 창의 화면에 적힌 세션 이름으로 짝짓고, 남은 것이 1:1이면 그것도 짝이다
+    ((${#cp[@]} == 1 && ${#want[@]} == 1)) || match_screens
+    if ((${#cp[@]} == 1 && ${#want[@]} == 1)); then
+        cp=("${cp[@]}")
+        [[ -n "${cp[0]}" ]] && for b in "${!want[@]}"; do VIEW_OF[$b]=${cp[0]}; done
     fi
     return 0
 }
@@ -466,7 +580,7 @@ view_key() {
 load() {
     declare -gA S_NAME S_PARK S_JOB S_STATUS S_STATT S_CWD S_BJOB S_UNW P_LOC P_SESS P_TGT P_ID P_IDN P_ACT P_WIDX P_TOP P_LEFT
     declare -gA FOLLOWED=() LIVE_BG=() VIEW_OF=()
-    PARK_N=0 PARK_PANE=
+    PARK_PANES=()
     load_sessions
     if [[ "${1:-}" == nopanes ]]; then PSMUX_OK=0; P_LOC=(); else load_panes; fi
     R_PANE=(); R_STATE=(); R_TIME=(); R_SEEN=(); R_SID=(); R_CWD=(); R_NAME=(); R_PROMPT=(); R_REASON=(); R_BG=(); R_VIEW=(); ORDER=()
@@ -515,7 +629,7 @@ load() {
             # 백그라운드로 보낸 세션이 끝났거나 아무도 보고 있지 않으면, 이 창은 그 세션 대신 claude agents 목록이나
             # 거기서 연 다른 세션을 보여 주고 있다 (assign_views)
             b=${S_JOB[${S_PARK[$sid]}]-}
-            if [[ -z "$b" || -n "${S_UNW[$b]-}" ]]; then ((PARK_N++)); PARK_PANE=$pane; fi
+            [[ -z "$b" || -n "${S_UNW[$b]-}" ]] && PARK_PANES+=("$pane")
             R_ORIG_SID=$sid; follow_bg "$i" "$f"
         fi
         ORDER+=("$i")
@@ -605,6 +719,7 @@ goto_row() {
 cmd_jump() {
     local want=${1:-need} cur_id=${2:-${TMUX_PANE:-}} cur_sess=${3:-} cur=
     [[ -n "${LABEL[$want]+x}" && "$want" != gone ]] || { printf '알 수 없는 상태: %s (need|fail|done|working|idle|latest)\n' "$want" >&2; exit 1; }
+    VIEW_LAZY=1
     load
     if ((!PSMUX_OK)); then
         printf 'agentmon: psmux에 연결하지 못했습니다\n' >&2
@@ -948,7 +1063,7 @@ render() {
         disp_width "$label"
         printf -v rule '%*s' $((W - 1 - 2 - DW > 0 ? W - 1 - 2 - DW : 1)) ''
         buf+="${E}[90m──${label}${rule// /─}${E}[0m${E}[K"$'\n'
-        buf+="${E}[2m  psmux 창 없이 도는 백그라운드 세션입니다. ${R_PROMPT[${ORDER[SEL]}]} 로 열 수 있습니다.${E}[0m${E}[K"$'\n'
+        buf+="${E}[2m  psmux 창 없이 도는 백그라운드 세션입니다. Enter를 누르면 새 window에서 엽니다 (${R_PROMPT[${ORDER[SEL]}]}).${E}[0m${E}[K"$'\n'
     elif ((prev_h && total)); then
         local p=$VK cap l rule= label
         local -a lines=()
@@ -1009,6 +1124,44 @@ fetch_preview() {
     [[ -n "$p" && -n "${P_TGT[$p]-}" ]] || return 1
     PREV_CACHE[$p]=$("$PSMUX" capture-pane -p -t "${P_TGT[$p]}" 2>/dev/null)
     PREV_FRESH=$p
+}
+
+# 보여 주는 창을 모르는 백그라운드 세션(번호 i)을 새 window에서 연다. $2=지금 있는 창의 키 (없어도 됨).
+# 새 window는 지금 psmux 세션에 만들고 세션 이름을 붙이며, 그 안에서 'agentmon.sh attach <jobId>'를 Git Bash로
+# 실행한다 (claude attach가 끝나면 window도 닫힌다). Git Bash에서 띄워야 다음 갱신 때 /proc에서 그 프로세스를 찾아
+# 이 행의 WINDOW 칸이 새 window로 바뀐다 (assign_views). 명령은 psmux가 PowerShell을 거쳐 실행하므로
+# 공백·따옴표가 없게 짧은 경로(C:/PROGRA~1/...)만 쓴다. 열었으면 0
+open_bg() {
+    local i=$1 cur=${2:-} job sess= name paths root self out
+    job=${S_BJOB[${R_SID[i]}]-}
+    [[ "$job" =~ ^[A-Za-z0-9_-]+$ ]] || { MSG='이 세션의 job id를 알 수 없습니다'; return 1; }
+    [[ -n "$cur" ]] && sess=${P_SESS[$cur]-}
+    # 지금 어느 psmux 세션에 있는지 모르면(psmux 밖에서 실행) 만들 곳이 없다
+    if [[ -z "$sess" && -z "${TMUX:-}" ]]; then
+        MSG="psmux 밖이라 새 window를 만들 수 없습니다: ${R_PROMPT[i]} 로 여세요"
+        return 1
+    fi
+    self=$SELF
+    [[ "$self" == /* || "$self" == [A-Za-z]:* ]] || self="$PWD/$self"
+    paths=$(cygpath -m -s / "$self" 2>/dev/null)
+    root=${paths%%$'\n'*}; self=${paths#*$'\n'}
+    root=${root%$'\r'}; self=${self%$'\r'}
+    if [[ -z "$paths" || "$root" == "$paths" || "$root$self" == *" "* ]]; then
+        MSG="Git Bash·agentmon 경로를 찾지 못했습니다: ${R_PROMPT[i]} 로 여세요"
+        return 1
+    fi
+    # window 이름: 세션 이름 (없으면 job id). 길면 20자까지
+    name=${R_NAME[i]}
+    [[ -n "$name" && "$name" != - ]] || name=$job
+    name=${name:0:20}
+    out=$("$PSMUX" new-window ${sess:+-t "$sess:"} -n "$name" -P -F '#{pane_id}' "${root%/}/bin/bash.exe $self attach $job" 2>/dev/null)
+    if [[ ! "$out" =~ ^%[0-9]+ ]]; then
+        MSG="새 window를 만들지 못했습니다: ${R_PROMPT[i]} 로 여세요"
+        return 1
+    fi
+    mark_seen "$i"
+    MSG="${R_NAME[i]} 세션을 새 window에 열었습니다"
+    return 0
 }
 
 # 번호 i의 세션을 끝낸다: 한 번 더 확인받고 그 pane을 닫는다 (Ctrl+X)
@@ -1104,9 +1257,15 @@ handle_key() {
             ((total)) || return 0
             view_key "${ORDER[SEL]}"
             if [[ -n "${R_BG[${ORDER[SEL]}]-}" && -z "$VK" ]]; then
-                # 보여 주는 창을 모르는 백그라운드 세션: 갈 창이 없다. 완료·실패 표시는 확인한 것으로 둔다
+                # 보여 주는 창을 모르는 백그라운드 세션: 갈 창이 없으니 새 window를 만들어 거기서 연다.
+                # 못 열어도 완료·실패 표시는 확인한 것으로 둔다
                 mark_seen "${ORDER[SEL]}"
-                MSG="창 없는 백그라운드 세션입니다: ${R_PROMPT[${ORDER[SEL]}]} 로 여세요"
+                if ((!PSMUX_OK)); then MSG="psmux에 연결하지 못했습니다: ${R_PROMPT[${ORDER[SEL]}]} 로 여세요"
+                elif PKEY=$SELF_KEY; [[ -n "$PKEY" ]] || pane_key "${TMUX_PANE:-}"; open_bg "${ORDER[SEL]}" "$PKEY"; then
+                    ((PICK)) && exit 0
+                    ((WINMODE)) && HIDDEN=1
+                    load; PREV_FRESH=
+                fi
             elif ((!PSMUX_OK)); then MSG='psmux에 연결하지 못해 이동할 수 없습니다'
             elif PKEY=$SELF_KEY; [[ -n "$PKEY" ]] || pane_key "${TMUX_PANE:-}"; goto_row "${ORDER[SEL]}" "$PKEY"; then
                 ((PICK)) && exit 0
@@ -1154,7 +1313,10 @@ cmd_ui() {
     # 대체 화면, 커서 숨김, 줄 끝 자동 줄바꿈 끔 (넘치는 줄이 화면을 밀지 않게)
     printf '\033[?1049h\033[?25l\033[?7l\033[H\033[2J'
 
+    # 첫 화면은 빨리: 화면에서 알아내 둔 짝(VIEW_CACHE)이 있으면 그대로 쓰고, 다음 갱신부터 다시 확인한다
+    VIEW_LAZY=1
     load
+    VIEW_LAZY=0
     win_update
     render
     local last now key wait_s every
@@ -1199,15 +1361,33 @@ cmd_ui() {
     done
 }
 
+# 새 window 안에서 백그라운드 세션을 연다 (open_bg가 만든 window의 명령). claude attach가 오류로 끝나거나
+# 3초 안에 끝나면 (세션이 없음·다른 터미널에서 열려 있음 등) 메시지를 읽을 수 있게 키를 기다렸다가 닫는다
+cmd_attach() {
+    local job=${1:-} rc start=$SECONDS
+    if [[ ! "$job" =~ ^[A-Za-z0-9_-]+$ ]]; then
+        printf '사용: agentmon.sh attach <jobId>\n' >&2
+        exit 1
+    fi
+    claude attach "$job"
+    rc=$?
+    if ((rc != 0 || SECONDS - start < 3)); then
+        printf '\n[agentmon] claude attach %s 가 바로 끝났습니다 (종료 코드 %d). 아무 키나 누르면 이 창을 닫습니다. ' "$job" "$rc"
+        IFS= read -rsn1 _
+    fi
+    exit 0
+}
+
 # ---------------------------------------------------------------- 진입점
 
 case "${1:-}" in
     jump) shift; cmd_jump "$@" ;;
     summary) cmd_summary ;;
     list) cmd_list ;;
+    attach) shift; cmd_attach "$@" ;;
     --pick) PICK=1; PREVIEW=0; cmd_ui ;;
     --window) WINMODE=1; PREVIEW=0; cmd_ui ;;
     ''|ui) cmd_ui ;;
-    -h|--help) sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    -h|--help) sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *) printf '알 수 없는 명령: %s (agentmon.sh --help)\n' "$1" >&2; exit 1 ;;
 esac
