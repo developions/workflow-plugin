@@ -161,6 +161,16 @@ last=$(printf '%s\n' "$out" | tail -1 | cut -f1,3)
 [[ "$last" == $'gone\tz-9' ]] && ok 'agentmon sessions: 세션 파일 없는 창은 gone으로 맨 아래' || bad "agentmon sessions: 끝 줄 — $last"
 has "$out" $'working\t'"$now"$'\tb-1\tb-1\tbg' 'agentmon sessions: 창 없는 백그라운드 세션'
 [[ $(printf '%s\n' "$out" | wc -l) == 4 ]] && ok 'agentmon sessions: 행 4개' || bad "agentmon sessions: 행 수 — $out"
+# psmux 위치는 한 번 찾으면 ~/.claude/agentmon/psmux.path에 남겨 다음 실행이 하위 셸 없이 쓴다
+[[ "$(cat "$H/.claude/agentmon/psmux.path" 2>/dev/null)" == "$tmp/bin/psmux" ]] && ok 'agentmon psmux 위치: 찾은 경로를 남김' || bad "agentmon psmux 위치: $(cat "$H/.claude/agentmon/psmux.path" 2>&1)"
+# 남긴 경로가 없어졌으면(psmux를 옮겨 설치) PATH에서 다시 찾는다
+printf '%s\n' "$tmp/없는곳/psmux" > "$H/.claude/agentmon/psmux.path"
+[[ "$(am sessions | head -1 | cut -f5)" == main:1 && "$(cat "$H/.claude/agentmon/psmux.path")" == "$tmp/bin/psmux" ]] \
+    && ok 'agentmon psmux 위치: 남긴 경로가 없으면 다시 찾음' || bad "agentmon psmux 위치: 다시 찾기 — $(cat "$H/.claude/agentmon/psmux.path")"
+# 세션 파일은 한 번에 읽는다: 끝 줄바꿈이 없어도, 한글 이름도 그대로
+printf '{"sessionId":"a-2","name":"베타 둘","cwd":"C:\\\\w"}' > "$H/.claude/sessions/a-2.json"
+has "$(am list | grep -F 'main:2')" '베타 둘' 'agentmon 세션 파일: 끝 줄바꿈 없는 파일도 읽음'
+printf '{"sessionId":"a-2","name":"베타","cwd":"C:\\\\w"}\n' > "$H/.claude/sessions/a-2.json"
 
 out=$(am list)
 has "$(printf '%s\n' "$out" | grep -F '감마')" 'claude attach j1' 'agentmon NOTE: .work 없으면 claude attach'
