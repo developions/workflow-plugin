@@ -271,6 +271,8 @@ COLOR_CACHE="$HOME/.claude/agentmon/colors"
 COLOR_STAMP="$HOME/.claude/agentmon/colors.stamp"
 PROJ_DIR="$HOME/.claude/projects"
 declare -A S_COLOR=()   # 세션 id → 색 이름 (없으면 -)
+JOBS_DIR="$HOME/.claude/jobs"
+declare -A J_COLOR=()   # 세션 id → 백그라운드 세션 색 (load_job_colors)
 declare -A S_TRANS=()   # 세션 id → 기록 파일 경로 (못 찾았으면 !)
 declare -A S_TRIES=()   # 세션 id → 기록 파일을 모든 폴더에서 찾아본 횟수
 TRANS_TRIES=3
@@ -312,11 +314,29 @@ collect_colors() {
     return 0
 }
 
+# 백그라운드 세션(claude agents 목록·claude attach로 여는 세션)의 색. 데몬이 ~/.claude/jobs/<jobId>/state.json의
+# "color"에 두고, 세션 기록에는 agent-color 줄이 없을 수 있다(/clear 뒤 새로 시작한 기록, 목록에서 바꾼 색).
+# 그 파일의 sessionId(처음 세션 id)·resumeSessionId(지금 기록의 세션 id) → 색을 J_COLOR에 담는다 (파일은 2KB 안팎)
+load_job_colors() {
+    J_COLOR=()
+    local f c
+    for f in "$JOBS_DIR"/*/state.json; do
+        [[ -f "$f" ]] || continue
+        slurp "$f"
+        jfield color "$C"; c=$V
+        [[ -n "$c" ]] || continue
+        jfield sessionId "$C"; [[ -n "$V" ]] && J_COLOR[$V]=$c
+        jfield resumeSessionId "$C"; [[ -n "$V" ]] && J_COLOR[$V]=$c
+    done
+}
+
 # 행들의 세션 색을 맞춘다. 저장해 둔 색을 바로 쓰고, 처음 보거나 바뀐 기록은 grep을 백그라운드로 띄워
-# 다음 load에서 받는다 (grep 한 번이 100ms 넘게 걸려 popup이 늦게 뜨지 않게). $1=wait면 기다려 바로 받는다
+# 다음 load에서 받는다 (grep 한 번이 100ms 넘게 걸려 popup이 늦게 뜨지 않게). $1=wait면 기다려 바로 받는다.
+# 백그라운드 세션은 state.json의 색(J_COLOR)을 쓰고 기록은 읽지 않는다
 load_colors() {
     local sid f i cwd n
     local -a files=()
+    load_job_colors
     if ((!COLOR_READ)); then
         COLOR_READ=1
         if [[ -f "$COLOR_CACHE" ]]; then
@@ -327,7 +347,7 @@ load_colors() {
     ((COLOR_LAZY)) && return 0
     for i in "${ORDER[@]}"; do
         sid=${R_SID[i]}
-        [[ -n "$sid" ]] || continue
+        [[ -n "$sid" && -z "${J_COLOR[$sid]-}" ]] || continue
         f=${S_TRANS[$sid]-}
         if [[ -z "$f" || "$f" == '!' ]]; then
             # 기록 폴더 이름은 작업 폴더 경로의 영문자·숫자 아닌 글자를 -로 바꾼 것이다. 없으면 모든 폴더에서 찾는다.
@@ -1293,7 +1313,7 @@ render() {
         # 이름 칸: /color로 정한 세션 색을 이름 앞 막대(▌)로만 보여 준다. 막대는 선택 반전을 끄고 칠한다
         # (반전되면 막대 색이 배경으로 번진다). 색이 없으면 그 자리는 빈칸이다
         fit "${R_NAME[i]}" "$w_name"; name=$F
-        bg=${NAME_FG[${S_COLOR[${R_SID[i]}]:--}]-}
+        bg=${R_SID[i]}; bg=${bg:+${J_COLOR[$bg]:-${S_COLOR[$bg]:--}}}; bg=${NAME_FG[${bg:--}]-}
         if [[ -n "$bg" ]]; then name="${E}[27;${bg}m▌${E}[0m${sel}${style}${name}"
         else name=" ${name}"
         fi

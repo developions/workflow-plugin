@@ -4,7 +4,7 @@
 # (마지막 요청의 요약·상태·걸린 시간·오늘 요청 수)을 둔다. 이력은 쌓아 보이지 않는다.
 # 세션 상태와 순서는 agentmon.sh sessions에서 받고(종료됨은 빼고), 요청은 sysmon 플러그인의 hook(worklog-hook.sh)이
 # ~/.claude/worklog/<날짜>.log에 남긴 것을 읽는다(오늘과 전날). 세션 이름은 ~/.claude/sessions/*.json(/rename),
-# 색은 세션 기록의 /color에서 가져온다.
+# 색은 세션 기록의 /color(백그라운드 세션은 ~/.claude/jobs/<jobId>/state.json)에서 가져온다.
 #
 # 사용:
 #   worklog.sh              현황 화면. ↑↓(k/j)·PgUp/PgDn·Home/End(g/G) 스크롤, q 종료
@@ -17,6 +17,7 @@ export LC_CTYPE=C.UTF-8
 LOG_DIR="$HOME/.claude/worklog"
 SESS_DIR="$HOME/.claude/sessions"
 PROJ_DIR="$HOME/.claude/projects"
+JOBS_DIR="$HOME/.claude/jobs"
 NAME_CACHE="$LOG_DIR/names"          # 세션 id → 이름·색 (세션이 끝나 세션 파일이 없어진 뒤에도 쓰려고 남긴다)
 COLOR_STAMP="$LOG_DIR/colors.stamp"
 INTERVAL=${WORKLOG_INTERVAL:-1}
@@ -53,6 +54,7 @@ DAY=        # 보고 있는 날짜 (YYYY-MM-DD)와 그 안의 한 시각(epoch),
 DAY_T= DAY0=
 
 declare -A S_NAME=() S_COLOR=() S_TRANS=() SEEN_SID=() CACHED=()
+declare -A J_COLOR=()            # 세션 id → 백그라운드 세션 색 (load_job_colors)
 declare -A S_GUESS=() S_TRIES=()   # 세션 id → 작업 폴더로 짐작한 기록 경로, 모든 폴더 검색 횟수 (load_colors)
 TRANS_TRIES=3                      # 기록 파일을 못 찾은 세션의 모든 폴더 검색 횟수 (5초 갱신마다 한 번)
 CACHE_DIRTY=0
@@ -188,13 +190,35 @@ load_names() {
     done
 }
 
+# 백그라운드 세션(claude agents 목록·claude attach로 여는 세션)의 색. 데몬이 ~/.claude/jobs/<jobId>/state.json의
+# "color"에 두고, 세션 기록에는 agent-color 줄이 없을 수 있다(/clear 뒤 새로 시작한 기록, 목록에서 바꾼 색).
+# 그 파일의 sessionId(처음 세션 id)·resumeSessionId(지금 기록의 세션 id) → 색을 J_COLOR에 담는다 (파일은 2KB 안팎)
+load_job_colors() {
+    J_COLOR=()
+    local f c C
+    for f in "$JOBS_DIR"/*/state.json; do
+        [[ -f "$f" ]] || continue
+        C=; IFS= read -r -d '' C < "$f"
+        jfield color "$C"; c=$V
+        [[ -n "$c" ]] || continue
+        jfield sessionId "$C"; [[ -n "$V" ]] && J_COLOR[$V]=$c
+        jfield resumeSessionId "$C"; [[ -n "$V" ]] && J_COLOR[$V]=$c
+    done
+}
+
 # 이력에 나온 세션의 /color를 읽는다. 세션 기록에 {"type":"agent-color","agentColor":"red",...} 줄로 남고
-# 마지막 줄이 지금 색이다. 기록은 수 MB라 처음 보거나 스탬프 뒤에 바뀐 기록만 grep 한 번으로 읽는다
+# 마지막 줄이 지금 색이다. 기록은 수 MB라 처음 보거나 스탬프 뒤에 바뀐 기록만 grep 한 번으로 읽는다.
+# 백그라운드 세션은 state.json의 색(J_COLOR)을 쓰고 기록은 읽지 않는다
 load_colors() {
     local sid f i cwd line
     local -a files=()
     local -A fsid=()
+    load_job_colors
     for sid in "${!SEEN_SID[@]}"; do
+        if [[ -n "${J_COLOR[$sid]-}" ]]; then
+            [[ "${S_COLOR[$sid]-}" == "${J_COLOR[$sid]}" ]] || { S_COLOR[$sid]=${J_COLOR[$sid]}; CACHE_DIRTY=1; }
+            continue
+        fi
         f=${S_TRANS[$sid]-}
         if [[ -z "$f" || "$f" == '!' ]]; then
             # 기록 폴더 이름은 작업 폴더 경로의 영문자·숫자 아닌 글자를 -로 바꾼 것이다. 없으면 모든 폴더에서 찾는다.
@@ -443,7 +467,7 @@ format_sess() {
     done
     [[ -n "$r" ]] && cwd=${L_CWD[r]}
     name_of "$sid" "$cwd"
-    c=${S_COLOR[$sid]-}
+    c=${J_COLOR[$sid]:-${S_COLOR[$sid]-}}
     if [[ -n "$c" && -n "${NAME_FG[$c]-}" ]]; then sq="${E}[${NAME_FG[$c]}m■${E}[0m"; else sq="${E}[90m□${E}[0m"; fi
     fit "$NM" "$sw"; nm=$F
     if ((NM_NAMED)); then nm="${E}[1m$nm${E}[0m"; else nm="${E}[90m$nm${E}[0m"; fi

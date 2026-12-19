@@ -88,6 +88,16 @@ hasnt "$line" '오늘' 'worklog: 전날 요청은 오늘 건수에 안 셈'
 line=$(printf '%s\n' "$out" | grep -F 'main:3')
 has "$line" 'proj' 'worklog: 이름 없는 세션은 작업 폴더 이름'
 has "$line" '요청 기록 없음' 'worklog: 요청 없는 세션'
+# 세션 색: 창 세션은 세션 기록의 agent-color 줄, 백그라운드 세션은 jobs/<jobId>/state.json의 color가
+# 기록보다 앞선다 (claude agents로 연 세션은 /clear 뒤 새 기록에 agent-color 줄이 없고, 목록에서 바꾼 색도 기록에 없다)
+mkdir -p "$H/.claude/projects/C--w" "$H/.claude/jobs/jb"
+printf '{"type":"agent-color","agentColor":"red","sessionId":"s-work"}\n' > "$H/.claude/projects/C--w/s-work.jsonl"
+printf '{"type":"agent-color","agentColor":"blue","sessionId":"s-bg"}\n' > "$H/.claude/projects/C--w/s-bg.jsonl"
+printf '{\n  "detail": "x",\n  "color": "purple",\n  "sessionId": "s-first",\n  "resumeSessionId": "s-bg"\n}\n' > "$H/.claude/jobs/jb/state.json"
+rm -f "$H/.claude/worklog/names" "$H/.claude/worklog/colors.stamp"
+raw=$(HOME="$H" FAKE_LIVE="$H/live" COLUMNS=200 bash "$H/scripts/worklog.sh" list 2>&1)
+has "$(printf '%s\n' "$raw" | grep -F '작업B')" $'\e[31m■' 'worklog 색: 창 세션은 세션 기록의 agent-color'
+has "$(printf '%s\n' "$raw" | grep -F '작업P')" $'\e[35m■' 'worklog 색: 백그라운드 세션은 state.json의 color (기록보다 앞섬)'
 : > "$H/live"
 out=$(HOME="$H" FAKE_LIVE="$H/live" bash "$H/scripts/worklog.sh" list 2>&1 | strip)
 has "$out" '떠 있는 세션이 없습니다' 'worklog: 떠 있는 세션이 없을 때'
@@ -194,6 +204,16 @@ printf '%s\n%s\n%s\n%s\n%s\n' '어제 한 긴 요청입니다 여기' '어제 �
 line=$(am list | grep -F '감마')
 has "$line" '완료 · 5초 · 어제' 'agentmon NOTE: 전날 요청은 · 어제'
 hasnt "$line" '오늘' 'agentmon NOTE: 전날 요청 수는 안 셈'
+
+# 목록 화면의 색 막대: 백그라운드 세션(b-1, jobId j1)은 기록 파일이 없어도 jobs/j1/state.json의 color를 쓴다
+mkdir -p "$H/.claude/jobs/j1" "$H/.claude/projects/C--w"
+printf '{\n  "color": "green",\n  "sessionId": "b-0",\n  "resumeSessionId": "b-1"\n}\n' > "$H/.claude/jobs/j1/state.json"
+printf '{"type":"agent-color","agentColor":"cyan","sessionId":"a-1"}\n' > "$H/.claude/projects/C--w/a-1.jsonl"
+sed '/^# -* 진입점$/,$d' "$src/agentmon.sh" > "$tmp/am-lib.sh"
+colors=$(HOME="$H" PATH="$tmp/bin:$PATH" bash -c 'source "$1"; load; load_colors wait
+    for i in "${ORDER[@]}"; do bg=${R_SID[i]}; bg=${bg:+${J_COLOR[$bg]:-${S_COLOR[$bg]:--}}}; printf "%s=%s\n" "${R_SID[i]}" "$bg"; done' _ "$tmp/am-lib.sh" 2>&1)
+has "$colors" 'b-1=green' 'agentmon 색: 백그라운드 세션은 state.json의 color'
+has "$colors" 'a-1=cyan' 'agentmon 색: 창 세션은 세션 기록의 agent-color'
 
 # ---------------------------------------------------------------- popup NOTE = worklog 현황
 
