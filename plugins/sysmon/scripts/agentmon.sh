@@ -13,7 +13,7 @@
 # 그 판정에 hook(agentmon-hook.sh)이 ~/.claude/agentmon/watched/에 남긴 '완료를 누가 보고 있었는지'도 쓴다.
 #
 # 사용:
-#   agentmon.sh                 목록 화면. ↑↓(k/j) 선택, Enter 이동,
+#   agentmon.sh                 목록 화면. ↑↓(k/j) 선택, Enter 이동, Space 완료·실패를 열지 않고 확인함으로 표시,
 #                               Ctrl+X 세션 끝내기(창 닫기), Tab 미리보기 켜고 끄기, q 종료
 #   agentmon.sh --pick          목록에서 Enter로 이동하면 바로 끝난다. 미리보기는 꺼진 채로 시작한다
 #                               (psmux display-popup용)
@@ -25,6 +25,8 @@
 #                               이미 그 상태의 창에 있으면 다음 창으로 (다시 누르면 차례로 돈다)
 #   agentmon.sh summary         psmux 상태줄용 요약 (예: need 2 fail 1). psmux를 부르지 않는다
 #   agentmon.sh list [--all]    상태 목록을 한 번 출력한다 (--all: 숨긴 백그라운드 세션까지)
+#   agentmon.sh ack <행 키>     그 행의 완료·실패를 확인한 것으로 표시한다 (목록 화면의 Space와 같다).
+#                               행 키: 백그라운드 세션은 bg-<jobId>, 창의 세션은 <서버 pid>-<pane 번호>
 #   agentmon.sh attach <jobId>  claude attach <jobId>를 실행한다 (bg 행에서 Enter를 누르면 새 window가 이 명령으로 뜬다)
 #   agentmon.sh sessions        목록 순서대로 한 줄에 한 세션: 상태\t바뀐 시각(epoch)\t세션 id\t원래 세션 id\t위치\t작업 폴더
 #                               (worklog.sh가 세션을 상태별로 묶을 때 쓴다. 원래 세션 id는 창에서 백그라운드로 보낸
@@ -59,6 +61,16 @@ declare -A LABEL=([need]='입력 대기' [fail]='실패' [done]='완료' [workin
 
 # 파일 하나를 C에 읽는다 (외부 프로그램 없이)
 slurp() { C=; IFS= read -r -d '' C < "$1"; }
+
+# 상태 파일 $1에 한 줄 $2를 쓴다. 같은 폴더의 임시 파일(.<이름>.<pid>)에 쓰고 이름을 바꿔 넣는다.
+# 상태줄 요약·popup·worklog가 같은 파일을 겹쳐 읽고 쓰므로, 그 자리에서 덮어쓰면 쓰는 도중의 빈 파일을 다른 쪽이 읽어
+# 처음 보는 세션으로 알고 '대기'로 덮어쓴다 (확인하지 않은 완료가 사라진다). 이름을 못 바꾸면 그 자리에 쓴다
+put_state() {
+    local tmp="${1%/*}/.${1##*/}.$$"
+    if printf '%s\n' "$2" > "$tmp" 2>/dev/null && mv -f "$tmp" "$1" 2>/dev/null; then return 0; fi
+    rm -f "$tmp" 2>/dev/null
+    printf '%s\n' "$2" > "$1" 2>/dev/null
+}
 
 # JSON 문자열 필드 하나를 V에 꺼낸다
 jfield() {
@@ -154,7 +166,7 @@ follow_bg() {
     t=${S_STATT[$b]-}
     if [[ -n "$t" ]]; then t=$((t / 1000)); else printf -v t '%(%s)T' -1; fi
     R_STATE[i]=$st; R_TIME[i]=$t; R_SEEN[i]=0; R_REASON[i]=
-    printf '%s\t%s\t0\t%s\t%s\t%s\t-\n' "$st" "$t" "$R_ORIG_SID" "${R_CWD[i]}" "${R_PROMPT[i]:--}" > "$f" 2>/dev/null
+    put_state "$f" "$st"$'\t'"$t"$'\t0\t'"$R_ORIG_SID"$'\t'"${R_CWD[i]}"$'\t'"${R_PROMPT[i]:--}"$'\t-'
 }
 
 # psmux 창 없이 도는 백그라운드 세션(claude --bg, claude agents로 띄운 세션)을 행 i로 만든다. $1=행 번호 $2=세션 id.
@@ -166,8 +178,11 @@ follow_bg() {
 #
 # 보다가 나간 세션의 완료·실패는 확인한 것으로 친다 (claude agents·claude attach로 열어 일을 시키고 결과를 본 뒤
 # exit로 나가면, 세션은 살아 있어도 목록에 '확인하지 않은 완료'로 남지 않고 quiet_row로 숨는다).
-# 누가 보고 있는(unwatched가 아닌) 동안의 완료·실패에는 상태 파일의 대기 이유 칸에 w<본 시각>을 남기고(WATCH_MARK초마다
-# 다시), 그 표시가 WATCH_KEEP초 안의 것인데 unwatched가 되었으면 방금 보던 사람이 나간 것이므로 확인함(1)으로 바꾼다.
+# 누가 보고 있는(unwatched가 아닌) 동안의 완료·실패에는 ~/.claude/agentmon/watched/<jobId>.w에 본 시각을 남기고
+# (WATCH_MARK초마다 다시), 그 표시가 WATCH_KEEP초 안의 것인데 unwatched가 되었으면 방금 보던 사람이 나간 것이므로
+# 확인함(1)으로 바꾼다. 1.28.0까지는 이 표시를 상태 파일의 대기 이유 칸(w<본 시각>)에 두어 상태 파일을 10초마다 다시
+# 썼고, 겹쳐 읽은 다른 agentmon이 빈 파일을 보고 완료를 '대기'로 덮어쓰곤 했다. 이제 상태 파일은 상태·확인이 바뀔 때만
+# 쓴다 (put_state). 상태 파일이 안 읽히면 바꿔 쓰는 도중일 수 있어 잠깐 뒤 한 번 더 읽는다.
 # 보고 있다는 것만으로는 확인으로 치지 않는다 (다른 창에 열어 둔 세션이 끝난 것을 상태줄 요약이 계속 알려야 한다).
 # 표시가 오래됐으면(상태줄 요약이 돌지 않는 동안: psmux를 통째로 닫았을 때 등) 나가는 것을 본 것이 아니므로 그대로 둔다.
 #
@@ -183,10 +198,14 @@ WATCH_KEEP=30
 WATCH_SLACK=60
 WATCH_DIR="$HOME/.claude/agentmon/watched"
 bg_row() {
-    local i=$1 b=$2 job=${S_BJOB[$2]} st= t= seen=0 osid cwd prompt reason= new w= now dirty=0 m=
-    local f="$STATE_DIR/bg-$job"
-    [[ -f "$f" ]] && IFS=$'\t' read -r st t seen osid cwd prompt reason < "$f"
-    [[ "$reason" =~ ^w([0-9]+)$ ]] && w=${BASH_REMATCH[1]}
+    local i=$1 b=$2 job=${S_BJOB[$2]} st= t= seen=0 osid cwd prompt reason= new w= now dirty=0 m= n
+    local f="$STATE_DIR/bg-$job" wf="$WATCH_DIR/$job.w"
+    { IFS=$'\t' read -r st t seen osid cwd prompt reason < "$f"; } 2>/dev/null
+    if [[ -z "$st" ]]; then
+        # 다른 agentmon이 바꿔 쓰는 도중일 수 있다: 잠깐 뒤 한 번 더 읽는다
+        for ((n = 0; n < 3000; n++)); do :; done
+        { IFS=$'\t' read -r st t seen osid cwd prompt reason < "$f"; } 2>/dev/null
+    fi
     case "${S_STATUS[$b]-}" in
         busy) new=working ;;
         waiting) new=need ;;
@@ -198,26 +217,32 @@ bg_row() {
     if [[ "$new" != "$st" || ! "$t" =~ ^[0-9]+$ ]]; then
         t=${S_STATT[$b]-}
         if [[ -n "$t" ]]; then t=$((t / 1000)); else printf -v t '%(%s)T' -1; fi
-        seen=0; w=; dirty=1
+        seen=0; dirty=1
+        [[ -s "$wf" ]] && : > "$wf" 2>/dev/null
     fi
     if [[ ("$new" == done || "$new" == fail) && "$seen" != 1 ]]; then
         printf -v now '%(%s)T' -1
+        [[ -s "$wf" ]] && { read -r w < "$wf"; } 2>/dev/null
+        [[ "$w" =~ ^[0-9]+$ ]] || w=
         if [[ -z "${S_UNW[$b]-}" ]]; then
-            if [[ -z "$w" ]] || ((now - w >= WATCH_MARK)); then w=$now; dirty=1; fi
+            if [[ -z "$w" ]] || ((now - w >= WATCH_MARK)); then
+                [[ -d "$WATCH_DIR" ]] || mkdir -p "$WATCH_DIR" 2>/dev/null
+                printf '%s\n' "$now" > "$wf" 2>/dev/null
+            fi
         else
             if [[ -n "$w" ]]; then
-                ((now - w <= WATCH_KEEP)) && seen=1
-                w=; dirty=1
+                ((now - w <= WATCH_KEEP)) && { seen=1; dirty=1; }
+                : > "$wf" 2>/dev/null
             fi
             if [[ "$seen" != 1 && -s "$WATCH_DIR/$job" ]]; then
-                read -r m < "$WATCH_DIR/$job" 2>/dev/null
+                { read -r m < "$WATCH_DIR/$job"; } 2>/dev/null
                 if [[ "$m" =~ ^[0-9]+$ ]] && ((m >= t - WATCH_SLACK)); then seen=1; dirty=1; fi
             fi
         fi
     fi
     if ((dirty)); then
         [[ -d "$STATE_DIR" ]] || mkdir -p "$STATE_DIR" 2>/dev/null
-        printf '%s\t%s\t%s\t%s\t%s\t-\t%s\n' "$new" "$t" "${seen:-0}" "$b" "${S_CWD[$b]:--}" "${w:+w}${w:--}" > "$f" 2>/dev/null
+        put_state "$f" "$new"$'\t'"$t"$'\t'"${seen:-0}"$'\t'"$b"$'\t'"${S_CWD[$b]:--}"$'\t-\t-'
     fi
     R_PANE[i]="bg-$job"; R_BG[i]=1; R_STATE[i]=$new; R_TIME[i]=$t; R_SEEN[i]=${seen:-0}; R_SID[i]=$b; R_OSID[i]=$b
     R_CWD[i]=${S_CWD[$b]-}; R_NAME[i]=${S_NAME[$b]:--}; R_REASON[i]=
@@ -795,11 +820,18 @@ load() {
     [[ "${1:-}" == nopanes ]] || load_work
     # 끝났거나 창의 행이 따라가게 된 백그라운드 세션의 기록을 지운다
     for f in "$STATE_DIR"/bg-*; do
-        [[ -f "$f" && -z "${LIVE_BG[${f##*/bg-}]-}" ]] && rm -f "$f" 2>/dev/null
+        [[ -f "$f" ]] || continue
+        n=${f##*/bg-}
+        [[ -n "${LIVE_BG[$n]-}" ]] && continue
+        # 세션 파일을 못 읽었는데(Claude Code가 다시 쓰는 도중) 데몬 목록에는 있는 작업이면 둔다.
+        # 지우면 다음에 처음 보는 세션으로 알고 '대기'로 만들어 확인하지 않은 완료가 사라진다
+        [[ -z "${S_JOB[$n]-}" && -n "${ROSTER[$n]-}" ]] && continue
+        rm -f "$f" 2>/dev/null
     done
-    # 끝난 백그라운드 세션의 '보고 있던 완료' 표시(hook이 남긴 것)를 지운다
+    # 끝난 백그라운드 세션의 '보고 있던 완료' 표시(hook이 남긴 <jobId>, bg_row가 남긴 <jobId>.w)를 지운다
     for f in "$WATCH_DIR"/*; do
-        [[ -f "$f" && -z "${S_JOB[${f##*/}]-}" ]] && rm -f "$f" 2>/dev/null
+        n=${f##*/}; n=${n%.w}
+        [[ -f "$f" && -z "${S_JOB[$n]-}" && -z "${ROSTER[$n]-}" ]] && rm -f "$f" 2>/dev/null
     done
     # 열려 있지 않고 손도 필요 없는 백그라운드 세션은 뺀다 (행은 위에서 만들어 둬야 상태 기록이 이어진다)
     local -a keep=()
@@ -857,8 +889,24 @@ mark_seen() {
     [[ "${R_SEEN[i]}" == 1 ]] && return
     IFS=$'\t' read -r st t seen sid cwd prompt reason < "$f" 2>/dev/null || return
     [[ "$st" == "${R_STATE[i]}" && "$t" == "${R_TIME[i]}" ]] || return
-    printf '%s\t%s\t1\t%s\t%s\t%s\t%s\n' "$st" "$t" "$sid" "$cwd" "${prompt:--}" "${reason:--}" > "$f" 2>/dev/null
+    put_state "$f" "$st"$'\t'"$t"$'\t1\t'"$sid"$'\t'"$cwd"$'\t'"${prompt:--}"$'\t'"${reason:--}"
     R_SEEN[i]=1
+}
+
+# 행 $1의 완료·실패를 열지 않고 확인한 것으로 표시한다 (목록 화면의 Space, ack 명령). 결과 알림을 MSG에 담는다.
+# 열려 있지 않은 백그라운드 세션이면 다음 load에서 숨는다 (quiet_row). 표시했으면 0
+ack_row() {
+    local i=$1
+    case "${R_STATE[i]-}" in
+        done|fail)
+            if [[ "${R_SEEN[i]}" == 1 ]]; then MSG="${R_NAME[i]} 세션은 이미 확인한 것으로 표시돼 있습니다"; return 1; fi
+            mark_seen "$i"
+            if [[ "${R_SEEN[i]}" != 1 ]]; then MSG="${R_NAME[i]} 세션의 상태가 방금 바뀌어 표시하지 않았습니다"; return 1; fi
+            MSG="${R_NAME[i]} 세션의 ${LABEL[${R_STATE[i]}]}를 확인한 것으로 표시했습니다"
+            return 0
+            ;;
+        *) MSG='완료·실패 세션만 확인한 것으로 표시할 수 있습니다'; return 1 ;;
+    esac
 }
 
 # 번호 i의 창으로 이동한다 (백그라운드 세션은 그 세션을 보여 주는 창으로). $2=지금 있는 창의 키
@@ -1055,6 +1103,22 @@ cmd_list() {
 }
 
 # worklog.sh용: 목록 순서(row_before)대로 상태·바뀐 시각·세션 id·원래 세션 id·위치·작업 폴더를 탭으로 나눠 출력한다
+# 행 키 $1의 완료·실패를 확인한 것으로 표시한다. 표시했으면 0
+cmd_ack() {
+    local key=${1:-} i
+    [[ -n "$key" ]] || { printf '사용: agentmon.sh ack <행 키>  (bg-<jobId> 또는 <서버 pid>-<pane 번호>)\n' >&2; return 2; }
+    SHOW_ALL=1
+    load
+    for i in "${ORDER[@]}"; do
+        [[ "${R_PANE[i]}" == "$key" ]] || continue
+        ack_row "$i"; local rc=$?
+        printf '%s\n' "$MSG"
+        return $rc
+    done
+    printf '그런 행이 없습니다: %s\n' "$key" >&2
+    return 2
+}
+
 cmd_sessions() {
     load
     local i
@@ -1297,9 +1361,9 @@ render() {
         done
     fi
 
-    local help='↑↓ 선택  Enter 이동  ^X 끝내기  Tab 미리보기  q 종료'
-    ((PICK)) && help='↑↓ 선택  Enter 이동하고 닫기  ^X 끝내기  Tab 미리보기  Esc·Alt+` 닫기'
-    ((WINMODE)) && help='↑↓ 선택  Enter 이동  ^X 끝내기  Tab 미리보기  q·Esc·Alt+` 돌아가기'
+    local help='↑↓ 선택  Enter 이동  Space 확인  ^X 끝내기  Tab 미리보기  q 종료'
+    ((PICK)) && help='↑↓ 선택  Enter 이동하고 닫기  Space 확인  ^X 끝내기  Tab 미리보기  Esc·Alt+` 닫기'
+    ((WINMODE)) && help='↑↓ 선택  Enter 이동  Space 확인  ^X 끝내기  Tab 미리보기  q·Esc·Alt+` 돌아가기'
     # 열려 있지 않아 숨긴 백그라운드 세션이 있으면 a로 켜고 끈다
     if ((N_QUIET)); then
         if ((SHOW_ALL)); then help+='  a 열린 세션만'
@@ -1440,6 +1504,12 @@ handle_key() {
             fi
             ;;
         r|R) load; win_update; PREV_FRESH= ;;
+        # Space: 고른 세션의 완료·실패를 열지 않고 확인한 것으로 표시한다 (한글 입력 상태에서도 그대로 들어온다).
+        # 열려 있지 않은 백그라운드 세션이면 목록에서 숨는다
+        ' ')
+            ((total)) || return 0
+            if ack_row "${ORDER[SEL]}"; then load; win_update; PREV_FRESH=; fi
+            ;;
         # a: 열려 있지 않고 손도 필요 없는 백그라운드 세션을 보이거나 숨긴다
         a|A) SHOW_ALL=$((1 - SHOW_ALL)); load; win_update; PREV_FRESH= ;;
         # Esc만 눌렀다 (방향키 등은 위에서 뒤 글자까지 읽어 여기 오지 않는다). 한글 입력 중에도 그대로 들어온다
@@ -1590,10 +1660,11 @@ case "${1:-}" in
     summary) cmd_summary ;;
     list) shift; cmd_list "$@" ;;
     attach) shift; cmd_attach "$@" ;;
+    ack) shift; cmd_ack "$@" ;;
     sessions) cmd_sessions ;;
     --pick) PICK=1; PREVIEW=0; cmd_ui ;;
     --window) WINMODE=1; PREVIEW=0; cmd_ui ;;
     ''|ui) cmd_ui ;;
-    -h|--help) sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    -h|--help) sed -n '2,/^$/{/^$/!p}' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *) printf '알 수 없는 명령: %s (agentmon.sh --help)\n' "$1" >&2; exit 1 ;;
 esac
