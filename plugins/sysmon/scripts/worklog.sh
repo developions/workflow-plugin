@@ -415,6 +415,8 @@ format_group() {
     ROW="${E}[${ST_COL[$st]};1m$lab${E}[0;90m${rule// /─}${E}[0m"
 }
 
+SHORT_LEN=10   # 요청 요약이 이 글자 수 이하면 짧은 답으로 본다 (format_sess)
+
 # 요청 요약을 다듬어 V에 담는다: 마크다운 머리 기호(#, ##, -, *, >)만인 낱말과 `·** 를 빼고 공백을 하나로
 clean_text() {
     local s=${1//\`/} w out=
@@ -430,7 +432,7 @@ clean_text() {
 
 # 세션 줄 → ROW (LV 번호 $1, 이름 칸 폭 $2, 화면 폭 $3):
 # 상태 아이콘, /color 색, 이름, 위치(WINDOW), 상태가 바뀐 뒤 지난 시간(AGE), 현황 요약.
-# 현황 요약은 마지막 요청(전날부터)의 요약과 그 상태(진행 중이면 지금까지 걸린 시간, 끝났으면 결과 칸)와 오늘 요청 수
+# 현황 요약은 마지막 요청(전날부터, 짧은 답이면 짧은 답 ← 앞선 긴 요청)의 요약과 그 상태(진행 중이면 지금까지 걸린 시간, 끝났으면 결과 칸)와 오늘 요청 수
 format_sess() {
     local k=$1 sw=$2 w=$3 st=${LV_ST[$1]} sid=${LV_SID[$1]} cwd=${LV_CWD[$1]} i r= n=0 c sq nm loc age txt= ex col=90
     local -a rows
@@ -450,6 +452,16 @@ format_sess() {
     printf -v age '%-6s' "$V"
     if [[ -n "$r" ]]; then
         clean_text "${L_TEXT[r]}"; txt=$V
+        # "응"·"그렇게 수정해줘"처럼 짧은 답이면 무슨 작업인지 알 수 없으므로, 그 세션의 앞선 긴 요청을 뒤에 붙인다 (잘려도 짧은 답은 보이게)
+        # (상태는 마지막 요청 것을 그대로 쓴다)
+        if ((${#txt} <= SHORT_LEN)); then
+            local j p
+            for ((j = ${#rows[@]} - 2; j >= 0; j--)); do
+                p=${rows[j]}
+                clean_text "${L_TEXT[p]}"
+                ((${#V} > SHORT_LEN)) && { txt="$txt ← $V"; break; }
+            done
+        fi
         local kind=${L_KIND[r]}
         ex=${L_EXTRA[r]-}
         if ((${L_RQ[r]:-0})) && [[ -z "${L_E[r]-}" ]]; then
