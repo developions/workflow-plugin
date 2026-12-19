@@ -112,7 +112,9 @@ COLOR_CACHE="$HOME/.claude/agentmon/colors"
 COLOR_STAMP="$HOME/.claude/agentmon/colors.stamp"
 PROJ_DIR="$HOME/.claude/projects"
 declare -A S_COLOR=()   # 세션 id → 색 이름 (없으면 -)
-declare -A S_TRANS=()   # 세션 id → 기록 파일 경로
+declare -A S_TRANS=()   # 세션 id → 기록 파일 경로 (못 찾았으면 !)
+declare -A S_TRIES=()   # 세션 id → 기록 파일을 모든 폴더에서 찾아본 횟수
+TRANS_TRIES=3
 COLOR_READ=0
 # 이름 앞 색 막대(▌)의 글자색: 색 이름 → SGR
 declare -A NAME_FG=([red]='31' [blue]='34' [green]='32' [yellow]='33' [purple]='35'
@@ -153,7 +155,7 @@ collect_colors() {
 # 행들의 세션 색을 맞춘다. 저장해 둔 색을 바로 쓰고, 처음 보거나 바뀐 기록은 grep을 백그라운드로 띄워
 # 다음 load에서 받는다 (grep 한 번이 100ms 넘게 걸려 popup이 늦게 뜨지 않게). $1=wait면 기다려 바로 받는다
 load_colors() {
-    local sid f i cwd
+    local sid f i cwd n
     local -a files=()
     if ((!COLOR_READ)); then
         COLOR_READ=1
@@ -166,12 +168,20 @@ load_colors() {
         sid=${R_SID[i]}
         [[ -n "$sid" ]] || continue
         f=${S_TRANS[$sid]-}
-        if [[ -z "$f" ]]; then
-            # 기록 폴더 이름은 작업 폴더 경로의 영문자·숫자 아닌 글자를 -로 바꾼 것이다. 없으면 모든 폴더에서 찾는다
+        if [[ -z "$f" || "$f" == '!' ]]; then
+            # 기록 폴더 이름은 작업 폴더 경로의 영문자·숫자 아닌 글자를 -로 바꾼 것이다. 없으면 모든 폴더에서 찾는다.
+            # 새 세션은 첫 요청 뒤에야 기록 파일이 생기므로, 못 찾았어도('!') 다음 갱신에 다시 찾는다:
+            # 그 경로 확인은 매번 하고(싸다), 모든 폴더 검색은 폴더가 많으면 한 번에 100ms 넘게 걸려
+            # 세션마다 TRANS_TRIES번까지만 한다
             cwd=${R_CWD[i]}
             f="$PROJ_DIR/${cwd//[^A-Za-z0-9]/-}/$sid.jsonl"
             if [[ ! -f "$f" ]]; then
-                for f in "$PROJ_DIR"/*/"$sid".jsonl; do [[ -f "$f" ]] && break; f=; done
+                f=
+                n=${S_TRIES[$sid]:-0}
+                if ((n < TRANS_TRIES)); then
+                    S_TRIES[$sid]=$((n + 1))
+                    for f in "$PROJ_DIR"/*/"$sid".jsonl; do [[ -f "$f" ]] && break; f=; done
+                fi
             fi
             # 못 찾으면 f가 비어 있다: '!'로 둬야 아래에서 건너뛴다 (빈 경로가 grep 대상에 들어가면
             # 다음 갱신의 collect_colors가 S_COLOR[""]로 'bad array subscript'를 내고 끝나 popup이 닫힌다)

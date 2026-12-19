@@ -58,6 +58,8 @@ DAY=        # 보고 있는 날짜 (YYYY-MM-DD)와 그날 정오의 epoch
 DAY_T=
 
 declare -A S_NAME=() S_COLOR=() S_TRANS=() SEEN_SID=() CACHED=()
+declare -A S_GUESS=() S_TRIES=()   # 세션 id → 작업 폴더로 짐작한 기록 경로, 모든 폴더 검색 횟수 (load_colors)
+TRANS_TRIES=3                      # 기록 파일을 못 찾은 세션의 모든 폴더 검색 횟수 (5초 갱신마다 한 번)
 CACHE_DIRTY=0
 
 # JSON 문자열 필드 하나를 V에 꺼낸다
@@ -190,12 +192,24 @@ load_colors() {
     local -A fsid=()
     for sid in "${!SEEN_SID[@]}"; do
         f=${S_TRANS[$sid]-}
-        if [[ -z "$f" ]]; then
-            # 기록 폴더 이름은 작업 폴더 경로의 영문자·숫자 아닌 글자를 -로 바꾼 것이다. 없으면 모든 폴더에서 찾는다
-            for ((i = N - 1; i >= 0; i--)); do [[ "${L_SID[i]}" == "$sid" ]] && { cwd=${L_CWD[i]}; break; }; done
-            f="$PROJ_DIR/${cwd//[^A-Za-z0-9]/-}/$sid.jsonl"
+        if [[ -z "$f" || "$f" == '!' ]]; then
+            # 기록 폴더 이름은 작업 폴더 경로의 영문자·숫자 아닌 글자를 -로 바꾼 것이다. 없으면 모든 폴더에서 찾는다.
+            # 새 세션은 hook이 첫 요청을 적은 뒤에야 기록 파일이 생기므로, 못 찾았어도('!') 다음 갱신에 다시 찾는다:
+            # 그 경로 확인은 매번 하고(싸다), 모든 폴더 검색은 폴더가 많으면 한 번에 100ms 넘게 걸려
+            # 세션마다 TRANS_TRIES번까지만 한다
+            f=${S_GUESS[$sid]-}
+            if [[ -z "$f" ]]; then
+                for ((i = N - 1; i >= 0; i--)); do [[ "${L_SID[i]}" == "$sid" ]] && { cwd=${L_CWD[i]}; break; }; done
+                f="$PROJ_DIR/${cwd//[^A-Za-z0-9]/-}/$sid.jsonl"
+                S_GUESS[$sid]=$f
+            fi
             if [[ ! -f "$f" ]]; then
-                for f in "$PROJ_DIR"/*/"$sid".jsonl; do [[ -f "$f" ]] && break; f=; done
+                f=
+                i=${S_TRIES[$sid]:-0}
+                if ((i < TRANS_TRIES)); then
+                    S_TRIES[$sid]=$((i + 1))
+                    for f in "$PROJ_DIR"/*/"$sid".jsonl; do [[ -f "$f" ]] && break; f=; done
+                fi
             fi
             f=${f:-!}
             S_TRANS[$sid]=$f
