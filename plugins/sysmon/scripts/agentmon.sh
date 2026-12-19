@@ -10,6 +10,7 @@
 # 아무 창에도 열려 있지 않은 백그라운드 세션은 손이 필요할 때(입력 대기·작업 중·확인하지 않은 완료·실패)만
 # 보여 주고, 나머지는 숨긴다 (목록 화면에서 a로 모두 보기, 환경 변수 AGENTMON_ALL=1이면 처음부터 모두).
 # 열어서 완료·실패를 보다가 나간 백그라운드 세션은 확인한 것으로 쳐서 숨긴다 (세션은 살아 있다: bg_row).
+# 그 판정에 hook(agentmon-hook.sh)이 ~/.claude/agentmon/watched/에 남긴 '완료를 누가 보고 있었는지'도 쓴다.
 #
 # 사용:
 #   agentmon.sh                 목록 화면. ↑↓(k/j) 선택, Enter 이동,
@@ -169,11 +170,20 @@ follow_bg() {
 # 다시), 그 표시가 WATCH_KEEP초 안의 것인데 unwatched가 되었으면 방금 보던 사람이 나간 것이므로 확인함(1)으로 바꾼다.
 # 보고 있다는 것만으로는 확인으로 치지 않는다 (다른 창에 열어 둔 세션이 끝난 것을 상태줄 요약이 계속 알려야 한다).
 # 표시가 오래됐으면(상태줄 요약이 돌지 않는 동안: psmux를 통째로 닫았을 때 등) 나가는 것을 본 것이 아니므로 그대로 둔다.
-# 상태줄 요약(5초마다)이 '보고 있는 완료'를 한 번도 못 보고 나갔으면(끝나자마자 나감) 확인하지 않은 완료로 남는다
+#
+# 세션 안의 hook(agentmon-hook.sh)도 턴이 끝날 때 그 완료를 누가 보고 있었는지를 ~/.claude/agentmon/watched/<jobId>에
+# 남긴다 (보고 있었으면 끝난 시각, 아니면 빈 파일. 1.28.0). 보고 있던 완료인데 지금 아무도 보고 있지 않으면 확인함으로
+# 바꾼다: 끝나자마자 나가 상태줄 요약이 '보고 있는 완료'를 한 번도 못 봤어도, 요약이 돌지 않아도(psmux 밖) 된다.
+# 이 표시는 나간 때를 따지지 않으므로 psmux를 통째로 닫아 나간 세션도 확인한 것으로 친다.
+# 표시의 시각이 완료 시각(상태가 바뀐 시각)보다 WATCH_SLACK초 넘게 앞서면 앞선 턴의 것으로 보고 쓰지 않는다
+# (hook 없이 끝난 턴). w 표시는 보지 않는 동안 끝난 세션을 나중에 열어 보고 나갈 때를 위해 그대로 쓴다
+# (그때는 hook이 불리지 않는다: 열고 요약이 한 번 돌기 전에 나가면 확인하지 않은 완료로 남는다)
 WATCH_MARK=10
 WATCH_KEEP=30
+WATCH_SLACK=60
+WATCH_DIR="$HOME/.claude/agentmon/watched"
 bg_row() {
-    local i=$1 b=$2 job=${S_BJOB[$2]} st= t= seen=0 osid cwd prompt reason= new w= now dirty=0
+    local i=$1 b=$2 job=${S_BJOB[$2]} st= t= seen=0 osid cwd prompt reason= new w= now dirty=0 m=
     local f="$STATE_DIR/bg-$job"
     [[ -f "$f" ]] && IFS=$'\t' read -r st t seen osid cwd prompt reason < "$f"
     [[ "$reason" =~ ^w([0-9]+)$ ]] && w=${BASH_REMATCH[1]}
@@ -194,9 +204,15 @@ bg_row() {
         printf -v now '%(%s)T' -1
         if [[ -z "${S_UNW[$b]-}" ]]; then
             if [[ -z "$w" ]] || ((now - w >= WATCH_MARK)); then w=$now; dirty=1; fi
-        elif [[ -n "$w" ]]; then
-            ((now - w <= WATCH_KEEP)) && seen=1
-            w=; dirty=1
+        else
+            if [[ -n "$w" ]]; then
+                ((now - w <= WATCH_KEEP)) && seen=1
+                w=; dirty=1
+            fi
+            if [[ "$seen" != 1 && -s "$WATCH_DIR/$job" ]]; then
+                read -r m < "$WATCH_DIR/$job" 2>/dev/null
+                if [[ "$m" =~ ^[0-9]+$ ]] && ((m >= t - WATCH_SLACK)); then seen=1; dirty=1; fi
+            fi
         fi
     fi
     if ((dirty)); then
@@ -780,6 +796,10 @@ load() {
     # 끝났거나 창의 행이 따라가게 된 백그라운드 세션의 기록을 지운다
     for f in "$STATE_DIR"/bg-*; do
         [[ -f "$f" && -z "${LIVE_BG[${f##*/bg-}]-}" ]] && rm -f "$f" 2>/dev/null
+    done
+    # 끝난 백그라운드 세션의 '보고 있던 완료' 표시(hook이 남긴 것)를 지운다
+    for f in "$WATCH_DIR"/*; do
+        [[ -f "$f" && -z "${S_JOB[${f##*/}]-}" ]] && rm -f "$f" 2>/dev/null
     done
     # 열려 있지 않고 손도 필요 없는 백그라운드 세션은 뺀다 (행은 위에서 만들어 둬야 상태 기록이 이어진다)
     local -a keep=()
