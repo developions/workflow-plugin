@@ -278,7 +278,7 @@ declare -A S_TRIES=()   # 세션 id → 기록 파일을 모든 폴더에서 찾
 TRANS_TRIES=3
 COLOR_READ=0
 COLOR_LAZY=0    # 1이면 저장해 둔 색만 쓰고 기록을 찾거나 grep을 띄우지 않는다 (목록 화면의 첫 읽기: 먼저 그리고 나서 띄운다)
-# 이름 앞 색 막대(▌)의 글자색: 색 이름 → SGR
+# 이름 앞 색 네모(■)의 글자색: 색 이름 → SGR
 declare -A NAME_FG=([red]='31' [blue]='34' [green]='32' [yellow]='33' [purple]='35'
                     [orange]='38;5;208' [pink]='38;5;205' [cyan]='36')
 
@@ -1257,7 +1257,7 @@ render() {
     printf -v buf '%s%*s%s%*s%s' "${E}[1magentmon${E}[0m" $pad1 '' "$counts" $pad2 '' "${E}[90m$clock${E}[0m${E}[K"
     buf+=$'\n'
 
-    # 한 행: 선택표시(1) 공백 아이콘(1) 공백 색 막대(1) 세션 이름(w_name) 공백 상태(w_state) 공백 경과(w_age) 공백 위치(w_win)
+    # 한 행: 선택표시(1) 공백 아이콘(1) 공백 색 네모(1) 공백 세션 이름(w_name) 공백 상태(w_state) 공백 경과(w_age) 공백 위치(w_win)
     # 공백 프로젝트(w_proj) 공백 NOTE(나머지). 머리줄도 같은 칸에 맞춘다. 맨 끝 한 칸은 비워 둔다
     # (마지막 칸에 쓰면 줄이 넘어가는 터미널이 있다).
     # 세션 이름 칸은 가장 긴 이름에 맞춘다 (7~24칸). 프로젝트 칸은 가장 긴 프로젝트 이름에 맞춘다 (7~32칸).
@@ -1272,7 +1272,7 @@ render() {
     done
     ((w_proj > 32)) && w_proj=32
     ((w_name > 24)) && w_name=24
-    local fixed=$((4 + 1 + w_name + 1 + w_state + 1 + w_age + 1 + w_win + 1))
+    local fixed=$((4 + 2 + w_name + 1 + w_state + 1 + w_age + 1 + w_win + 1))
     local spare=$((W - fixed - 1 - 12 - 1))
     ((w_proj > spare)) && w_proj=$spare
     ((w_proj < 7)) && w_proj=7
@@ -1286,7 +1286,7 @@ render() {
             w_proj=7
         fi
     fi
-    printf -v line '     %-*s %-*s %-*s %-*s %s' $w_name SESSION $w_state STATE $w_age AGE $w_win WINDOW PROJECT
+    printf -v line '      %-*s %-*s %-*s %-*s %s' $w_name SESSION $w_state STATE $w_age AGE $w_win WINDOW PROJECT
     ((w_note)) && printf -v line '%s%*s NOTE' "$line" $((w_proj - 7)) ''
     buf+="${E}[90m$line${E}[0m${E}[K"$'\n'
 
@@ -1310,12 +1310,12 @@ render() {
         [[ "${R_SEEN[i]}" != 1 && ( "$st" == need || "$st" == fail || "$st" == done ) ]] && style="${E}[1m"
         sel= ptr=' '
         ((row == SEL)) && { sel="${E}[7m"; ptr='▶'; }
-        # 이름 칸: /color로 정한 세션 색을 이름 앞 막대(▌)로만 보여 준다. 막대는 선택 반전을 끄고 칠한다
-        # (반전되면 막대 색이 배경으로 번진다). 색이 없으면 그 자리는 빈칸이다
+        # 이름 칸: /color로 정한 세션 색을 이름 앞 네모(■)로 보여 준다 (worklog와 같다). 색이 없으면 회색 □.
+        # 네모는 선택 반전을 끄고 칠한다 (반전되면 네모 색이 배경으로 번진다)
         fit "${R_NAME[i]}" "$w_name"; name=$F
         bg=${R_SID[i]}; bg=${bg:+${J_COLOR[$bg]:-${S_COLOR[$bg]:--}}}; bg=${NAME_FG[${bg:--}]-}
-        if [[ -n "$bg" ]]; then name="${E}[27;${bg}m▌${E}[0m${sel}${style}${name}"
-        else name=" ${name}"
+        if [[ -n "$bg" ]]; then name="${E}[27;${bg}m■${E}[0m${sel}${style} ${name}"
+        else name="${E}[27;90m□${E}[0m${sel}${style} ${name}"
         fi
         # NOTE: 대기 이유는 입력 대기 색, 프롬프트는 흐리게. 선택 반전 없이 붙인다.
         # 긴 프롬프트는 clip으로 몇 번 만에 자른다 (fit은 한 글자씩 줄여 길면 느리다).

@@ -214,6 +214,12 @@ colors=$(HOME="$H" PATH="$tmp/bin:$PATH" bash -c 'source "$1"; load; load_colors
     for i in "${ORDER[@]}"; do bg=${R_SID[i]}; bg=${bg:+${J_COLOR[$bg]:-${S_COLOR[$bg]:--}}}; printf "%s=%s\n" "${R_SID[i]}" "$bg"; done' _ "$tmp/am-lib.sh" 2>&1)
 has "$colors" 'b-1=green' 'agentmon 색: 백그라운드 세션은 state.json의 color'
 has "$colors" 'a-1=cyan' 'agentmon 색: 창 세션은 세션 기록의 agent-color'
+# 목록 화면: 색은 이름 앞 네모(■, worklog와 같다), 색이 없으면 회색 □
+scr=$(HOME="$H" PATH="$tmp/bin:$PATH" bash -c 'source "$1"; WANT_COLOR=1 PREVIEW=0 SCR_W=160 SCR_H=30; load; load_colors wait; render' _ "$tmp/am-lib.sh" 2>&1)
+has "$(printf '%s\n' "$scr" | grep -F '감마')" $'\e[27;32m■\e[0m' 'agentmon 화면: 백그라운드 세션 색 네모'
+has "$(printf '%s\n' "$scr" | grep -F '알파')" $'\e[27;36m■\e[0m' 'agentmon 화면: 창 세션 색 네모'
+has "$(printf '%s\n' "$scr" | grep -F '베타')" $'\e[27;90m□\e[0m' 'agentmon 화면: 색 없으면 회색 □'
+hasnt "$scr" '▌' 'agentmon 화면: 막대(▌)는 쓰지 않음'
 
 # ---------------------------------------------------------------- popup NOTE = worklog 현황
 
