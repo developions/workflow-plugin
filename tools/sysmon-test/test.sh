@@ -78,7 +78,7 @@ has "$out" '배포 스크립트 정리 단계 첫째 굵게 코드' 'worklog: �
 has "$out" '승인 대기: Bash 권한: git push' 'worklog: 승인 대기 이유'
 has "$out" '응 ← 로그 화면을 세션 현황으로 바꿔줘' 'worklog: 짧은 답이면 앞선 긴 요청을 붙임 (짧은 답 여러 개 건너뜀)'
 line=$(printf '%s\n' "$out" | grep -F '작업B')
-has "$line" '진행 중 · 1분 30초 · 오늘 3건' 'worklog: 진행 중 경과 시간과 오늘 요청 수'
+[[ "$line" =~ '진행 중 · 1분 '[3-4][0-9]'초 · 오늘 3건' ]] && ok 'worklog: 진행 중 경과 시간과 오늘 요청 수' || bad "worklog: 진행 중 — $line"
 has "$out" '그래 ← 백그라운드로 보낸 작업 요청입니다' 'worklog: 백그라운드로 보낸 세션은 처음 id의 요청과 합침'
 line=$(printf '%s\n' "$out" | grep -F '어제일')
 has "$line" '어제 시작한 긴 작업 요청입니다' 'worklog: 전날 이력의 마지막 요청'
@@ -95,20 +95,39 @@ HOME="$H" bash "$H/scripts/worklog.sh" 2026-12-01 > /dev/null 2>&1 && bad 'workl
 
 # ---------------------------------------------------------------- worklog-hook.sh (.work)
 
-H="$tmp/hook"; mkdir -p "$H/.claude/scripts"; : > "$H/.claude/scripts/worklog.sh"
-prompt() {
-    printf '{"session_id":"h-1","cwd":"C:\\\\w","hook_event_name":"UserPromptSubmit","prompt":"%s"}' "$1" |
-        HOME="$H" bash "$src/worklog-hook.sh" prompt
+H="$tmp/hook"; mkdir -p "$H/.claude/scripts" "$H/.claude/worklog"; : > "$H/.claude/scripts/worklog.sh"
+# hook 이벤트 하나를 보낸다: $1=인자 $2=JSON 나머지 필드. 끝나면 work에 .work 내용
+hook() {
+    printf '{"session_id":"h-1","cwd":"C:\\\\w"%s}' "$2" | HOME="$H" bash "$src/worklog-hook.sh" "$1"
     work=$(cat "$H/.claude/worklog/sess/h-1.work" 2>/dev/null)
 }
-prompt '# 긴 작업 요청 ## 첫 번째 - 항목'
-[[ "$work" == $'긴 작업 요청 첫 번째 항목\n긴 작업 요청 첫 번째 항목' ]] && ok 'hook: .work 마지막·긴 요청 (기호 뺌)' || bad "hook: .work — $work"
+prompt() { hook prompt ",\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"$1\""; }
+wl() { sed -n "${1}p" <<< "$work"; }
+# .work가 없던 세션: 오늘 이력에서 긴 요청과 요청 수를 찾아 채운다
+log $((now - 900)) h-1 req '업데이트 전에 보낸 긴 요청입니다' > "$H/.claude/worklog/$today.log"
+log $((now - 800)) h-1 done '완료 · 10초' >> "$H/.claude/worklog/$today.log"
+log $((now - 700)) h-x req '다른 세션의 요청입니다 길게' >> "$H/.claude/worklog/$today.log"
 prompt '응'
-[[ "$work" == $'응\n긴 작업 요청 첫 번째 항목' ]] && ok 'hook: 짧은 답은 긴 요청을 유지' || bad "hook: 짧은 답 — $work"
-prompt '두 번째 긴 작업 요청입니다'
-[[ "$work" == $'두 번째 긴 작업 요청입니다\n두 번째 긴 작업 요청입니다' ]] && ok 'hook: 새 긴 요청으로 바뀜' || bad "hook: 새 긴 요청 — $work"
-n=$(grep -c $'\treq\t' "$H/.claude/worklog/$today.log")
-[[ "$n" == 3 ]] && ok 'hook: 이력에 req 줄' || bad "hook: req 줄 $n (3이어야)"
+[[ "$(wl 1)|$(wl 2)" == '응|업데이트 전에 보낸 긴 요청입니다' ]] && ok 'hook: .work 처음 쓸 때 이력에서 앞선 긴 요청' || bad "hook: 처음 .work — $work"
+[[ "$(wl 3)" == $'req\t' && "$(wl 4)" =~ ^[0-9]+$ && "$(wl 5)" == "$today"$'\t2' ]] && ok 'hook: 상태 req·시작 시각·오늘 요청 수(이력의 앞 요청 포함, 다른 세션 뺌)' || bad "hook: 상태 줄 — $work"
+prompt '# 긴 작업 요청 ## 첫 번째 - 항목'
+[[ "$(wl 1)|$(wl 2)|$(wl 5)" == "긴 작업 요청 첫 번째 항목|긴 작업 요청 첫 번째 항목|$today"$'\t3' ]] && ok 'hook: 긴 요청 (기호 뺌), 요청 수 늘어남' || bad "hook: 긴 요청 — $work"
+hook need ',"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"git push"}'
+[[ "$(wl 3)" == $'need\t승인 대기: Bash 권한: git push' ]] && ok 'hook: 승인 대기 이유' || bad "hook: 승인 대기 — $(wl 3)"
+hook tool ',"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"git push"}'
+[[ "$(wl 3)" == $'req\t' ]] && ok 'hook: 도구 실행 뒤 진행 중으로' || bad "hook: 재개 — $(wl 3)"
+hook stop ',"hook_event_name":"Stop"'
+[[ "$(wl 3)" == $'done\t완료 · '*'명령 1' ]] && ok 'hook: 완료 결과 (걸린 시간·명령 수)' || bad "hook: 완료 — $(wl 3)"
+prompt '응'
+[[ "$(wl 1)|$(wl 2)|$(wl 3)|$(wl 5)" == "응|긴 작업 요청 첫 번째 항목|req"$'\t'"|$today"$'\t4' ]] && ok 'hook: 짧은 답은 긴 요청을 유지' || bad "hook: 짧은 답 — $work"
+hook interrupt ',"hook_event_name":"Interrupt"'
+[[ "$(wl 3)" == $'stop\t사용자가 중단 · '* ]] && ok 'hook: 사용자가 중단' || bad "hook: 중단 — $(wl 3)"
+n=$(grep -c $'\th-1\t.*\treq\t' "$H/.claude/worklog/$today.log")
+[[ "$n" == 4 ]] && ok 'hook: 이력에 req 줄' || bad "hook: req 줄 $n (4여야)"
+# 날짜가 바뀌면 요청 수를 새로 센다
+printf '%s\n%s\n%s\n%s\n%s\n' '어제 요청' '어제 긴 요청입니다 여기' $'done\t완료' $((now - 86400)) "$yday"$'\t7' > "$H/.claude/worklog/sess/h-1.work"
+prompt '오늘 첫 번째 긴 요청입니다'
+[[ "$(wl 5)" == "$today"$'\t1' ]] && ok 'hook: 날짜가 바뀌면 요청 수를 새로 셈' || bad "hook: 날짜 바뀜 — $(wl 5)"
 
 # ---------------------------------------------------------------- agentmon.sh sessions·list
 
@@ -142,13 +161,47 @@ out=$(am list)
 has "$(printf '%s\n' "$out" | grep -F '감마')" 'claude attach j1' 'agentmon NOTE: .work 없으면 claude attach'
 has "$(printf '%s\n' "$out" | grep -F '알파')" 'Bash 권한: ls' 'agentmon NOTE: 입력 대기 이유'
 has "$(printf '%s\n' "$out" | grep -F '베타')" '베타 프롬프트' 'agentmon NOTE: 창 세션은 hook 프롬프트'
+# 1.25.0 hook이 남긴 두 줄짜리 .work도 읽는다
 printf '응\n백그라운드 세션의 긴 작업 요청\n' > "$H/.claude/worklog/sess/b-1.work"
-out=$(am list)
-has "$(printf '%s\n' "$out" | grep -F '감마')" '응 ← 백그라운드 세션의 긴 작업 요청' 'agentmon NOTE: 백그라운드 세션은 .work 요약 (짧은 답 ← 긴 요청)'
-printf '긴 요청이 마지막입니다\n긴 요청이 마지막입니다\n' > "$H/.claude/worklog/sess/b-1.work"
+has "$(am list | grep -F '감마')" '응 ← 백그라운드 세션의 긴 작업 요청' 'agentmon NOTE: 두 줄짜리 .work (짧은 답 ← 긴 요청)'
+# 다섯 줄 .work: worklog 현황과 같은 형식
+printf '%s\n%s\n%s\n%s\n%s\n' '긴 요청이 마지막입니다' '긴 요청이 마지막입니다' $'done\t완료 · 49초 · 명령 3' $((now - 100)) "$today"$'\t5' > "$H/.claude/worklog/sess/b-1.work"
 line=$(am list | grep -F '감마')
-has "$line" '긴 요청이 마지막입니다' 'agentmon NOTE: 마지막이 긴 요청이면 그대로'
+has "$line" '긴 요청이 마지막입니다  완료 · 49초 · 명령 3 · 오늘 5건' 'agentmon NOTE: 요약  결과 · 오늘 N건'
 hasnt "$line" '←' 'agentmon NOTE: 마지막이 긴 요청이면 ← 없음'
+printf '%s\n%s\n%s\n%s\n%s\n' '응' '앞선 긴 요청입니다 길게' $'req\t' $(($(date +%s) - 75)) "$today"$'\t2' > "$H/.claude/worklog/sess/a-2.work"
+line=$(am list | grep -F '베타')
+[[ "$line" =~ '응 ← 앞선 긴 요청입니다 길게  진행 중 · 1분 '[1-2][0-9]'초 · 오늘 2건' ]] && ok 'agentmon NOTE: 창 세션도 현황, 진행 중 걸린 시간' || bad "agentmon NOTE: 진행 중 — $line"
+printf '%s\n%s\n%s\n%s\n%s\n' 'Bash 권한 필요한 요청입니다' 'Bash 권한 필요한 요청입니다' $'need\t승인 대기: Bash 권한: ls' $(($(date +%s) - 30)) "$today"$'\t1' > "$H/.claude/worklog/sess/a-1.work"
+line=$(am list | grep -F '알파')
+[[ "$line" =~ '승인 대기: Bash 권한: ls · '[3-4][0-9]'초 · 오늘 1건' ]] && ok 'agentmon NOTE: 승인 대기 이유와 걸린 시간' || bad "agentmon NOTE: 승인 대기 — $line"
+printf '%s\n%s\n%s\n%s\n%s\n' '어제 한 긴 요청입니다 여기' '어제 한 긴 요청입니다 여기' $'done\t완료 · 5초' $((now - 86400)) "$yday"$'\t3' > "$H/.claude/worklog/sess/b-1.work"
+line=$(am list | grep -F '감마')
+has "$line" '완료 · 5초 · 어제' 'agentmon NOTE: 전날 요청은 · 어제'
+hasnt "$line" '오늘' 'agentmon NOTE: 전날 요청 수는 안 셈'
+
+# ---------------------------------------------------------------- popup NOTE = worklog 현황
+
+# 같은 HOME에서 hook으로 요청을 남기고, 실제 agentmon으로 worklog list를 돌려 두 화면의 현황을 비교한다
+rm -f "$H/.claude/worklog/sess/"*.work; mkdir -p "$H/.claude/scripts" "$H/scripts"; : > "$H/.claude/scripts/worklog.sh"
+cp "$src/worklog.sh" "$src/agentmon.sh" "$H/scripts/"
+ev() { printf '{"session_id":"%s","cwd":"C:\\\\w"%s}' "$1" "$3" | HOME="$H" bash "$src/worklog-hook.sh" "$2"; }
+ev a-2 prompt ',"hook_event_name":"UserPromptSubmit","prompt":"## 세션 현황을 한 줄로 보여 줘"'
+ev a-2 tool ',"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"ls"}'
+ev a-2 stop ',"hook_event_name":"Stop"'
+ev a-2 prompt ',"hook_event_name":"UserPromptSubmit","prompt":"그래"'
+ev a-2 stop ',"hook_event_name":"Stop"'
+ev b-1 prompt ',"hook_event_name":"UserPromptSubmit","prompt":"백그라운드에서 하는 긴 작업"'
+ev b-1 interrupt ',"hook_event_name":"Interrupt"'
+amline=$(am list)
+wlout=$(HOME="$H" PATH="$tmp/bin:$PATH" COLUMNS=250 bash "$H/scripts/worklog.sh" list 2>&1 | strip)
+for who in 베타 감마; do
+    note=$(printf '%s\n' "$amline" | grep -F "$who" | sed 's/^.* — //')
+    w=$(printf '%s\n' "$wlout" | grep -F "$who")
+    [[ -n "$note" && "$w" == *"  $note" ]] && ok "popup NOTE = worklog 현황 ($who: $note)" || bad "popup NOTE ≠ worklog 현황 ($who)
+    popup:   $note
+    worklog: $w"
+done
 
 echo
 echo "합계: PASS $pass, FAIL $fail"

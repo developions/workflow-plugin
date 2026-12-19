@@ -625,25 +625,62 @@ quiet_row() {
 WL_DIR="$HOME/.claude/worklog"
 WL_SHORT=10   # 요청 요약이 이 글자 수 이하면 짧은 답으로 본다 (worklog.sh의 SHORT_LEN과 같다)
 
-# 백그라운드 세션 행(창 없는 행, 창에서 백그라운드로 보낸 세션을 따라간 행)의 NOTE를 R_WORK에 채운다.
-# 그 프로세스는 psmux 밖이라 agentmon hook이 프롬프트를 남기지 못하지만, worklog hook은 psmux 안팎 모든 세션의
-# 요청마다 ~/.claude/worklog/sess/<세션 id>.work 에 마지막 요청 요약과 마지막 긴 요청 요약 두 줄을 남긴다.
+# 요청 상태별 결과 색 (worklog.sh의 K_XCOL과 같다)
+declare -A WL_XCOL=([req]='33' [need]='35' [done]='32' [fail]='31' [stop]='90')
+
+# 행마다 그 세션의 현황(worklog 화면의 현황 칸과 같은 내용)을 R_W*에 읽어 둔다. NOTE로 쓴다 (note_of).
+# worklog hook이 psmux 안팎 모든 세션의 요청마다 ~/.claude/worklog/sess/<세션 id>.work 에 남긴다:
+#   1 마지막 요청 요약  2 마지막 긴 요청 요약  3 상태\t결과  4 마지막 요청 시작 epoch  5 날짜\t그날 요청 수
 # 마지막 요청이 "응"처럼 짧은 답(10글자 이하)이면 앞선 긴 요청을 붙인다 ("응 ← <앞선 요청>").
-# 파일이 없으면(worklog 미설치, 1.24.1 이하 hook 뒤 아직 요청이 없는 세션) R_PROMPT(claude attach …)가 남는다.
-# 이력 파일(<날짜>.log)을 읽으면 bash로 수십 ms가 들어 popup이 늦게 뜨므로 작은 파일만 읽는다
-bg_work() {
-    local i sid f last long
+# 파일이 없으면(worklog 미설치, 업데이트 뒤 아직 요청이 없는 세션) NOTE는 예전대로다.
+# 이력 파일(<날짜>.log)을 읽으면 bash로 수십 ms가 들어 popup이 늦게 뜨므로 작은 파일만, load 때 한 번 읽는다
+# (걸린 시간은 그릴 때 센다)
+load_work() {
+    local i sid f a b c d e
     for i in "${ORDER[@]}"; do
         sid=${R_SID[i]}
-        [[ -n "$sid" && -n "${S_BJOB[$sid]-}" ]] || continue
+        [[ -n "$sid" ]] || continue
         f="$WL_DIR/sess/$sid.work"
         [[ -f "$f" ]] || continue
-        last= long=
-        { IFS= read -r last; IFS= read -r long; } < "$f"
-        [[ -n "$last" ]] || continue
-        [[ -n "$long" && "$long" != "$last" ]] && ((${#last} <= WL_SHORT)) && last+=" ← $long"
-        R_WORK[i]=$last
+        a= b= c= d= e=
+        { IFS= read -r a; IFS= read -r b; IFS= read -r c; IFS= read -r d; IFS= read -r e; } < "$f"
+        [[ -n "$a" ]] || continue
+        [[ -n "$b" && "$b" != "$a" ]] && ((${#a} <= WL_SHORT)) && a+=" ← $b"
+        R_WTXT[i]=$a R_WSTX[i]=$c R_WT[i]=$d R_WDN[i]=$e
     done
+}
+
+# 초 → V ("13초", "2분 13초", "1시간 5분". worklog.sh의 dur과 같다)
+wl_dur() {
+    local s=$1 m
+    ((s < 0)) && s=0
+    if ((s < 60)); then V="${s}초"
+    elif ((s < 3600)); then V="$((s / 60))분"; ((s % 60)) && V+=" $((s % 60))초"
+    else V="$((s / 3600))시간"; m=$(( (s % 3600) / 60 )); ((m)) && V+=" ${m}분"
+    fi
+    return 0
+}
+
+# 행 $1의 현황 → NOTE_TXT(요청 요약), NOTE_EX(상태 · 걸린 시간 · 오늘 N건), NOTE_COL(상태 색). 현황이 없으면 1.
+# worklog 현황 칸과 같다: 진행 중·승인 대기면 지금까지 걸린 시간, 끝났으면 결과 칸(전날 요청이면 · 어제), 오늘 요청 수
+work_note() {
+    local i=$1 st= ex= t=${R_WT[$1]-} dn=${R_WDN[$1]-} now day td
+    NOTE_TXT=${R_WTXT[i]-} NOTE_EX= NOTE_COL=90
+    [[ -n "$NOTE_TXT" ]] || return 1
+    if [[ "${R_WSTX[i]-}" == *$'\t'* ]]; then st=${R_WSTX[i]%%$'\t'*}; ex=${R_WSTX[i]#*$'\t'}; fi
+    printf -v now '%(%s)T' -1
+    printf -v day '%(%Y-%m-%d)T' "$now"
+    if [[ "$st" == req || "$st" == need ]]; then
+        [[ "$st" == req && -z "$ex" ]] && ex='진행 중'
+        [[ "$t" =~ ^[0-9]+$ ]] && { wl_dur $((now - t)); ex+=" · $V"; }
+    elif [[ "$t" =~ ^[0-9]+$ ]]; then
+        printf -v td '%(%Y-%m-%d)T' "$t"
+        [[ "$td" < "$day" ]] && ex+="${ex:+ · }어제"
+    fi
+    [[ "$dn" == *$'\t'* && "${dn%%$'\t'*}" == "$day" && "${dn#*$'\t'}" =~ ^[1-9][0-9]*$ ]] && ex+="${ex:+ · }오늘 ${dn#*$'\t'}건"
+    NOTE_EX=$ex
+    [[ -n "$st" ]] && NOTE_COL=${WL_XCOL[$st]:-90}
+    return 0
 }
 
 # 상태 파일을 읽어 R_* 배열에 담고, ORDER에 상태 순서(→ 오래된 순)대로 번호를 담는다.
@@ -654,7 +691,7 @@ load() {
     PARK_PANES=()
     load_sessions
     if [[ "${1:-}" == nopanes ]]; then PSMUX_OK=0; P_LOC=(); else load_panes; fi
-    R_PANE=(); R_STATE=(); R_TIME=(); R_SEEN=(); R_SID=(); R_OSID=(); R_CWD=(); R_NAME=(); R_PROMPT=(); R_REASON=(); R_BG=(); R_VIEW=(); R_WORK=(); ORDER=()
+    R_PANE=(); R_STATE=(); R_TIME=(); R_SEEN=(); R_SID=(); R_OSID=(); R_CWD=(); R_NAME=(); R_PROMPT=(); R_REASON=(); R_BG=(); R_VIEW=(); R_WTXT=(); R_WSTX=(); R_WT=(); R_WDN=(); ORDER=()
     local f n st t seen sid cwd prompt reason pane b i=0
     for f in "$STATE_DIR"/*; do
         [[ -f "$f" ]] || continue
@@ -716,7 +753,7 @@ load() {
         ORDER+=("$i")
         ((i++))
     done
-    [[ "${1:-}" == nopanes ]] || bg_work
+    [[ "${1:-}" == nopanes ]] || load_work
     # 끝났거나 창의 행이 따라가게 된 백그라운드 세션의 기록을 지운다
     for f in "$STATE_DIR"/bg-*; do
         [[ -f "$f" && -z "${LIVE_BG[${f##*/bg-}]-}" ]] && rm -f "$f" 2>/dev/null
@@ -937,11 +974,12 @@ fit() {
     printf -v F '%s%*s' "$s" $((w - DW)) ''
 }
 
-# NOTE 칸 내용 → NOTE: 입력 대기면 대기 이유, 아니면 마지막 프롬프트. NOTE_NEED=1이면 대기 이유다
+# NOTE 칸 내용 → NOTE. worklog 현황이 있으면 요청 요약이고 NOTE_EX에 상태(· 걸린 시간 · 오늘 N건), NOTE_COL에 그 색.
+# 없으면(NOTE_EX 빈 값) 입력 대기면 대기 이유, 아니면 마지막 프롬프트. NOTE_NEED=1이면 대기 이유다
 note_of() {
-    NOTE_NEED=0
+    NOTE_NEED=0 NOTE_EX=
+    if work_note "$1"; then NOTE=$NOTE_TXT; return; fi
     if [[ "${R_STATE[$1]}" == need && -n "${R_REASON[$1]}" ]]; then NOTE=${R_REASON[$1]}; NOTE_NEED=1
-    elif [[ -n "${R_WORK[$1]-}" ]]; then NOTE=${R_WORK[$1]}
     else NOTE=${R_PROMPT[$1]}
     fi
 }
@@ -967,7 +1005,7 @@ cmd_list() {
         note_of "$i"
         loc_of "$i"
         printf '%-7s %-8s %-6s %-9s %s / %s%s\n' "${P_ID[${VK:-_}]:-${R_PANE[i]}}" "${R_STATE[i]}" "$AGE" \
-            "$LOC" "$PROJ" "${R_NAME[i]}" "${NOTE:+  — $NOTE}"
+            "$LOC" "$PROJ" "${R_NAME[i]}" "${NOTE:+  — $NOTE}${NOTE_EX:+  $NOTE_EX}"
     done
     ((N_QUIET && !SHOW_ALL)) && printf '(열려 있지 않은 백그라운드 세션 %d개 숨김: agentmon.sh list --all)\n' "$N_QUIET"
     return 0
@@ -1139,11 +1177,25 @@ render() {
         else name=" ${name}"
         fi
         # NOTE: 대기 이유는 입력 대기 색, 프롬프트는 흐리게. 선택 반전 없이 붙인다.
-        # 긴 프롬프트는 clip으로 몇 번 만에 자른다 (fit은 한 글자씩 줄여 길면 느리다)
+        # 긴 프롬프트는 clip으로 몇 번 만에 자른다 (fit은 한 글자씩 줄여 길면 느리다).
+        # worklog 현황이면 요청 요약(흐리게)  상태(상태 색): 상태는 남는 폭까지(최소 칸의 절반), 요약이 먼저 잘린다
         note=
         if ((w_note)); then
             note_of "$i"
-            if [[ -n "$NOTE" ]]; then
+            if [[ -n "$NOTE_EX" ]]; then
+                local nw=$w_note tw ew nt
+                disp_width "$NOTE"; tw=$DW
+                disp_width "$NOTE_EX"; ew=$((DW + 2))
+                ((ew > nw / 2 && tw + ew > nw)) && ew=$((nw / 2))
+                ((tw > nw - ew)) && tw=$((nw - ew))
+                ((tw < 1)) && tw=1
+                clip "$NOTE" "$tw"
+                [[ "$F" != "$NOTE" ]] && { clip "$F" $((tw - 1)); F+='…'; }
+                nt=$F
+                clip "$NOTE_EX" $((nw - tw - 2))
+                [[ "$F" != "$NOTE_EX" ]] && { clip "$F" $((nw - tw - 3)); F+='…'; }
+                note=" ${E}[90m${nt}${E}[0m  ${E}[${NOTE_COL}m${F}${E}[0m"
+            elif [[ -n "$NOTE" ]]; then
                 clip "$NOTE" "$w_note"
                 [[ "$F" != "$NOTE" ]] && { clip "$F" $((w_note - 1)); F+='…'; }
                 if ((NOTE_NEED)); then note=" ${E}[${COLOR[need]}m${F}${E}[0m"
