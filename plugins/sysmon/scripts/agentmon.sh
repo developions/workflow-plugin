@@ -6,7 +6,9 @@
 # 따로 한 행으로 보여 준다. 그 세션을 어느 psmux 창이 보여 주고 있는지(claude agents·claude attach) 알아내면
 # WINDOW 칸에 그 창을 적고 이동·미리보기도 그 창으로 한다. 모르면 WINDOW 칸이 bg이고, Enter를 누르면 새 window를
 # 만들어 거기서 claude attach <id>로 연다.
-# 미리 띄워 둔 예비 세션(spare)은 보여 주지 않는다.
+# 미리 띄워 둔 예비 세션(spare)과 프로세스가 사라진 백그라운드 세션(데몬 목록에 없음)은 보여 주지 않는다.
+# 아무 창에도 열려 있지 않은 백그라운드 세션은 손이 필요할 때(입력 대기·작업 중·확인하지 않은 완료·실패)만
+# 보여 주고, 나머지는 숨긴다 (목록 화면에서 a로 모두 보기, 환경 변수 AGENTMON_ALL=1이면 처음부터 모두).
 #
 # 사용:
 #   agentmon.sh                 목록 화면. ↑↓(k/j) 선택, Enter 이동,
@@ -20,9 +22,9 @@
 #                               need|fail|done|working|latest 상태의 창으로 이동한다. 목록 순서(화면 위치)대로,
 #                               이미 그 상태의 창에 있으면 다음 창으로 (다시 누르면 차례로 돈다)
 #   agentmon.sh summary         psmux 상태줄용 요약 (예: need 2 fail 1). psmux를 부르지 않는다
-#   agentmon.sh list            상태 목록을 한 번 출력한다
+#   agentmon.sh list [--all]    상태 목록을 한 번 출력한다 (--all: 숨긴 백그라운드 세션까지)
 #   agentmon.sh attach <jobId>  claude attach <jobId>를 실행한다 (bg 행에서 Enter를 누르면 새 window가 이 명령으로 뜬다)
-# 환경 변수: AGENTMON_INTERVAL 목록 갱신 주기(초, 기본 2)
+# 환경 변수: AGENTMON_INTERVAL 목록 갱신 주기(초, 기본 2), AGENTMON_ALL=1 열려 있지 않은 백그라운드 세션도 모두 보기
 # Windows Git Bash + psmux(tmux 호환) 전용.
 
 export LC_CTYPE=C.UTF-8
@@ -31,6 +33,9 @@ STATE_DIR="$HOME/.claude/agentmon/state"
 SESS_DIR="$HOME/.claude/sessions"
 INTERVAL=${AGENTMON_INTERVAL:-2}
 [[ "$INTERVAL" =~ ^[1-9][0-9]*$ ]] || INTERVAL=2
+SHOW_ALL=0     # 1이면 열려 있지 않고 손도 필요 없는 백그라운드 세션까지 보여 준다 (quiet_row)
+[[ "${AGENTMON_ALL:-}" == 1 ]] && SHOW_ALL=1
+N_QUIET=0      # 그런 세션의 수 (load가 센다)
 
 PSMUX=$(command -v psmux || command -v tmux)
 SELF=${BASH_SOURCE[0]}
@@ -71,9 +76,34 @@ jnum() {
 # 아무도 보고 있지 않은 백그라운드 세션은 세션 파일에 "unwatched":true가 있다 → S_UNW (assign_views).
 # "spare":true는 Claude Code가 다음 세션을 빨리 띄우려고 미리 만들어 둔 예비 프로세스다 (claude agents로 세션을
 # 열 때마다 하나씩 생긴다). 아직 누구의 세션도 아니고 claude agents 목록에도 나오지 않으므로 읽지 않는다
+#
+# 유령 세션: 백그라운드 프로세스가 정리 없이 죽으면 세션 파일만 남을 수 있다. 데몬의 작업자 목록
+# (~/.claude/daemon/roster.json)에 그 jobId가 없고 목록이 세션 파일보다 나중에 쓰였으면 죽은 세션으로 보고 읽지 않는다.
+# 목록을 못 읽었거나 작업자가 하나도 없으면 가리지 않는다 (막 뜬 세션은 세션 파일이 더 새것이라 걸리지 않는다)
+ROSTER_FILE="$HOME/.claude/daemon/roster.json"
+declare -A ROSTER=()
+
+# 데몬 작업자 목록의 jobId들을 ROSTER에 담는다: 작업자마다 있는 dispatch.short와 ptySock 이름 끝(-pty-<jobId>)
+load_roster() {
+    ROSTER=()
+    [[ -f "$ROSTER_FILE" ]] || return 0
+    local c
+    slurp "$ROSTER_FILE"; c=$C
+    while [[ $c =~ \"short\"[[:space:]]*:[[:space:]]*\"([A-Za-z0-9_-]+)\" ]]; do
+        ROSTER[${BASH_REMATCH[1]}]=1
+        c=${c#*"${BASH_REMATCH[0]}"}
+    done
+    c=$C
+    while [[ $c =~ -pty-([A-Za-z0-9_-]+)\" ]]; do
+        ROSTER[${BASH_REMATCH[1]}]=1
+        c=${c#*"${BASH_REMATCH[0]}"}
+    done
+}
+
 load_sessions() {
     S_NAME=(); S_PARK=(); S_JOB=(); S_STATUS=(); S_STATT=(); S_CWD=(); S_BJOB=(); S_UNW=(); S_BGS=()
     local f sid
+    load_roster
     for f in "$SESS_DIR"/*.json; do
         [[ -f "$f" ]] || continue
         slurp "$f"
@@ -88,6 +118,8 @@ load_sessions() {
         jfield kind "$C"
         if [[ "$V" == bg ]]; then
             jfield jobId "$C"
+            # 유령 세션은 읽지 않는다 (위 설명)
+            [[ -n "$V" && ${#ROSTER[@]} -gt 0 && -z "${ROSTER[$V]-}" && "$ROSTER_FILE" -nt "$f" ]] && continue
             if [[ -n "$V" ]]; then S_JOB[$V]=$sid; S_BJOB[$sid]=$V; S_BGS+=("$sid"); fi
             jfield status "$C"; S_STATUS[$sid]=$V
             jnum statusUpdatedAt "$C"; S_STATT[$sid]=$V
@@ -575,6 +607,18 @@ view_key() {
     if [[ -n "${R_BG[$1]-}" ]]; then VK=${R_VIEW[$1]-}; else VK=${R_PANE[$1]}; fi
 }
 
+# 행 $1이 '열려 있지 않고 손도 필요 없는 백그라운드 세션'이면 0: 아무도 보고 있지 않고(unwatched) 보여 주는 창도
+# 없으며, 상태가 대기이거나 이미 확인한 완료·실패다. 입력 대기·작업 중·확인하지 않은 완료·실패는 열려 있지 않아도
+# 보여 준다 (상태줄 요약이 세는 것과 같다). SHOW_ALL이 아니면 load가 이런 행을 목록에서 뺀다
+quiet_row() {
+    [[ -n "${R_BG[$1]-}" && -z "${R_VIEW[$1]-}" && -n "${S_UNW[${R_SID[$1]}]-}" ]] || return 1
+    case "${R_STATE[$1]}" in
+        idle) return 0 ;;
+        done|fail) [[ "${R_SEEN[$1]}" == 1 ]] ;;
+        *) return 1 ;;
+    esac
+}
+
 # 상태 파일을 읽어 R_* 배열에 담고, ORDER에 상태 순서(→ 오래된 순)대로 번호를 담는다.
 # $1=nopanes 이면 psmux를 부르지 않는다 (상태줄 요약용)
 load() {
@@ -649,6 +693,18 @@ load() {
     for f in "$STATE_DIR"/bg-*; do
         [[ -f "$f" && -z "${LIVE_BG[${f##*/bg-}]-}" ]] && rm -f "$f" 2>/dev/null
     done
+    # 열려 있지 않고 손도 필요 없는 백그라운드 세션은 뺀다 (행은 위에서 만들어 둬야 상태 기록이 이어진다)
+    local -a keep=()
+    N_QUIET=0
+    for b in "${ORDER[@]}"; do
+        if quiet_row "$b"; then
+            ((N_QUIET++))
+            ((SHOW_ALL)) || continue
+        fi
+        keep+=("$b")
+    done
+    ORDER=("${keep[@]}")
+    i=${#ORDER[@]}
     # 상태 순서 → 화면 위치 순으로 정렬한다 (row_before). 세션이 몇 개뿐이라 삽입 정렬로 충분하고,
     # sort를 부르면 100ms쯤 든다
     local a j x
@@ -871,6 +927,7 @@ loc_of() {
 }
 
 cmd_list() {
+    [[ "${1:-}" == --all ]] && SHOW_ALL=1
     load
     local i now
     printf -v now '%(%s)T' -1
@@ -883,6 +940,8 @@ cmd_list() {
         printf '%-7s %-8s %-6s %-9s %s / %s%s\n' "${P_ID[${VK:-_}]:-${R_PANE[i]}}" "${R_STATE[i]}" "$AGE" \
             "$LOC" "$PROJ" "${R_NAME[i]}" "${NOTE:+  — $NOTE}"
     done
+    ((N_QUIET && !SHOW_ALL)) && printf '(열려 있지 않은 백그라운드 세션 %d개 숨김: agentmon.sh list --all)\n' "$N_QUIET"
+    return 0
 }
 
 # ---------------------------------------------------------------- 목록 화면
@@ -1014,7 +1073,11 @@ render() {
     buf+="${E}[90m$line${E}[0m${E}[K"$'\n'
 
     if ((total == 0)); then
-        buf+="${E}[K"$'\n'"  기록된 세션이 없습니다. psmux 창에서 Claude Code를 실행하면 여기에 나타납니다.${E}[K"$'\n'
+        if ((N_QUIET && !SHOW_ALL)); then
+            buf+="${E}[K"$'\n'"  열려 있는 세션이 없습니다. 열려 있지 않은 백그라운드 세션 ${N_QUIET}개는 a로 봅니다.${E}[K"$'\n'
+        else
+            buf+="${E}[K"$'\n'"  기록된 세션이 없습니다. psmux 창에서 Claude Code를 실행하면 여기에 나타납니다.${E}[K"$'\n'
+        fi
     fi
     local row end=$((OFFSET + list_h)) sel ptr style proj name loc stw bg note
     ((end > total)) && end=$total
@@ -1103,6 +1166,12 @@ render() {
     local help='↑↓ 선택  Enter 이동  ^X 끝내기  Tab 미리보기  q 종료'
     ((PICK)) && help='↑↓ 선택  Enter 이동하고 닫기  ^X 끝내기  Tab 미리보기  Esc·Alt+` 닫기'
     ((WINMODE)) && help='↑↓ 선택  Enter 이동  ^X 끝내기  Tab 미리보기  q·Esc·Alt+` 돌아가기'
+    # 열려 있지 않아 숨긴 백그라운드 세션이 있으면 a로 켜고 끈다
+    if ((N_QUIET)); then
+        if ((SHOW_ALL)); then help+='  a 열린 세션만'
+        else help+="  a 숨긴 bg ${N_QUIET}개 보기"
+        fi
+    fi
     # 알림은 처음 보인 때부터 3초 동안 도움말 자리에 둔다 (2초 갱신에 바로 지워지지 않게)
     if [[ -n "$MSG" ]]; then
         [[ "$MSG" != "$MSG_SHOWN" ]] && { MSG_SHOWN=$MSG; MSG_AT=$now; }
@@ -1237,6 +1306,8 @@ handle_key() {
             fi
             ;;
         r|R) load; win_update; PREV_FRESH= ;;
+        # a: 열려 있지 않고 손도 필요 없는 백그라운드 세션을 보이거나 숨긴다
+        a|A) SHOW_ALL=$((1 - SHOW_ALL)); load; win_update; PREV_FRESH= ;;
         # Esc만 눌렀다 (방향키 등은 위에서 뒤 글자까지 읽어 여기 오지 않는다). 한글 입력 중에도 그대로 들어온다
         $'\033')
             if ((PICK)); then exit 0
@@ -1383,11 +1454,11 @@ cmd_attach() {
 case "${1:-}" in
     jump) shift; cmd_jump "$@" ;;
     summary) cmd_summary ;;
-    list) cmd_list ;;
+    list) shift; cmd_list "$@" ;;
     attach) shift; cmd_attach "$@" ;;
     --pick) PICK=1; PREVIEW=0; cmd_ui ;;
     --window) WINMODE=1; PREVIEW=0; cmd_ui ;;
     ''|ui) cmd_ui ;;
-    -h|--help) sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    -h|--help) sed -n '2,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *) printf '알 수 없는 명령: %s (agentmon.sh --help)\n' "$1" >&2; exit 1 ;;
 esac
