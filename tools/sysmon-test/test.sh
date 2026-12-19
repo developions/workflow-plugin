@@ -124,6 +124,10 @@ hook interrupt ',"hook_event_name":"Interrupt"'
 [[ "$(wl 3)" == $'stop\t사용자가 중단 · '* ]] && ok 'hook: 사용자가 중단' || bad "hook: 중단 — $(wl 3)"
 n=$(grep -c $'\th-1\t.*\treq\t' "$H/.claude/worklog/$today.log")
 [[ "$n" == 4 ]] && ok 'hook: 이력에 req 줄' || bad "hook: req 줄 $n (4여야)"
+# 1.25.0이 남긴 두 줄짜리 .work면 이력에서 요청 수를 채운다 (h-1의 오늘 req 줄 4개 + 이번 요청)
+printf '%s\n%s\n' '응' '예전 형식의 긴 요청입니다' > "$H/.claude/worklog/sess/h-1.work"
+prompt '두 줄 형식 뒤의 요청'
+[[ "$(wl 5)" == "$today"$'\t5' ]] && ok 'hook: 두 줄짜리 .work면 이력에서 요청 수를 채움' || bad "hook: 두 줄 .work 요청 수 — $(wl 5)"
 # 날짜가 바뀌면 요청 수를 새로 센다
 printf '%s\n%s\n%s\n%s\n%s\n' '어제 요청' '어제 긴 요청입니다 여기' $'done\t완료' $((now - 86400)) "$yday"$'\t7' > "$H/.claude/worklog/sess/h-1.work"
 prompt '오늘 첫 번째 긴 요청입니다'

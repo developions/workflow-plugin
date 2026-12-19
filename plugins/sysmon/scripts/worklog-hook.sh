@@ -25,7 +25,7 @@
 #   1 마지막 요청 요약  2 마지막 긴 요청 요약(10글자 넘는 것)   (둘 다 마크다운 머리 기호를 뺀 것)
 #   3 상태\t결과 (req\t / need\t승인 대기: <이유> / done·fail·stop\t<결과 · 걸린 시간 · 명령 수 · 커밋>)
 #   4 마지막 요청 시작 epoch  5 날짜(YYYY-MM-DD)\t그날 요청 수
-# 처음 쓸 때(1.25.0 이하에서 올린 세션 등)는 오늘 이력에서 그 세션의 긴 요청과 요청 수를 한 번 찾아 채운다.
+# 처음 쓸 때(.work가 없거나 1.25.0이 남긴 두 줄짜리)는 오늘 이력에서 그 세션의 긴 요청과 요청 수를 한 번 찾아 채운다.
 # 같은 승인 요청에 hook이 여러 번 오므로(PreToolUse 뒤 PermissionRequest), 세션의 마지막 종류가 need이고
 # 60초 안이면 다시 적지 않는다 (~/.claude/worklog/sess/<세션 id>.last). 서브에이전트의 이벤트는 적지 않는다.
 # worklog를 설치하지 않았으면(~/.claude/scripts/worklog.sh 없음) 아무것도 하지 않는다.
@@ -238,10 +238,11 @@ if [[ "$ev" == prompt ]]; then
     printf '%s\t%s\n' "$now" "$summary" > "$req" 2>/dev/null
     # 세션 현황: 마지막 요청과 마지막 긴 요청("응"처럼 짧은 답이면 앞선 긴 요청을 함께 보이려고), 상태, 그날 요청 수
     printf -v day '%(%Y-%m-%d)T' "$now"
-    if work_read; then
+    if work_read && [[ "$W_DN" == *$'\t'* ]]; then
         if [[ "${W_DN%%$'\t'*}" == "$day" && "${W_DN#*$'\t'}" =~ ^[0-9]+$ ]]; then n=${W_DN#*$'\t'}; else n=0; fi
     else
-        # 처음: 오늘 이력에서 이 세션의 요청 수와 마지막 긴 요청을 찾는다 (방금 남긴 req 줄도 센다)
+        # 처음(.work가 없거나 1.25.0이 남긴 두 줄짜리): 오늘 이력에서 이 세션의 요청 수와 마지막 긴 요청을 찾는다
+        # (방금 남긴 req 줄도 센다)
         n=-1
         if [[ -f "$dir/$day.log" ]]; then
             mapfile -t lines < "$dir/$day.log"
