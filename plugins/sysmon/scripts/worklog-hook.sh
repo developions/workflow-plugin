@@ -1,19 +1,25 @@
 #!/usr/bin/env bash
-# worklog의 이력 기록기. Claude Code hook이 이벤트마다 불러, 세션이 한 일을
-# ~/.claude/worklog/<날짜>.log 에 한 줄씩 덧붙인다. worklog.sh가 이 파일을 읽어 보여 준다.
+# worklog의 이력 기록기. Claude Code hook이 이벤트마다 불러, 사용자 요청 하나를 한 행으로 보이도록
+# ~/.claude/worklog/<날짜>.log 에 줄을 덧붙인다. worklog.sh가 같은 요청의 줄을 행 하나로 합쳐 보여 준다.
 #
-# 사용: worklog-hook.sh <need|tool|toolfail|stop|fail|interrupt>   (stdin: hook JSON)
-#   need       PreToolUse(AskUserQuestion·ExitPlanMode)·PermissionRequest·Elicitation → 사용자 승인 요청
-#   tool       PostToolUse        Bash·PowerShell → 명령 실행 (git commit이면 커밋)
-#                                 TaskCreate → 제목만 적어 둔다, TaskUpdate → 작업 항목 시작·완료
-#                                 AskUserQuestion·ExitPlanMode → 기록 없이 "답함"만 적어 둔다
-#   toolfail   PostToolUseFailure Bash·PowerShell → 명령 실패
-#   stop       Stop               → 작업 완료
-#   fail       StopFailure        → 오류로 멈춤
-#   interrupt  Interrupt          → 사용자가 중단
+# 사용: worklog-hook.sh <prompt|need|tool|toolfail|resume|stop|fail|interrupt>   (stdin: hook JSON)
+#   prompt     UserPromptSubmit   → 요청 시작 (req, 내용: 요청 요약). 사용자가 쓴 요청만 친다. teammate 메시지·
+#                                   백그라운드 작업 알림처럼 사람이 쓰지 않은 프롬프트로 시작된 턴은 적지 않는다
+#   need       PreToolUse(AskUserQuestion·ExitPlanMode)·PermissionRequest·Elicitation → 승인 대기 (need)
+#   tool       PostToolUse        → 승인 대기였으면 다시 진행 (resume). Bash·PowerShell이면 명령 수를,
+#                                   git commit이면 커밋을 요청 파일에 센다 (이력에는 줄을 남기지 않는다)
+#   toolfail   PostToolUseFailure → 승인 대기였으면 다시 진행. Bash·PowerShell이면 실패한 명령으로 센다
+#   resume     PermissionDenied   → 승인 대기였으면 다시 진행
+#   stop       Stop               → 요청 완료 (done)
+#   fail       StopFailure        → 오류로 멈춤 (fail)
+#   interrupt  Interrupt          → 사용자가 중단 (stop)
 #
 # 줄 형식 (탭 구분): 시각(epoch)  session_id  cwd  종류  내용
-#   종류: need cmd cmdfail commit task_start task_done done fail stop
+#   종류: req(내용: 요청 요약) need(승인 이유) resume done·fail·stop(내용: 결과 · 걸린 시간 · 명령 수 · 커밋)
+#   1.15.0까지 쓰던 종류(cmd cmdfail commit task_start task_done, 요청 없이 남긴 need·done)도 worklog.sh가 읽는다
+# 진행 중인 요청은 ~/.claude/worklog/sess/<세션 id>.req 에 둔다: 첫 줄 "시작 epoch\t요약", 그 뒤로 명령마다
+# c(성공)·f(실패)·m\t<커밋 메시지 첫 줄> 한 줄씩 덧붙인다 (async hook이 겹쳐도 센 값을 잃지 않게 덧붙이기만 한다).
+# 요청 파일이 없을 때(요청이 끝난 뒤 사람이 쓰지 않은 프롬프트로 시작된 턴)의 이벤트는 적지 않는다.
 # 같은 승인 요청에 hook이 여러 번 오므로(PreToolUse 뒤 PermissionRequest), 세션의 마지막 종류가 need이고
 # 60초 안이면 다시 적지 않는다 (~/.claude/worklog/sess/<세션 id>.last). 서브에이전트의 이벤트는 적지 않는다.
 # worklog를 설치하지 않았으면(~/.claude/scripts/worklog.sh 없음) 아무것도 하지 않는다.
@@ -103,6 +109,53 @@ commit_message() {
     fi
 }
 
+# 사용자가 쓴 요청의 요약(한 줄, 120자까지)을 V에 담는다. 사람이 쓰지 않은 프롬프트면 빈 값
+request_summary() {
+    field_head prompt
+    local p=$V name= args=
+    case "$p" in
+        'Another Claude session sent a message'*|'<teammate-message'*|'<task-notification'*|\
+        '[SYSTEM NOTIFICATION'*|'<system-reminder'*|'<local-command'*|'Caveat:'*)
+            V= ;;
+        '<command-name>'*|'<command-message>'*)
+            # 슬래시 커맨드 기록이면 "/이름 인자"로 줄인다
+            [[ $p =~ \<command-name\>([^<]*)\</command-name\> ]] && name=${BASH_REMATCH[1]}
+            [[ $p =~ \<command-args\>([^<]*) ]] && args=${BASH_REMATCH[1]}
+            name=${name# }; name=${name% }; args=${args# }; args=${args% }
+            V="$name${args:+ $args}"
+            ;;
+    esac
+}
+
+# 초 → V ("13초", "2분 13초", "1시간 5분")
+dur() {
+    local s=$1 m
+    if ((s < 60)); then V="${s}초"
+    elif ((s < 3600)); then V="$((s / 60))분"; ((s % 60)) && V+=" $((s % 60))초"
+    else V="$((s / 3600))시간"; m=$(( (s % 3600) / 60 )); ((m)) && V+=" ${m}분"
+    fi
+    return 0
+}
+
+# 요청 파일을 읽어 결과 요약을 V에 담는다: "<결과> · 2분 13초 · 명령 5 (실패 1) · 커밋 1: <메시지>"
+request_result() {
+    local out=$1 st= line n=0 nf=0 nm=0 msg=
+    {
+        IFS=$'\t' read -r st _
+        while IFS= read -r line; do
+            case "$line" in
+                c) ((n += 1)) ;;
+                f) ((n += 1, nf += 1)) ;;
+                m*) ((n += 1, nm += 1)); msg=${line#m}; msg=${msg#$'\t'} ;;
+            esac
+        done
+    } < "$req"
+    if [[ "$st" =~ ^[0-9]+$ ]] && ((now >= st)); then dur $((now - st)); out+=" · $V"; fi
+    if ((n)); then out+=" · 명령 $n"; ((nf)) && out+=" (실패 $nf)"; fi
+    if ((nm)); then out+=" · 커밋 $nm"; [[ -n "$msg" ]] && out+=": $msg"; fi
+    V=$out
+}
+
 field agent_id
 [[ -z "$V" ]] || exit 0
 field session_id; sid=$V
@@ -111,86 +164,68 @@ field cwd; cwd=${V//$'\t'/ }
 printf -v now '%(%s)T' -1
 
 last="$sdir/$sid.last"
-tasks="$sdir/$sid.tasks"
+req="$sdir/$sid.req"
 lkind= lt=
 [[ -f "$last" ]] && read -r lkind lt < "$last"
 
-kind= text=
+# 이력에 한 줄을 덧붙이고 마지막 종류를 적어 둔다
+emit() {
+    local text=${2//$'\t'/ } day
+    printf -v day '%(%Y-%m-%d)T' "$now"
+    [[ -d "$sdir" ]] || mkdir -p "$sdir" 2>/dev/null || exit 0
+    printf '%s\t%s\t%s\t%s\t%s\n' "$now" "$sid" "${cwd:--}" "$1" "$text" >> "$dir/$day.log" 2>/dev/null
+    printf '%s %s\n' "$1" "$now" > "$last" 2>/dev/null
+}
+
+# 요청을 닫는다: 결과 줄을 남기고 요청 파일을 지운다
+close_request() {
+    request_result "$2"
+    emit "$1" "$V"
+    rm -f "$req" 2>/dev/null
+}
+
+if [[ "$ev" == prompt ]]; then
+    request_summary
+    [[ -n "$V" ]] || exit 0
+    summary=${V//$'\t'/ }
+    # 앞 요청이 닫히지 않았으면(작업 중에 이어 보낸 요청 등) 먼저 닫는다
+    [[ -f "$req" ]] && close_request done '다음 요청으로 이어짐'
+    emit req "$summary"
+    printf '%s\t%s\n' "$now" "$summary" > "$req" 2>/dev/null
+    exit 0
+fi
+
+# 요청 밖의 턴은 적지 않는다
+[[ -f "$req" ]] || exit 0
+
 case "$ev" in
     need)
         if [[ "$lkind" == need && "$lt" =~ ^[0-9]+$ ]] && ((now - lt < 60)); then exit 0; fi
         need_reason
-        kind=need; text="사용자 승인 요청${V:+: $V}"
+        emit need "$V"
         ;;
-    tool|toolfail)
-        field tool_name; tool=$V
-        case "$tool" in
-            Bash|PowerShell)
-                field_head command; cmd=$V
-                field_head description; desc=$V
-                [[ -n "$desc" ]] || desc=$cmd
-                [[ -n "$desc" ]] || exit 0
-                if [[ "$ev" == toolfail ]]; then
-                    kind=cmdfail; text=$desc
-                elif [[ "$cmd" =~ (^|[\;\&\|[:space:]])git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+commit([[:space:]]|$) \
-                        && "$cmd" != *--dry-run* ]]; then
-                    s=${json#*\"command\"}; s=${s:0:2000}
-                    commit_message "$s"
-                    kind=commit; text="Git Commit 완료${V:+: $V}"
-                else
-                    kind=cmd; text=$desc
-                fi
-                ;;
-            TaskCreate)
-                [[ "$ev" == tool ]] || exit 0
-                field subject; subj=${V//$'\t'/ }
-                id=
-                [[ $json =~ \"task\"[[:space:]]*:[[:space:]]*\{[[:space:]]*\"id\"[[:space:]]*:[[:space:]]*\"([^\"]+)\" ]] && id=${BASH_REMATCH[1]}
-                [[ -n "$id" && -n "$subj" ]] || exit 0
-                [[ -d "$sdir" ]] || mkdir -p "$sdir" 2>/dev/null || exit 0
-                printf '%s\t%s\n' "$id" "$subj" >> "$tasks" 2>/dev/null
-                exit 0
-                ;;
-            TaskUpdate)
-                [[ "$ev" == tool ]] || exit 0
-                field taskId; id=$V
-                field status; st=$V
-                field subject; subj=${V//$'\t'/ }
-                # 제목을 바꿨으면 적어 두고, 아니면 TaskCreate 때 적은 것을 찾는다 (같은 id면 마지막 것)
-                if [[ -n "$subj" && -n "$id" ]]; then
-                    [[ -d "$sdir" ]] || mkdir -p "$sdir" 2>/dev/null
-                    printf '%s\t%s\n' "$id" "$subj" >> "$tasks" 2>/dev/null
-                elif [[ -n "$id" && -f "$tasks" ]]; then
-                    while IFS=$'\t' read -r tid ts; do [[ "$tid" == "$id" ]] && subj=$ts; done < "$tasks"
-                fi
-                [[ -n "$subj" ]] || subj="작업 항목 $id"
-                case "$st" in
-                    in_progress) kind=task_start; text="$subj 시작" ;;
-                    completed) kind=task_done; text="$subj 완료" ;;
-                    *) exit 0 ;;
-                esac
-                ;;
-            AskUserQuestion|ExitPlanMode)
-                # 답했으니 다음 질문은 다시 적도록 한다
-                [[ "$lkind" == need ]] || exit 0
-                printf '%s %s\n' answered "$now" > "$last" 2>/dev/null
-                exit 0
-                ;;
-            *) exit 0 ;;
-        esac
+    tool|toolfail|resume)
+        [[ "$lkind" == need ]] && emit resume ''
+        [[ "$ev" == resume ]] && exit 0
+        field tool_name
+        [[ "$V" == Bash || "$V" == PowerShell ]] || exit 0
+        field_head command; cmd=$V
+        if [[ "$ev" == toolfail ]]; then
+            printf 'f\n' >> "$req" 2>/dev/null
+        elif [[ "$cmd" =~ (^|[\;\&\|[:space:]])git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+commit([[:space:]]|$) \
+                && "$cmd" != *--dry-run* ]]; then
+            s=${json#*\"command\"}; s=${s:0:2000}
+            commit_message "$s"
+            printf 'm\t%s\n' "${V//$'\t'/ }" >> "$req" 2>/dev/null
+        else
+            printf 'c\n' >> "$req" 2>/dev/null
+        fi
         ;;
-    stop) kind=done; text='작업 완료' ;;
+    stop) close_request done '완료' ;;
     fail)
         field_head error; [[ -n "$V" ]] || field_head error_type
-        kind=fail; text="오류로 멈춤${V:+: $V}"
+        close_request fail "오류로 멈춤${V:+: $V}"
         ;;
-    interrupt) kind=stop; text='사용자가 중단' ;;
-    *) exit 0 ;;
+    interrupt) close_request stop '사용자가 중단' ;;
 esac
-
-text=${text//$'\t'/ }
-printf -v day '%(%Y-%m-%d)T' "$now"
-[[ -d "$sdir" ]] || mkdir -p "$sdir" 2>/dev/null || exit 0
-printf '%s\t%s\t%s\t%s\t%s\n' "$now" "$sid" "${cwd:--}" "$kind" "$text" >> "$dir/$day.log" 2>/dev/null
-printf '%s %s\n' "$kind" "$now" > "$last" 2>/dev/null
 exit 0

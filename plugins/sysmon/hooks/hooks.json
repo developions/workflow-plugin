@@ -1,5 +1,5 @@
 {
-  "description": "플러그인을 업데이트하면 세션 시작 때 ~/.claude/scripts의 모니터 설치본을 새 버전으로 바꾼다 (설치한 적이 없는 스크립트는 건드리지 않는다). agentmon을 설치했고 psmux 창에서 실행 중이면, 세션 상태(입력 대기·작업 중·완료·실패, 백그라운드 서브에이전트나 일하는 teammate가 있으면 작업 중)를 ~/.claude/agentmon/state에 기록한다. worklog를 설치했으면 세션이 한 일(명령 실행·작업 항목·커밋·승인 요청·작업 완료)을 ~/.claude/worklog/<날짜>.log에 덧붙인다",
+  "description": "플러그인을 업데이트하면 세션 시작 때 ~/.claude/scripts의 모니터 설치본을 새 버전으로 바꾼다 (설치한 적이 없는 스크립트는 건드리지 않는다). agentmon을 설치했고 psmux 창에서 실행 중이면, 세션 상태(입력 대기·작업 중·완료·실패, 백그라운드 서브에이전트나 일하는 teammate가 있으면 작업 중)를 ~/.claude/agentmon/state에 기록한다. worklog를 설치했으면 사용자 요청마다 요청 요약·상태(진행 중·승인 대기·완료·실패·중단)·걸린 시간·명령 수·커밋을 ~/.claude/worklog/<날짜>.log에 남긴다 (worklog 화면에서 요청 하나가 한 행)",
   "hooks": {
     "SessionStart": [
       {
@@ -10,7 +10,12 @@
       }
     ],
     "UserPromptSubmit": [
-      { "hooks": [ { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/agentmon-hook.sh\" prompt", "timeout": 5 } ] }
+      {
+        "hooks": [
+          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/agentmon-hook.sh\" prompt", "timeout": 5 },
+          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/worklog-hook.sh\" prompt", "timeout": 5 }
+        ]
+      }
     ],
     "PreToolUse": [
       {
@@ -46,19 +51,22 @@
     "PostToolUse": [
       { "hooks": [ { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/agentmon-hook.sh\" resume", "timeout": 5, "async": true } ] },
       {
-        "matcher": "Bash|PowerShell|TaskCreate|TaskUpdate|AskUserQuestion|ExitPlanMode",
         "hooks": [ { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/worklog-hook.sh\" tool", "timeout": 5, "async": true } ]
       }
     ],
     "PostToolUseFailure": [
       { "hooks": [ { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/agentmon-hook.sh\" resume", "timeout": 5, "async": true } ] },
       {
-        "matcher": "Bash|PowerShell",
         "hooks": [ { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/worklog-hook.sh\" toolfail", "timeout": 5, "async": true } ]
       }
     ],
     "PermissionDenied": [
-      { "hooks": [ { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/agentmon-hook.sh\" resume", "timeout": 5, "async": true } ] }
+      {
+        "hooks": [
+          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/agentmon-hook.sh\" resume", "timeout": 5, "async": true },
+          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/worklog-hook.sh\" resume", "timeout": 5, "async": true }
+        ]
+      }
     ],
     "Stop": [
       {

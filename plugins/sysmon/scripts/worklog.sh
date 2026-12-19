@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Claude Code 세션들이 한 일(명령 실행·작업 항목·커밋·승인 요청·작업 완료)을 시간순으로 한 화면에 보여 준다.
+# Claude Code 세션들의 사용자 요청을 요청 하나에 한 행씩(요청 요약·상태·걸린 시간·명령 수·커밋) 시간순으로 보여 준다.
 # 이력은 sysmon 플러그인의 hook(worklog-hook.sh)이 ~/.claude/worklog/<날짜>.log에 남긴 것을 읽고,
 # 세션 이름은 ~/.claude/sessions/*.json(/rename), 색은 세션 기록의 /color에서 가져온다.
 #
@@ -24,11 +24,13 @@ KEEP=${WORKLOG_KEEP_DAYS:-30}
 [[ "$KEEP" =~ ^[1-9][0-9]*$ ]] || KEEP=30
 
 # 종류별 아이콘·색 (아이콘은 모두 한 칸 글자)
-declare -A K_ICON=([need]='●' [done]='✓' [fail]='✕' [stop]='○' [cmd]='·' [cmdfail]='✕'
+declare -A K_ICON=([req]='◐' [need]='●' [done]='✓' [fail]='✕' [stop]='○' [cmd]='·' [cmdfail]='✕'
                    [commit]='◆' [task_start]='◐' [task_done]='✓')
-declare -A K_ICOL=([need]='35' [done]='32' [fail]='31' [stop]='90' [cmd]='90' [cmdfail]='31'
+declare -A K_ICOL=([req]='33' [need]='35' [done]='32' [fail]='31' [stop]='90' [cmd]='90' [cmdfail]='31'
                    [commit]='36' [task_start]='33' [task_done]='32')
 declare -A K_TCOL=([need]='35' [fail]='31' [cmdfail]='31' [done]='32' [stop]='90')
+# 요청 행의 결과 칸 색
+declare -A K_XCOL=([req]='33' [need]='35' [done]='32' [fail]='31' [stop]='90')
 # /color 색 이름 → 글자색 SGR (agentmon과 같다)
 declare -A NAME_FG=([red]='31' [blue]='34' [green]='32' [yellow]='33' [purple]='35'
                     [orange]='38;5;208' [pink]='38;5;205' [cyan]='36')
@@ -37,9 +39,11 @@ declare -A NAME_FG=([red]='31' [blue]='34' [green]='32' [yellow]='33' [purple]='
 
 E=$'\033' NL=$'\n'
 
-# 이력 행
-L_T=() L_SID=() L_CWD=() L_KIND=() L_TEXT=()
+# 이력 행. 요청 행(L_RQ=1)은 req 줄로 생기고, 같은 세션의 need·resume·done·fail·stop 줄이 그 행의
+# 상태(L_KIND)와 결과 칸(L_EXTRA)을 바꾼다. 1.15.0까지의 줄(cmd 등, 요청 없이 남긴 need·done)은 줄마다 한 행
+L_T=() L_SID=() L_CWD=() L_KIND=() L_TEXT=() L_EXTRA=() L_RQ=()
 N=0
+declare -A OPEN=()   # 세션 id → 아직 끝나지 않은 요청 행 번호
 FD=         # 읽고 있는 이력 파일의 fd (끝까지 읽은 뒤에도 열어 두고 덧붙는 줄을 이어 읽는다)
 PART=       # 덜 써진 마지막 줄
 DAY=        # 보고 있는 날짜 (YYYY-MM-DD)와 그날 정오의 epoch
@@ -66,8 +70,9 @@ today() { local t; printf -v t '%(%s)T' -1; printf -v TODAY '%(%Y-%m-%d)T' "$t";
 open_day() {
     [[ -n "$FD" ]] && exec {FD}<&-
     FD= PART=
-    L_T=() L_SID=() L_CWD=() L_KIND=() L_TEXT=()
+    L_T=() L_SID=() L_CWD=() L_KIND=() L_TEXT=() L_EXTRA=() L_RQ=()
     N=0
+    OPEN=()
     local f="$LOG_DIR/$DAY.log"
     [[ -f "$f" ]] && exec {FD}< "$f"
     read_new
@@ -92,7 +97,24 @@ read_new() {
         fi
         IFS=$'\t' read -r t sid cwd kind text <<< "$line"
         [[ "$t" =~ ^[0-9]+$ && -n "$kind" ]] || continue
-        L_T[N]=$t L_SID[N]=$sid L_CWD[N]=$cwd L_KIND[N]=$kind L_TEXT[N]=$text
+        local o=${OPEN[$sid]-}
+        case "$kind" in
+            req) OPEN[$sid]=$N ;;
+            need|resume|done|fail|stop)
+                if [[ -n "$o" ]]; then
+                    case "$kind" in
+                        need) L_KIND[o]=need; L_EXTRA[o]="승인 대기${text:+: $text}" ;;
+                        resume) L_KIND[o]=req; L_EXTRA[o]= ;;
+                        *) L_KIND[o]=$kind; L_EXTRA[o]=$text; unset 'OPEN[$sid]' ;;
+                    esac
+                    got=0
+                    continue
+                fi
+                [[ "$kind" == resume ]] && continue
+                ;;
+        esac
+        L_T[N]=$t L_SID[N]=$sid L_CWD[N]=$cwd L_KIND[N]=$kind L_TEXT[N]=$text L_EXTRA[N]= L_RQ[N]=0
+        [[ "$kind" == req ]] && L_RQ[N]=1
         SEEN_SID[$sid]=1
         ((N++))
         got=0
@@ -192,7 +214,7 @@ refresh_meta() {
 # 오래된 이력을 지운다 (보관 일수 넘은 날짜 파일, 오래 안 쓴 세션 보조 파일)
 prune() {
     [[ -d "$LOG_DIR" ]] || return 0
-    find "$LOG_DIR" -maxdepth 2 \( -name '*.log' -o -name '*.last' -o -name '*.tasks' \) -type f -mtime +"$KEEP" -delete 2>/dev/null
+    find "$LOG_DIR" -maxdepth 2 \( -name '*.log' -o -name '*.last' -o -name '*.tasks' -o -name '*.req' \) -type f -mtime +"$KEEP" -delete 2>/dev/null
 }
 
 # ---------------------------------------------------------------- 표시
@@ -244,9 +266,24 @@ format_row() {
     fit "$NM" "$sw"
     local nm=$F
     ((NM_NAMED)) || nm="${E}[90m$nm${E}[0m"
-    fit "${L_TEXT[i]}" "$((aw - 2))"
     local ic=${K_ICON[$kind]:-·} icol=${K_ICOL[$kind]:-90} tcol=${K_TCOL[$kind]-}
-    if [[ -n "$tcol" ]]; then F="${E}[${tcol}m$F${E}[0m"; fi
+    if ((${L_RQ[i]:-0})); then
+        # 요청 행: 요청 요약 + 결과 칸 (결과 칸은 남는 폭까지, 최소 내용 칸의 절반)
+        local w=$((aw - 2)) ex=${L_EXTRA[i]-} tw ew
+        [[ "$kind" == req && -z "$ex" ]] && ex='진행 중'
+        disp_width "${L_TEXT[i]}"; tw=$DW
+        disp_width "$ex"; ew=$((DW + 2))
+        ((ew > w / 2 && tw + ew > w)) && ew=$((w / 2))
+        ((tw > w - ew)) && tw=$((w - ew))
+        ((tw < 1)) && tw=1
+        fit "${L_TEXT[i]}" "$tw"
+        local t=$F
+        fit "$ex" "$((w - tw - 2))"
+        F="$t  ${E}[${K_XCOL[$kind]:-90}m$F${E}[0m"
+    else
+        fit "${L_TEXT[i]}" "$((aw - 2))"
+        if [[ -n "$tcol" ]]; then F="${E}[${tcol}m$F${E}[0m"; fi
+    fi
     ROW="${E}[90m$tm${E}[0m  $sq $nm  ${E}[${icol}m$ic${E}[0m $F"
 }
 
