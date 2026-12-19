@@ -207,6 +207,64 @@ for who in 베타 감마; do
     worklog: $w"
 done
 
+# ---------------------------------------------------------------- agentmon: 보다가 나간 백그라운드 세션
+
+# 열어서(unwatched 없음) 완료를 본 뒤 나간(unwatched) 세션은 확인한 완료가 되어 숨는다. 세션은 살아 있다
+H="$tmp/aw"; S="$H/.claude/agentmon/state"; mkdir -p "$S" "$H/.claude/sessions" "$H/.claude/worklog" "$H/scripts"
+cp "$src/worklog.sh" "$src/agentmon.sh" "$H/scripts/"
+aw() { HOME="$H" PATH="$tmp/bin:$PATH" bash "$src/agentmon.sh" "$@" 2>&1; }
+# 백그라운드 세션 파일: $1=세션 id $2=이름 $3=jobId $4=status $5=1이면 unwatched
+bgs() {
+    printf '{"sessionId":"%s","name":"%s","cwd":"C:\\\\w","kind":"bg","jobId":"%s","status":"%s","statusUpdatedAt":%s000%s}\n' \
+        "$1" "$2" "$3" "$4" "$now" "${5:+,\"unwatched\":true}" > "$H/.claude/sessions/$1.json"
+}
+# 상태 파일 bg-$1의 칸 $2 (1 상태, 3 확인, 7 본 시각 표시)
+sf() { cut -f"$2" "$S/bg-$1"; }
+row() { printf '%s\n' "$1" | cut -f1,3 | grep -F -- "$2"; }
+printf 'working\t%s\t0\tw-1\tC:\\w\t-\t-\n' $((now - 50)) > "$S/bg-j1"
+printf 'working\t%s\t0\tw-2\tC:\\w\t-\t-\n' $((now - 50)) > "$S/bg-j2"
+printf 'done\t%s\t0\tw-3\tC:\\w\t-\tw%s\n' $((now - 300)) $((now - 200)) > "$S/bg-j3"
+printf 'fail\t%s\t0\tw-4\tC:\\w\t-\t-\n' $((now - 50)) > "$S/bg-j4"
+bgs w-1 본세션 j1 idle          # 보고 있는 동안 끝났다
+bgs w-2 혼자끝남 j2 idle 1      # 아무도 보지 않는 동안 끝났다
+bgs w-3 오래된표시 j3 idle 1    # 본 표시가 오래됐다 (상태줄 요약이 돌지 않는 동안 나갔다)
+bgs w-4 본실패 j4 idle          # 보고 있는 실패
+out=$(aw sessions)
+[[ "$(row "$out" w-1)" == $'done\tw-1' && "$(sf j1 3)" == 0 && "$(sf j1 7)" =~ ^w[0-9]+$ ]] \
+    && ok 'agentmon 보다가 나감: 보고 있는 완료는 확인하지 않은 채로 보이고 본 시각을 남김' || bad "agentmon 보다가 나감: 보고 있는 완료 — $(cat "$S/bg-j1")"
+[[ "$(row "$out" w-2)" == $'done\tw-2' && "$(sf j2 3)" == 0 && "$(sf j2 7)" == - ]] \
+    && ok 'agentmon 보다가 나감: 보지 않는 동안 끝난 세션은 확인하지 않은 완료로 보임' || bad "agentmon 보다가 나감: 혼자 끝남 — $(cat "$S/bg-j2")"
+[[ "$(row "$out" w-3)" == $'done\tw-3' && "$(sf j3 3)" == 0 && "$(sf j3 7)" == - ]] \
+    && ok 'agentmon 보다가 나감: 오래된 본 표시는 확인으로 치지 않고 지움' || bad "agentmon 보다가 나감: 오래된 표시 — $(cat "$S/bg-j3")"
+bgs w-1 본세션 j1 idle 1
+bgs w-4 본실패 j4 idle 1
+out=$(aw sessions)
+[[ -z "$(row "$out" w-1)" && "$(sf j1 1)|$(sf j1 3)|$(sf j1 7)" == 'done|1|-' ]] \
+    && ok 'agentmon 보다가 나감: 완료를 보다가 나가면 확인함이 되어 숨음' || bad "agentmon 보다가 나감: 나간 뒤 — $(cat "$S/bg-j1")"
+[[ -z "$(row "$out" w-4)" && "$(sf j4 1)|$(sf j4 3)" == 'fail|1' ]] \
+    && ok 'agentmon 보다가 나감: 실패도 같음' || bad "agentmon 보다가 나감: 실패 — $(cat "$S/bg-j4")"
+[[ "$(row "$out" w-2)" == $'done\tw-2' && "$(sf j2 3)" == 0 ]] \
+    && ok 'agentmon 보다가 나감: 혼자 끝난 세션은 다시 읽어도 그대로 보임' || bad "agentmon 보다가 나감: 혼자 끝남 다시 — $(cat "$S/bg-j2")"
+has "$(aw list --all)" '본세션' 'agentmon 보다가 나감: 숨은 세션은 list --all에 나옴 (세션은 살아 있음)'
+hasnt "$(aw list)" '본세션' 'agentmon 보다가 나감: list에는 없음'
+wlout=$(HOME="$H" PATH="$tmp/bin:$PATH" COLUMNS=200 bash "$H/scripts/worklog.sh" list 2>&1 | strip)
+hasnt "$wlout" '본세션' 'agentmon 보다가 나감: worklog에도 없음'
+has "$wlout" '혼자끝남' 'agentmon 보다가 나감: worklog에 혼자 끝난 세션은 있음'
+# 숨은 세션이 다시 일하면 나타나고, 보지 않는 동안 끝나면 확인하지 않은 완료다
+bgs w-1 본세션 j1 busy 1
+[[ "$(row "$(aw sessions)" w-1)" == $'working\tw-1' ]] && ok 'agentmon 보다가 나감: 숨은 세션이 다시 일하면 나타남' || bad "agentmon 보다가 나감: 다시 일함 — $(cat "$S/bg-j1")"
+bgs w-1 본세션 j1 idle 1
+[[ "$(row "$(aw sessions)" w-1)" == $'done\tw-1' && "$(sf j1 3)" == 0 ]] \
+    && ok 'agentmon 보다가 나감: 그 뒤 보지 않는 동안 끝나면 확인하지 않은 완료' || bad "agentmon 보다가 나감: 다시 끝남 — $(cat "$S/bg-j1")"
+# 상태줄 요약(창 목록 없이 읽기)도 같은 표시를 남기고 쓴다
+bgs w-2 혼자끝남 j2 idle
+aw summary > /dev/null
+[[ "$(sf j2 7)" =~ ^w[0-9]+$ ]] && ok 'agentmon 보다가 나감: summary도 본 시각을 남김' || bad "agentmon 보다가 나감: summary 표시 — $(cat "$S/bg-j2")"
+bgs w-2 혼자끝남 j2 idle 1
+out=$(aw summary)
+[[ "$(sf j2 3)" == 1 ]] && ok 'agentmon 보다가 나감: summary가 나간 것을 보고 확인함으로 바꿈' || bad "agentmon 보다가 나감: summary 확인 — $(cat "$S/bg-j2")"
+has "$out" 'done 2' 'agentmon 보다가 나감: summary는 확인하지 않은 완료만 셈 (w-1·w-3)'
+
 echo
 echo "합계: PASS $pass, FAIL $fail"
 ((fail == 0))

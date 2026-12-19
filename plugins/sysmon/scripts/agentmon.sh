@@ -9,6 +9,7 @@
 # 미리 띄워 둔 예비 세션(spare)과 프로세스가 사라진 백그라운드 세션(데몬 목록에 없음)은 보여 주지 않는다.
 # 아무 창에도 열려 있지 않은 백그라운드 세션은 손이 필요할 때(입력 대기·작업 중·확인하지 않은 완료·실패)만
 # 보여 주고, 나머지는 숨긴다 (목록 화면에서 a로 모두 보기, 환경 변수 AGENTMON_ALL=1이면 처음부터 모두).
+# 열어서 완료·실패를 보다가 나간 백그라운드 세션은 확인한 것으로 쳐서 숨긴다 (세션은 살아 있다: bg_row).
 #
 # 사용:
 #   agentmon.sh                 목록 화면. ↑↓(k/j) 선택, Enter 이동,
@@ -161,10 +162,21 @@ follow_bg() {
 # R_VIEW에 둔다: assign_views), 상태는 follow_bg와
 # 같이 세션 파일의 status로 정한다: busy → 작업 중, waiting → 입력 대기, idle → 작업 중·입력 대기였으면 완료,
 # 처음 보면 대기. 완료·확인 표시를 이어 가도록 상태 파일 bg-<jobId>에 같은 형식으로 남긴다
+#
+# 보다가 나간 세션의 완료·실패는 확인한 것으로 친다 (claude agents·claude attach로 열어 일을 시키고 결과를 본 뒤
+# exit로 나가면, 세션은 살아 있어도 목록에 '확인하지 않은 완료'로 남지 않고 quiet_row로 숨는다).
+# 누가 보고 있는(unwatched가 아닌) 동안의 완료·실패에는 상태 파일의 대기 이유 칸에 w<본 시각>을 남기고(WATCH_MARK초마다
+# 다시), 그 표시가 WATCH_KEEP초 안의 것인데 unwatched가 되었으면 방금 보던 사람이 나간 것이므로 확인함(1)으로 바꾼다.
+# 보고 있다는 것만으로는 확인으로 치지 않는다 (다른 창에 열어 둔 세션이 끝난 것을 상태줄 요약이 계속 알려야 한다).
+# 표시가 오래됐으면(상태줄 요약이 돌지 않는 동안: psmux를 통째로 닫았을 때 등) 나가는 것을 본 것이 아니므로 그대로 둔다.
+# 상태줄 요약(5초마다)이 '보고 있는 완료'를 한 번도 못 보고 나갔으면(끝나자마자 나감) 확인하지 않은 완료로 남는다
+WATCH_MARK=10
+WATCH_KEEP=30
 bg_row() {
-    local i=$1 b=$2 job=${S_BJOB[$2]} st= t= seen=0 osid cwd prompt reason new
+    local i=$1 b=$2 job=${S_BJOB[$2]} st= t= seen=0 osid cwd prompt reason= new w= now dirty=0
     local f="$STATE_DIR/bg-$job"
     [[ -f "$f" ]] && IFS=$'\t' read -r st t seen osid cwd prompt reason < "$f"
+    [[ "$reason" =~ ^w([0-9]+)$ ]] && w=${BASH_REMATCH[1]}
     case "${S_STATUS[$b]-}" in
         busy) new=working ;;
         waiting) new=need ;;
@@ -176,9 +188,20 @@ bg_row() {
     if [[ "$new" != "$st" || ! "$t" =~ ^[0-9]+$ ]]; then
         t=${S_STATT[$b]-}
         if [[ -n "$t" ]]; then t=$((t / 1000)); else printf -v t '%(%s)T' -1; fi
-        seen=0
+        seen=0; w=; dirty=1
+    fi
+    if [[ ("$new" == done || "$new" == fail) && "$seen" != 1 ]]; then
+        printf -v now '%(%s)T' -1
+        if [[ -z "${S_UNW[$b]-}" ]]; then
+            if [[ -z "$w" ]] || ((now - w >= WATCH_MARK)); then w=$now; dirty=1; fi
+        elif [[ -n "$w" ]]; then
+            ((now - w <= WATCH_KEEP)) && seen=1
+            w=; dirty=1
+        fi
+    fi
+    if ((dirty)); then
         [[ -d "$STATE_DIR" ]] || mkdir -p "$STATE_DIR" 2>/dev/null
-        printf '%s\t%s\t0\t%s\t%s\t-\t-\n' "$new" "$t" "$b" "${S_CWD[$b]:--}" > "$f" 2>/dev/null
+        printf '%s\t%s\t%s\t%s\t%s\t-\t%s\n' "$new" "$t" "${seen:-0}" "$b" "${S_CWD[$b]:--}" "${w:+w}${w:--}" > "$f" 2>/dev/null
     fi
     R_PANE[i]="bg-$job"; R_BG[i]=1; R_STATE[i]=$new; R_TIME[i]=$t; R_SEEN[i]=${seen:-0}; R_SID[i]=$b; R_OSID[i]=$b
     R_CWD[i]=${S_CWD[$b]-}; R_NAME[i]=${S_NAME[$b]:--}; R_REASON[i]=
