@@ -20,6 +20,8 @@
 # 진행 중인 요청은 ~/.claude/worklog/sess/<세션 id>.req 에 둔다: 첫 줄 "시작 epoch\t요약", 그 뒤로 명령마다
 # c(성공)·f(실패)·m\t<커밋 메시지 첫 줄> 한 줄씩 덧붙인다 (async hook이 겹쳐도 센 값을 잃지 않게 덧붙이기만 한다).
 # 요청 파일이 없을 때(요청이 끝난 뒤 사람이 쓰지 않은 프롬프트로 시작된 턴)의 이벤트는 적지 않는다.
+# 세션마다 ~/.claude/worklog/sess/<세션 id>.work 에 마지막 요청 요약과 마지막 긴 요청 요약(10글자 넘는 것) 두 줄을
+# 둔다 (마크다운 머리 기호를 뺀 것). agentmon이 psmux 밖 백그라운드 세션의 NOTE로 쓴다 (이력 파일을 읽으면 느리다).
 # 같은 승인 요청에 hook이 여러 번 오므로(PreToolUse 뒤 PermissionRequest), 세션의 마지막 종류가 need이고
 # 60초 안이면 다시 적지 않는다 (~/.claude/worklog/sess/<세션 id>.last). 서브에이전트의 이벤트는 적지 않는다.
 # worklog를 설치하지 않았으면(~/.claude/scripts/worklog.sh 없음) 아무것도 하지 않는다.
@@ -177,6 +179,20 @@ emit() {
     printf '%s %s\n' "$1" "$now" > "$last" 2>/dev/null
 }
 
+# 요청 요약을 다듬어 V에 담는다: 마크다운 머리 기호(#, ##, -, *, >, 1.)만인 낱말과 `·** 를 빼고 공백을 하나로
+# (worklog.sh·agentmon.sh의 clean_text와 같다)
+clean_text() {
+    local s=${1//\`/} w out=
+    local -a ws
+    s=${s//\*\*/}
+    read -ra ws <<< "$s"
+    for w in "${ws[@]}"; do
+        [[ "$w" =~ ^(#+|[-*>+]|[0-9]+\.)$ ]] && continue
+        out+="${out:+ }$w"
+    done
+    V=$out
+}
+
 # 요청을 닫는다: 결과 줄을 남기고 요청 파일을 지운다
 close_request() {
     request_result "$2"
@@ -192,6 +208,14 @@ if [[ "$ev" == prompt ]]; then
     [[ -f "$req" ]] && close_request done '다음 요청으로 이어짐'
     emit req "$summary"
     printf '%s\t%s\n' "$now" "$summary" > "$req" 2>/dev/null
+    # 세션 현황 요약: 마지막 요청과 마지막 긴 요청 ("응"처럼 짧은 답이면 앞선 긴 요청을 함께 보이려고)
+    work="$sdir/$sid.work" long=
+    [[ -f "$work" ]] && { IFS= read -r _; IFS= read -r long; } < "$work"
+    clean_text "$summary"
+    if [[ -n "$V" ]]; then
+        ((${#V} > 10)) && long=$V
+        printf '%s\n%s\n' "$V" "$long" > "$work" 2>/dev/null
+    fi
     exit 0
 fi
 
