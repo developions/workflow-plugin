@@ -44,7 +44,18 @@ SHOW_ALL=0     # 1이면 열려 있지 않고 손도 필요 없는 백그라운�
 [[ "${AGENTMON_ALL:-}" == 1 ]] && SHOW_ALL=1
 N_QUIET=0      # 그런 세션의 수 (load가 센다)
 
-PSMUX=$(command -v psmux || command -v tmux)
+# psmux 위치: 찾아 둔 경로(PSMUX_PATH_FILE)를 먼저 쓴다. command -v는 하위 셸을 띄워(Git Bash에서 70~120ms)
+# popup이 열 때마다 늦어지므로, 처음이거나 그 경로가 없어졌을 때만 내장 hash로 PATH에서 찾아 남긴다
+PSMUX_PATH_FILE="$HOME/.claude/agentmon/psmux.path"
+PSMUX=
+{ IFS= read -r PSMUX < "$PSMUX_PATH_FILE"; } 2>/dev/null
+if [[ -z "$PSMUX" || ! -x "$PSMUX" ]]; then
+    PSMUX=
+    if hash psmux 2>/dev/null; then PSMUX=${BASH_CMDS[psmux]}
+    elif hash tmux 2>/dev/null; then PSMUX=${BASH_CMDS[tmux]}
+    fi
+    [[ -n "$PSMUX" && -d "${PSMUX_PATH_FILE%/*}" ]] && printf '%s\n' "$PSMUX" > "$PSMUX_PATH_FILE" 2>/dev/null
+fi
 SELF=${BASH_SOURCE[0]}
 
 # 창 키(서버 pid-pane 번호)로 찾는 표들. 함수마다 다시 채운다
@@ -59,8 +70,9 @@ declare -A LABEL=([need]='입력 대기' [fail]='실패' [done]='완료' [workin
 
 # ---------------------------------------------------------------- 데이터
 
-# 파일 하나를 C에 읽는다 (외부 프로그램 없이)
-slurp() { C=; IFS= read -r -d '' C < "$1"; }
+# 파일 하나를 C에 읽는다 (외부 프로그램 없이). read -d ''는 1바이트씩 읽어 4KB에 30ms쯤 들고,
+# 글자 수(-N)로 읽으면 한 번에 읽는다. 내용은 같다 (끝에 닿아 종료값이 1이어도 C에는 다 들어 있다)
+slurp() { C=; IFS= read -r -N 16777216 C < "$1"; return 0; }
 
 # 상태 파일 $1에 한 줄 $2를 쓴다. 같은 폴더의 임시 파일(.<이름>.<pid>)에 쓰고 이름을 바꿔 넣는다.
 # 상태줄 요약·popup·worklog가 같은 파일을 겹쳐 읽고 쓰므로, 그 자리에서 덮어쓰면 쓰는 도중의 빈 파일을 다른 쪽이 읽어
@@ -263,6 +275,7 @@ declare -A S_TRANS=()   # 세션 id → 기록 파일 경로 (못 찾았으면 !
 declare -A S_TRIES=()   # 세션 id → 기록 파일을 모든 폴더에서 찾아본 횟수
 TRANS_TRIES=3
 COLOR_READ=0
+COLOR_LAZY=0    # 1이면 저장해 둔 색만 쓰고 기록을 찾거나 grep을 띄우지 않는다 (목록 화면의 첫 읽기: 먼저 그리고 나서 띄운다)
 # 이름 앞 색 막대(▌)의 글자색: 색 이름 → SGR
 declare -A NAME_FG=([red]='31' [blue]='34' [green]='32' [yellow]='33' [purple]='35'
                     [orange]='38;5;208' [pink]='38;5;205' [cyan]='36')
@@ -311,6 +324,7 @@ load_colors() {
         fi
     fi
     collect_colors
+    ((COLOR_LAZY)) && return 0
     for i in "${ORDER[@]}"; do
         sid=${R_SID[i]}
         [[ -n "$sid" ]] || continue
@@ -1567,15 +1581,16 @@ cmd_ui() {
     WANT_COLOR=1
     # 시작을 빠르게: 외부 명령을 줄이고(Git Bash에서 하나에 60~100ms) 겹쳐서 돌린다.
     # - 창 목록은 백그라운드로 먼저 요청해 두고 그동안 stty와 세션 파일 읽기를 한다
-    # - stty는 한 번만 부른다. 끌 때는 바꾼 것(echo·icanon)만 되돌리므로 원래 설정을 따로 읽어 두지 않는다
-    # - 화면 크기는 checkwinsize가 방금 끝난 stty 뒤에 채워 준 LINES·COLUMNS를 쓴다 (없으면 read_size)
+    # - stty는 한 번만 부른다: 입력 모드를 바꾸면서 화면 크기(size)도 함께 받는다. 끌 때는 바꾼 것(echo·icanon)만
+    #   되돌리므로 원래 설정을 따로 읽어 두지 않는다. (checkwinsize는 이 스크립트에서 LINES·COLUMNS를 채우지 않아
+    #   크기를 읽으려고 stty를 한 번 더 부르고 있었다)
     prefetch_panes
-    shopt -s checkwinsize
     if [[ -t 0 ]]; then
         IS_TTY=1
-        stty -echo -icanon min 1 time 0 2>/dev/null
-        if [[ "${LINES:-}" =~ ^[1-9][0-9]*$ && "${COLUMNS:-}" =~ ^[1-9][0-9]*$ ]]; then
-            SCR_H=$LINES SCR_W=$COLUMNS SIZE_DIRTY=0
+        local sz
+        sz=$(stty -echo -icanon min 1 time 0 size 2>/dev/null)
+        if [[ "$sz" =~ ^([0-9]+)\ ([0-9]+)$ ]] && ((BASH_REMATCH[1] > 0 && BASH_REMATCH[2] > 0)); then
+            SCR_H=${BASH_REMATCH[1]} SCR_W=${BASH_REMATCH[2]} SIZE_DIRTY=0
         fi
     fi
     cleanup() {
@@ -1588,12 +1603,15 @@ cmd_ui() {
     # 대체 화면, 커서 숨김, 줄 끝 자동 줄바꿈 끔 (넘치는 줄이 화면을 밀지 않게)
     printf '\033[?1049h\033[?25l\033[?7l\033[H\033[2J'
 
-    # 첫 화면은 빨리: 화면에서 알아내 둔 짝(VIEW_CACHE)이 있으면 그대로 쓰고, 다음 갱신부터 다시 확인한다
-    VIEW_LAZY=1
+    # 첫 화면은 빨리: 화면에서 알아내 둔 짝(VIEW_CACHE)이 있으면 그대로 쓰고, 다음 갱신부터 다시 확인한다.
+    # 세션 색도 저장해 둔 것으로 먼저 그리고, 바뀐 기록을 읽는 grep(하위 프로세스 하나에 100ms 넘게)은 그린 뒤에
+    # 띄운다. 그 결과는 다음 갱신의 load가 받는다
+    VIEW_LAZY=1 COLOR_LAZY=1
     load
-    VIEW_LAZY=0
+    VIEW_LAZY=0 COLOR_LAZY=0
     win_update
     render
+    load_colors
     local last now key wait_s every
     printf -v last '%(%s)T' -1
     while true; do
