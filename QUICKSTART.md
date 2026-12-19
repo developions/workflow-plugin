@@ -172,6 +172,7 @@ DB·API·화면이 함께 바뀌는 등 범위가 크면 ①의 완료 보고가
 | 작업이 중간에 끊겼다 | 같은 커맨드를 다시 실행한다. 계획서의 `[~]` 항목부터 이어서 할지 묻는다 |
 | 어디까지 했는지 모르겠다 | `/workflow:workflow-status` |
 | 세션들이 띄운 서버가 어느 포트에 떠 있는지 보고 싶다 | sysmon 플러그인을 설치하고(`/sysmon:install`) 별도 터미널(분할 창)에서 `svcmon`. Claude Code 세션과 자식 프로세스의 LISTEN 포트를 프로젝트·띄운 뒤 지난 시간과 함께 3초마다 보여 준다 (Windows 전용, README `sysmon 플러그인`) |
+| 여러 세션이 무엇을 했는지 시간순으로 보고 싶다 | sysmon 플러그인을 설치하고(`/sysmon:install`) 별도 터미널에서 `worklog`. 명령 실행·작업 항목·커밋·승인 요청·작업 완료를 세션 이름·색과 함께 쌓아 보여 준다 (`←→`로 다른 날, Windows 전용, README `sysmon 플러그인`) |
 | `git add`·`git commit` 승인을 계속 묻는다 | 2장의 `permissions` 설정을 프로젝트에 넣는다 |
 | Codex로 보낼지 묻는다 | 기본은 `보내지 않음`. 보내면 계획서와 소스가 Codex 설정의 모델 제공자(기본 OpenAI)로 전송된다. 외부 전송이 금지된 프로젝트는 `.claude/settings.json`에 `"env": { "WORKFLOW_CODEX": "off" }`를 넣으면 묻지도 않는다 (README `Codex 교차 리뷰`) |
 | `workflow-usecase-do`가 Playwright가 없다며 멈춘다 | 1장의 Playwright MCP 설치 후 재시작 |
