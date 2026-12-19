@@ -24,6 +24,9 @@
 #   agentmon.sh summary         psmux 상태줄용 요약 (예: need 2 fail 1). psmux를 부르지 않는다
 #   agentmon.sh list [--all]    상태 목록을 한 번 출력한다 (--all: 숨긴 백그라운드 세션까지)
 #   agentmon.sh attach <jobId>  claude attach <jobId>를 실행한다 (bg 행에서 Enter를 누르면 새 window가 이 명령으로 뜬다)
+#   agentmon.sh sessions        목록 순서대로 한 줄에 한 세션: 상태\t바뀐 시각(epoch)\t세션 id\t원래 세션 id\t위치\t작업 폴더
+#                               (worklog.sh가 세션을 상태별로 묶을 때 쓴다. 원래 세션 id는 창에서 백그라운드로 보낸
+#                               세션의 처음 id, 아니면 세션 id와 같다)
 # 환경 변수: AGENTMON_INTERVAL 목록 갱신 주기(초, 기본 2), AGENTMON_ALL=1 열려 있지 않은 백그라운드 세션도 모두 보기
 # Windows Git Bash + psmux(tmux 호환) 전용.
 
@@ -177,7 +180,7 @@ bg_row() {
         [[ -d "$STATE_DIR" ]] || mkdir -p "$STATE_DIR" 2>/dev/null
         printf '%s\t%s\t0\t%s\t%s\t-\t-\n' "$new" "$t" "$b" "${S_CWD[$b]:--}" > "$f" 2>/dev/null
     fi
-    R_PANE[i]="bg-$job"; R_BG[i]=1; R_STATE[i]=$new; R_TIME[i]=$t; R_SEEN[i]=${seen:-0}; R_SID[i]=$b
+    R_PANE[i]="bg-$job"; R_BG[i]=1; R_STATE[i]=$new; R_TIME[i]=$t; R_SEEN[i]=${seen:-0}; R_SID[i]=$b; R_OSID[i]=$b
     R_CWD[i]=${S_CWD[$b]-}; R_NAME[i]=${S_NAME[$b]:--}; R_REASON[i]=
     # 프롬프트는 hook이 남기지 못하므로 NOTE 칸에는 그 세션을 여는 명령을 보여 준다
     R_PROMPT[i]="claude attach $job"
@@ -627,7 +630,7 @@ load() {
     PARK_PANES=()
     load_sessions
     if [[ "${1:-}" == nopanes ]]; then PSMUX_OK=0; P_LOC=(); else load_panes; fi
-    R_PANE=(); R_STATE=(); R_TIME=(); R_SEEN=(); R_SID=(); R_CWD=(); R_NAME=(); R_PROMPT=(); R_REASON=(); R_BG=(); R_VIEW=(); ORDER=()
+    R_PANE=(); R_STATE=(); R_TIME=(); R_SEEN=(); R_SID=(); R_OSID=(); R_CWD=(); R_NAME=(); R_PROMPT=(); R_REASON=(); R_BG=(); R_VIEW=(); ORDER=()
     local f n st t seen sid cwd prompt reason pane b i=0
     for f in "$STATE_DIR"/*; do
         [[ -f "$f" ]] || continue
@@ -667,7 +670,7 @@ load() {
             R_NAME[i]=${S_NAME[$sid]}
         fi
         [[ "$t" =~ ^[0-9]+$ ]] || t=0
-        R_PANE[i]=$pane; R_STATE[i]=$st; R_TIME[i]=$t; R_SEEN[i]=${seen:-0}; R_SID[i]=$sid; R_CWD[i]=$cwd
+        R_PANE[i]=$pane; R_STATE[i]=$st; R_TIME[i]=$t; R_SEEN[i]=${seen:-0}; R_SID[i]=$sid; R_OSID[i]=$sid; R_CWD[i]=$cwd
         R_PROMPT[i]=$prompt; R_REASON[i]=$reason
         if [[ -n "$sid" && -n "${S_PARK[$sid]-}" ]]; then
             # 백그라운드로 보낸 세션이 끝났거나 아무도 보고 있지 않으면, 이 창은 그 세션 대신 claude agents 목록이나
@@ -942,6 +945,16 @@ cmd_list() {
     done
     ((N_QUIET && !SHOW_ALL)) && printf '(열려 있지 않은 백그라운드 세션 %d개 숨김: agentmon.sh list --all)\n' "$N_QUIET"
     return 0
+}
+
+# worklog.sh용: 목록 순서(row_before)대로 상태·바뀐 시각·세션 id·원래 세션 id·위치·작업 폴더를 탭으로 나눠 출력한다
+cmd_sessions() {
+    load
+    local i
+    for i in "${ORDER[@]}"; do
+        loc_of "$i"
+        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "${R_STATE[i]}" "${R_TIME[i]}" "${R_SID[i]:--}" "${R_OSID[i]:--}" "$LOC" "${R_CWD[i]:--}"
+    done
 }
 
 # ---------------------------------------------------------------- 목록 화면
@@ -1456,9 +1469,10 @@ case "${1:-}" in
     summary) cmd_summary ;;
     list) shift; cmd_list "$@" ;;
     attach) shift; cmd_attach "$@" ;;
+    sessions) cmd_sessions ;;
     --pick) PICK=1; PREVIEW=0; cmd_ui ;;
     --window) WINMODE=1; PREVIEW=0; cmd_ui ;;
     ''|ui) cmd_ui ;;
-    -h|--help) sed -n '2,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    -h|--help) sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *) printf '알 수 없는 명령: %s (agentmon.sh --help)\n' "$1" >&2; exit 1 ;;
 esac
