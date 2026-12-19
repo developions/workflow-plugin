@@ -622,6 +622,30 @@ quiet_row() {
     esac
 }
 
+WL_DIR="$HOME/.claude/worklog"
+WL_SHORT=10   # 요청 요약이 이 글자 수 이하면 짧은 답으로 본다 (worklog.sh의 SHORT_LEN과 같다)
+
+# 백그라운드 세션 행(창 없는 행, 창에서 백그라운드로 보낸 세션을 따라간 행)의 NOTE를 R_WORK에 채운다.
+# 그 프로세스는 psmux 밖이라 agentmon hook이 프롬프트를 남기지 못하지만, worklog hook은 psmux 안팎 모든 세션의
+# 요청마다 ~/.claude/worklog/sess/<세션 id>.work 에 마지막 요청 요약과 마지막 긴 요청 요약 두 줄을 남긴다.
+# 마지막 요청이 "응"처럼 짧은 답(10글자 이하)이면 앞선 긴 요청을 붙인다 ("응 ← <앞선 요청>").
+# 파일이 없으면(worklog 미설치, 1.24.1 이하 hook 뒤 아직 요청이 없는 세션) R_PROMPT(claude attach …)가 남는다.
+# 이력 파일(<날짜>.log)을 읽으면 bash로 수십 ms가 들어 popup이 늦게 뜨므로 작은 파일만 읽는다
+bg_work() {
+    local i sid f last long
+    for i in "${ORDER[@]}"; do
+        sid=${R_SID[i]}
+        [[ -n "$sid" && -n "${S_BJOB[$sid]-}" ]] || continue
+        f="$WL_DIR/sess/$sid.work"
+        [[ -f "$f" ]] || continue
+        last= long=
+        { IFS= read -r last; IFS= read -r long; } < "$f"
+        [[ -n "$last" ]] || continue
+        [[ -n "$long" && "$long" != "$last" ]] && ((${#last} <= WL_SHORT)) && last+=" ← $long"
+        R_WORK[i]=$last
+    done
+}
+
 # 상태 파일을 읽어 R_* 배열에 담고, ORDER에 상태 순서(→ 오래된 순)대로 번호를 담는다.
 # $1=nopanes 이면 psmux를 부르지 않는다 (상태줄 요약용)
 load() {
@@ -630,7 +654,7 @@ load() {
     PARK_PANES=()
     load_sessions
     if [[ "${1:-}" == nopanes ]]; then PSMUX_OK=0; P_LOC=(); else load_panes; fi
-    R_PANE=(); R_STATE=(); R_TIME=(); R_SEEN=(); R_SID=(); R_OSID=(); R_CWD=(); R_NAME=(); R_PROMPT=(); R_REASON=(); R_BG=(); R_VIEW=(); ORDER=()
+    R_PANE=(); R_STATE=(); R_TIME=(); R_SEEN=(); R_SID=(); R_OSID=(); R_CWD=(); R_NAME=(); R_PROMPT=(); R_REASON=(); R_BG=(); R_VIEW=(); R_WORK=(); ORDER=()
     local f n st t seen sid cwd prompt reason pane b i=0
     for f in "$STATE_DIR"/*; do
         [[ -f "$f" ]] || continue
@@ -692,6 +716,7 @@ load() {
         ORDER+=("$i")
         ((i++))
     done
+    [[ "${1:-}" == nopanes ]] || bg_work
     # 끝났거나 창의 행이 따라가게 된 백그라운드 세션의 기록을 지운다
     for f in "$STATE_DIR"/bg-*; do
         [[ -f "$f" && -z "${LIVE_BG[${f##*/bg-}]-}" ]] && rm -f "$f" 2>/dev/null
@@ -916,6 +941,7 @@ fit() {
 note_of() {
     NOTE_NEED=0
     if [[ "${R_STATE[$1]}" == need && -n "${R_REASON[$1]}" ]]; then NOTE=${R_REASON[$1]}; NOTE_NEED=1
+    elif [[ -n "${R_WORK[$1]-}" ]]; then NOTE=${R_WORK[$1]}
     else NOTE=${R_PROMPT[$1]}
     fi
 }

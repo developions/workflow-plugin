@@ -247,7 +247,7 @@ refresh_meta() {
 # 오래된 이력을 지운다 (보관 일수 넘은 날짜 파일, 오래 안 쓴 세션 보조 파일)
 prune() {
     [[ -d "$LOG_DIR" ]] || return 0
-    find "$LOG_DIR" -maxdepth 2 \( -name '*.log' -o -name '*.last' -o -name '*.tasks' -o -name '*.req' \) -type f -mtime +"$KEEP" -delete 2>/dev/null
+    find "$LOG_DIR" -maxdepth 2 \( -name '*.log' -o -name '*.last' -o -name '*.tasks' -o -name '*.req' -o -name '*.work' \) -type f -mtime +"$KEEP" -delete 2>/dev/null
 }
 
 
