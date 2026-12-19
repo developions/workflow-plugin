@@ -3,7 +3,9 @@
 # 고른 세션의 창으로 이동한다. 상태는 sysmon 플러그인의 hook(agentmon-hook.sh)이
 # ~/.claude/agentmon/state/에 남긴 것을 읽고, 세션 이름은 ~/.claude/sessions/*.json에서 가져온다.
 # psmux 창 없이 도는 백그라운드 세션(claude --bg, claude agents)은 세션 파일의 status로 상태를 정해
-# WINDOW 칸이 bg인 행으로 보여 준다 (이동·끝내기·미리보기는 하지 않고 claude attach <id>를 알려 준다).
+# 따로 한 행으로 보여 준다. 그 세션을 어느 psmux 창이 보여 주고 있는지(claude agents·claude attach) 알아내면
+# WINDOW 칸에 그 창을 적고 이동·미리보기도 그 창으로 한다. 모르면 WINDOW 칸이 bg이고 claude attach <id>를 알려 준다.
+# 미리 띄워 둔 예비 세션(spare)은 보여 주지 않는다.
 #
 # 사용:
 #   agentmon.sh                 목록 화면. ↑↓(k/j) 선택, Enter 이동,
@@ -32,7 +34,7 @@ PSMUX=$(command -v psmux || command -v tmux)
 SELF=${BASH_SOURCE[0]}
 
 # 창 키(서버 pid-pane 번호)로 찾는 표들. 함수마다 다시 채운다
-declare -A S_NAME S_PARK S_JOB S_STATUS S_STATT S_CWD S_BJOB P_LOC P_SESS P_TGT P_ID P_IDN P_ACT P_WIDX P_TOP P_LEFT
+declare -A S_NAME S_PARK S_JOB S_STATUS S_STATT S_CWD S_BJOB S_UNW P_LOC P_SESS P_TGT P_ID P_IDN P_ACT P_WIDX P_TOP P_LEFT
 S_BGS=()
 
 # 상태별 정렬 순서·아이콘·색
@@ -63,13 +65,17 @@ jnum() {
 # 그 세션을 보여 주기만 한다 (세션 파일에 parkedJobId). 이름·색은 백그라운드 쪽에서 바뀌고, 그 프로세스는
 # psmux 밖이라 hook이 상태를 기록하지 못한다. 그래서 S_PARK(원래 id → jobId)·S_JOB(jobId → 백그라운드 id)로
 # 따라가고, 백그라운드 세션의 status(busy·waiting·idle)와 statusUpdatedAt(ms)를 S_STATUS·S_STATT에 둔다.
-# 백그라운드 세션은 S_BGS(세션 id 목록)·S_BJOB(세션 id → jobId)·S_CWD에도 둔다 (bg_row)
+# 백그라운드 세션은 S_BGS(세션 id 목록)·S_BJOB(세션 id → jobId)·S_CWD에도 둔다 (bg_row).
+# 아무도 보고 있지 않은 백그라운드 세션은 세션 파일에 "unwatched":true가 있다 → S_UNW (assign_views).
+# "spare":true는 Claude Code가 다음 세션을 빨리 띄우려고 미리 만들어 둔 예비 프로세스다 (claude agents로 세션을
+# 열 때마다 하나씩 생긴다). 아직 누구의 세션도 아니고 claude agents 목록에도 나오지 않으므로 읽지 않는다
 load_sessions() {
-    S_NAME=(); S_PARK=(); S_JOB=(); S_STATUS=(); S_STATT=(); S_CWD=(); S_BJOB=(); S_BGS=()
+    S_NAME=(); S_PARK=(); S_JOB=(); S_STATUS=(); S_STATT=(); S_CWD=(); S_BJOB=(); S_UNW=(); S_BGS=()
     local f sid
     for f in "$SESS_DIR"/*.json; do
         [[ -f "$f" ]] || continue
         slurp "$f"
+        [[ $C =~ \"spare\"[[:space:]]*:[[:space:]]*true ]] && continue
         jfield sessionId "$C"; sid=$V
         [[ -n "$sid" ]] || continue
         jfield name "$C"
@@ -84,6 +90,7 @@ load_sessions() {
             jfield status "$C"; S_STATUS[$sid]=$V
             jnum statusUpdatedAt "$C"; S_STATT[$sid]=$V
             jfield cwd "$C"; V=${V//\\\\/\\}; S_CWD[$sid]=$V
+            [[ $C =~ \"unwatched\"[[:space:]]*:[[:space:]]*true ]] && S_UNW[$sid]=1
         fi
     done
 }
@@ -113,7 +120,8 @@ follow_bg() {
 
 # psmux 창 없이 도는 백그라운드 세션(claude --bg, claude agents로 띄운 세션)을 행 i로 만든다. $1=행 번호 $2=세션 id.
 # 그 프로세스는 psmux 밖이라 hook이 상태를 기록하지 못하고, claude attach로 연 창도 세션 파일·상태 파일을
-# 남기지 않아 어느 창인지 알 수 없다. 그래서 창 없는 행(창 키 bg-<jobId>, R_BG=1)으로 두고, 상태는 follow_bg와
+# 남기지 않는다. 그래서 창 없는 행(행 키 bg-<jobId>, R_BG=1)으로 두고 (그 세션을 보여 주는 창을 알아내면 load가
+# R_VIEW에 둔다: assign_views), 상태는 follow_bg와
 # 같이 세션 파일의 status로 정한다: busy → 작업 중, waiting → 입력 대기, idle → 작업 중·입력 대기였으면 완료,
 # 처음 보면 대기. 완료·확인 표시를 이어 가도록 상태 파일 bg-<jobId>에 같은 형식으로 남긴다
 bg_row() {
@@ -314,15 +322,155 @@ pane_key() {
     return 1
 }
 
+# ---- 백그라운드 세션을 보여 주고 있는 창 (1.19.0)
+# 백그라운드 세션의 프로세스는 psmux 밖이고, 그 화면을 보여 주는 claude agents·claude attach 프로세스는 세션 파일도
+# 상태 파일도 남기지 않는다. 그래서 프로세스에서 찾는다: Git Bash에서 띄운 프로그램은 /proc/<번호>에 실행 파일
+# (exename)·명령줄(cmdline)·부모(ppid)·환경 변수(environ)가 보이고, 그 셸의 TMUX·TMUX_PANE이 창 키다.
+# bash 내장 기능만으로 읽어 한 번에 10ms쯤이다 (Git Bash가 아닌 셸에서 띄운 claude는 /proc에 없어 찾지 못한다).
+#   claude attach <id|이름>, claude --resume <백그라운드 세션 id>  → 대상이 명령줄에 있다
+#   claude agents                                               → 목록에서 연 세션은 어디에도 남지 않는다.
+#       그래서 창을 모르는 '누가 보고 있는 세션'(unwatched가 아님)이 하나이고, 대상을 모르는 창도 하나일 때만 짝짓는다
+#       (대상을 모르는 창: claude agents, 대상을 못 찾은 claude attach, 백그라운드로 보낸 세션을 더는 보여 주지 않는 창).
+#       둘 이상이면 어느 쪽인지 알 수 없어 bg로 둔다
+declare -A VIEW_OF=()   # 백그라운드 세션 id → 그 세션을 보여 주는 창 키
+V_KIND=(); V_ARG=(); V_PANE=()   # 찾은 프로세스: 종류(agents·attach·resume)·대상·창 키(psmux 창이 아니면 빈 값)
+PARK_N=0                # 백그라운드로 보낸 세션을 더는 보여 주지 않는 창의 수와 그 창 키 (load가 센다)
+PARK_PANE=
+
+# /proc 번호 $1의 프로세스에서 부모로 올라가며 TMUX·TMUX_PANE을 찾아 창 키를 VP에 담는다 (지금 있는 창이 아니면 빈 값)
+proc_pane() {
+    local p=$1 n e tm pn
+    local -a env
+    VP=
+    for ((n = 0; n < 6; n++)); do
+        [[ "$p" =~ ^[0-9]+$ ]] && ((p > 1)) || return 0
+        env=(); tm= pn=
+        { mapfile -d '' -t env < "/proc/$p/environ"; } 2>/dev/null
+        for e in "${env[@]}"; do
+            case "$e" in
+                TMUX=*) tm=${e#TMUX=} ;;
+                TMUX_PANE=*) pn=${e#TMUX_PANE=} ;;
+            esac
+        done
+        if [[ "$pn" =~ ^%[0-9]+$ ]]; then
+            # 서버 pid는 server_of_env와 같이 꺼낸다
+            if [[ "$tm" =~ psmux-([0-9]+)/ ]]; then VP="${BASH_REMATCH[1]}-${pn#%}"
+            elif [[ "$tm" =~ ^[^,]*,([0-9]+), ]]; then VP="${BASH_REMATCH[1]}-${pn#%}"
+            fi
+            [[ -n "$VP" && -z "${P_LOC[$VP]+x}" ]] && VP=
+            return 0
+        fi
+        e=
+        { IFS= read -r e < "/proc/$p/ppid"; } 2>/dev/null
+        p=$e
+    done
+}
+
+# 백그라운드 세션을 보여 주는 claude 프로세스를 /proc에서 찾아 V_KIND·V_ARG·V_PANE에 담는다
+load_viewers() {
+    V_KIND=(); V_ARG=(); V_PANE=()
+    local d exe kind tgt k
+    local -a a
+    for d in /proc/[0-9]*; do
+        exe=
+        { IFS= read -r exe < "$d/exename"; } 2>/dev/null
+        exe=${exe,,}
+        case "$exe" in
+            */claude|*/claude.exe|*/node|*/node.exe) ;;
+            *) continue ;;
+        esac
+        a=()
+        { mapfile -d '' -t a < "$d/cmdline"; } 2>/dev/null
+        # npm으로 설치한 claude: node <…claude…/cli.js> <인자>
+        if [[ "$exe" == */node || "$exe" == */node.exe ]]; then
+            [[ "${a[1]-}" == *claude* ]] || continue
+            a=("${a[@]:1}")
+        fi
+        kind= tgt=
+        case "${a[1]-}" in
+            agents) kind=agents ;;
+            attach)
+                kind=attach
+                for ((k = 2; k < ${#a[@]}; k++)); do
+                    [[ "${a[k]}" == -* ]] || { tgt=${a[k]}; break; }
+                done
+                ;;
+            *)
+                # 도는 백그라운드 세션을 --resume으로 열면 그 세션에 붙는다. 대상이 백그라운드 세션일 때만 쓴다 (assign_views)
+                for ((k = 1; k < ${#a[@]}; k++)); do
+                    case "${a[k]}" in
+                        --resume=*) kind=resume tgt=${a[k]#--resume=} ;;
+                        --resume|-r) kind=resume tgt=${a[k + 1]-} ;;
+                    esac
+                done
+                ;;
+        esac
+        [[ -n "$kind" ]] || continue
+        proc_pane "${d##*/}"
+        V_KIND+=("$kind"); V_ARG+=("$tgt"); V_PANE+=("$VP")
+    done
+}
+
+# claude attach·--resume의 대상 $1(jobId·세션 id·기록 파일 경로·세션 이름)을 백그라운드 세션 id로 바꿔 B에 담는다.
+# 이름은 그 이름의 백그라운드 세션이 하나뿐일 때만
+resolve_bg() {
+    local t=$1 b n=0
+    B=
+    [[ -n "$t" ]] || return 0
+    if [[ -n "${S_JOB[$t]-}" ]]; then B=${S_JOB[$t]}; return 0; fi
+    t=${t//\\//}; t=${t##*/}; t=${t%.jsonl}
+    [[ -n "$t" ]] || return 0
+    if [[ -n "${S_BJOB[$t]-}" ]]; then B=$t; return 0; fi
+    for b in "${S_BGS[@]}"; do
+        [[ "${S_NAME[$b]-}" == "$t" ]] && { B=$b; ((n++)); }
+    done
+    ((n == 1)) || B=
+    return 0
+}
+
+# 백그라운드 세션마다 그 세션을 보여 주는 창을 VIEW_OF에 정한다. load가 창의 행을 다 만든 뒤(FOLLOWED·PARK_N) 부른다
+assign_views() {
+    VIEW_OF=()
+    local -A want=()    # 누가 보고 있는데 어느 창인지 아직 모르는 백그라운드 세션
+    local b k cands=$PARK_N cpane=$PARK_PANE
+    for b in "${S_BGS[@]}"; do
+        [[ -z "${FOLLOWED[$b]-}" && -z "${S_UNW[$b]-}" ]] && want[$b]=1
+    done
+    load_viewers
+    for k in "${!V_KIND[@]}"; do
+        if [[ "${V_KIND[k]}" != agents ]]; then
+            resolve_bg "${V_ARG[k]}"
+            if [[ -n "$B" ]]; then
+                [[ -n "${V_PANE[k]}" && -z "${FOLLOWED[$B]-}" ]] && VIEW_OF[$B]=${V_PANE[k]}
+                unset "want[$B]"
+                continue
+            fi
+            # 백그라운드 세션이 아닌 것을 이어 가는 보통 세션이다
+            [[ "${V_KIND[k]}" == resume ]] && continue
+        fi
+        ((cands++)); cpane=${V_PANE[k]}
+    done
+    if ((cands == 1 && ${#want[@]} == 1)) && [[ -n "$cpane" ]]; then
+        for b in "${!want[@]}"; do VIEW_OF[$b]=$cpane; done
+    fi
+    return 0
+}
+
+# 행 $1이 떠 있는 창의 키를 VK에 담는다: 창의 행은 그 창, 창 없는 백그라운드 세션은 그 세션을 보여 주는 창 (모르면 빈 값)
+view_key() {
+    if [[ -n "${R_BG[$1]-}" ]]; then VK=${R_VIEW[$1]-}; else VK=${R_PANE[$1]}; fi
+}
+
 # 상태 파일을 읽어 R_* 배열에 담고, ORDER에 상태 순서(→ 오래된 순)대로 번호를 담는다.
 # $1=nopanes 이면 psmux를 부르지 않는다 (상태줄 요약용)
 load() {
-    declare -gA S_NAME S_PARK S_JOB S_STATUS S_STATT S_CWD S_BJOB P_LOC P_SESS P_TGT P_ID P_IDN P_ACT P_WIDX P_TOP P_LEFT
-    declare -gA FOLLOWED=() LIVE_BG=()
+    declare -gA S_NAME S_PARK S_JOB S_STATUS S_STATT S_CWD S_BJOB S_UNW P_LOC P_SESS P_TGT P_ID P_IDN P_ACT P_WIDX P_TOP P_LEFT
+    declare -gA FOLLOWED=() LIVE_BG=() VIEW_OF=()
+    PARK_N=0 PARK_PANE=
     load_sessions
     if [[ "${1:-}" == nopanes ]]; then PSMUX_OK=0; P_LOC=(); else load_panes; fi
-    R_PANE=(); R_STATE=(); R_TIME=(); R_SEEN=(); R_SID=(); R_CWD=(); R_NAME=(); R_PROMPT=(); R_REASON=(); R_BG=(); ORDER=()
-    local f n st t seen sid cwd prompt reason pane i=0
+    R_PANE=(); R_STATE=(); R_TIME=(); R_SEEN=(); R_SID=(); R_CWD=(); R_NAME=(); R_PROMPT=(); R_REASON=(); R_BG=(); R_VIEW=(); ORDER=()
+    local f n st t seen sid cwd prompt reason pane b i=0
     for f in "$STATE_DIR"/*; do
         [[ -f "$f" ]] || continue
         n=${f##*/}
@@ -363,15 +511,23 @@ load() {
         [[ "$t" =~ ^[0-9]+$ ]] || t=0
         R_PANE[i]=$pane; R_STATE[i]=$st; R_TIME[i]=$t; R_SEEN[i]=${seen:-0}; R_SID[i]=$sid; R_CWD[i]=$cwd
         R_PROMPT[i]=$prompt; R_REASON[i]=$reason
-        if [[ -n "$sid" && -n "${S_PARK[$sid]-}" ]]; then R_ORIG_SID=$sid; follow_bg "$i" "$f"; fi
+        if [[ -n "$sid" && -n "${S_PARK[$sid]-}" ]]; then
+            # 백그라운드로 보낸 세션이 끝났거나 아무도 보고 있지 않으면, 이 창은 그 세션 대신 claude agents 목록이나
+            # 거기서 연 다른 세션을 보여 주고 있다 (assign_views)
+            b=${S_JOB[${S_PARK[$sid]}]-}
+            if [[ -z "$b" || -n "${S_UNW[$b]-}" ]]; then ((PARK_N++)); PARK_PANE=$pane; fi
+            R_ORIG_SID=$sid; follow_bg "$i" "$f"
+        fi
         ORDER+=("$i")
         ((i++))
     done
-    # 창 없는 백그라운드 세션 (창에서 백그라운드로 보내 위에서 그 창의 행이 따라간 세션은 빼고)
-    local b
+    # 창 없는 백그라운드 세션 (창에서 백그라운드로 보내 위에서 그 창의 행이 따라간 세션은 빼고).
+    # 그 세션을 보여 주는 창을 알아냈으면 R_VIEW에 둔다 (창 목록이 있을 때만)
+    ((PSMUX_OK && ${#S_BGS[@]})) && assign_views
     for b in "${S_BGS[@]}"; do
         [[ -n "${FOLLOWED[$b]-}" ]] && continue
         bg_row "$i" "$b"
+        R_VIEW[i]=${VIEW_OF[$b]-}
         ORDER+=("$i")
         ((i++))
     done
@@ -396,9 +552,12 @@ load() {
 
 # 행 번호 $1이 $2보다 앞이면 0. 상태 순서(입력 대기 → 실패 → 완료 → 작업 중 → 대기 → 종료됨)가 먼저이고,
 # 같은 상태 안에서는 화면에 놓인 순서: 세션 이름 → 창 번호 → 위에서 아래(pane_top) → 왼쪽에서 오른쪽(pane_left).
+# 백그라운드 세션은 그 세션을 보여 주는 창의 자리로 친다.
 # psmux 창 목록이 없으면(상태줄 요약) 바뀐 시각이 오래된 것부터
 row_before() {
-    local x=$1 y=$2 kx=${R_PANE[$1]} ky=${R_PANE[$2]}
+    local x=$1 y=$2 kx ky
+    view_key "$x"; kx=${VK:-_}
+    view_key "$y"; ky=${VK:-_}
     local px=${PRIO[${R_STATE[x]}]} py=${PRIO[${R_STATE[y]}]}
     ((px != py)) && { ((px < py)); return; }
     if [[ -n "${P_SESS[$kx]+x}" && -n "${P_SESS[$ky]+x}" ]]; then
@@ -424,11 +583,13 @@ mark_seen() {
     R_SEEN[i]=1
 }
 
-# 번호 i의 창으로 이동한다. $2=지금 있는 창의 키
+# 번호 i의 창으로 이동한다 (백그라운드 세션은 그 세션을 보여 주는 창으로). $2=지금 있는 창의 키
 goto_row() {
-    local i=$1 cur=${2:-} key=${R_PANE[$1]}
+    local i=$1 cur=${2:-} key
     ((PSMUX_OK)) || return 1
-    local sess=${P_SESS[$key]} tgt=${P_TGT[$key]}
+    view_key "$i"; key=$VK
+    [[ -n "$key" ]] || return 1
+    local sess=${P_SESS[$key]-} tgt=${P_TGT[$key]-}
     [[ -n "$tgt" ]] || return 1
     if [[ -z "$cur" || "${P_SESS[$cur]-}" != "$sess" ]]; then
         "$PSMUX" switch-client -t "$sess" >/dev/null 2>&1
@@ -451,17 +612,21 @@ cmd_jump() {
     fi
     pane_key "$cur_id" "$cur_sess" && cur=$PKEY
     local cand=() i
+    # 갈 창이 없는 행(보여 주는 창을 모르는 백그라운드 세션)은 뺀다
     if [[ "$want" == latest ]]; then
         # 지금 창을 뺀 것 가운데 가장 최근에 바뀐 하나
         local best=
         for i in "${ORDER[@]}"; do
-            [[ "${R_STATE[i]}" != gone && "${R_PANE[i]}" != "$cur" && -z "${R_BG[i]-}" ]] || continue
+            view_key "$i"
+            [[ "${R_STATE[i]}" != gone && -n "$VK" && "$VK" != "$cur" ]] || continue
             [[ -z "$best" ]] || ((R_TIME[i] > R_TIME[best])) && best=$i
         done
         [[ -n "$best" ]] && cand=("$best")
     else
-        # 창 없는 백그라운드 세션은 갈 창이 없어 뺀다
-        for i in "${ORDER[@]}"; do [[ "${R_STATE[i]}" == "$want" && -z "${R_BG[i]-}" ]] && cand+=("$i"); done
+        for i in "${ORDER[@]}"; do
+            view_key "$i"
+            [[ "${R_STATE[i]}" == "$want" && -n "$VK" ]] && cand+=("$i")
+        done
     fi
     if ((${#cand[@]} == 0)); then
         "$PSMUX" display-message "agentmon: ${LABEL[$want]} 세션이 없습니다" >/dev/null 2>&1
@@ -470,17 +635,19 @@ cmd_jump() {
     # 지금 창이 목록에 있으면 그다음 창, 아니면 가장 오래된 창
     local target=${cand[0]} k
     for k in "${!cand[@]}"; do
-        if [[ "${R_PANE[${cand[k]}]}" == "$cur" ]]; then
+        view_key "${cand[k]}"
+        if [[ "$VK" == "$cur" ]]; then
             target=${cand[$(( (k + 1) % ${#cand[@]} ))]}
             break
         fi
     done
-    if [[ "${R_PANE[target]}" == "$cur" ]]; then
+    view_key "$target"
+    if [[ "$VK" == "$cur" ]]; then
         "$PSMUX" display-message "agentmon: ${LABEL[$want]} 세션은 지금 창뿐입니다" >/dev/null 2>&1
         mark_seen "$target"
         exit 0
     fi
-    goto_row "$target" "$cur" || "$PSMUX" display-message "agentmon: 창 ${P_LOC[${R_PANE[target]}]:-${R_PANE[target]}}(으)로 이동하지 못했습니다" >/dev/null 2>&1
+    goto_row "$target" "$cur" || "$PSMUX" display-message "agentmon: 창 ${P_LOC[$VK]:-$VK}(으)로 이동하지 못했습니다" >/dev/null 2>&1
     exit 0
 }
 
@@ -579,9 +746,13 @@ note_of() {
     fi
 }
 
-# WINDOW 칸 → LOC: psmux 위치(main:1), 창 없는 백그라운드 세션은 bg
+# WINDOW 칸 → LOC: psmux 위치(main:1). 창 없는 백그라운드 세션은 그 세션을 보여 주는 창, 모르면 bg
 loc_of() {
-    if [[ -n "${R_BG[$1]-}" ]]; then LOC=bg; else LOC=${P_LOC[${R_PANE[$1]}]:--}; fi
+    view_key "$1"
+    if [[ -n "$VK" ]]; then LOC=${P_LOC[$VK]:--}
+    elif [[ -n "${R_BG[$1]-}" ]]; then LOC=bg
+    else LOC=-
+    fi
 }
 
 cmd_list() {
@@ -594,7 +765,7 @@ cmd_list() {
         project_of "${R_CWD[i]}"
         note_of "$i"
         loc_of "$i"
-        printf '%-7s %-8s %-6s %-9s %s / %s%s\n' "${P_ID[${R_PANE[i]}]:-${R_PANE[i]}}" "${R_STATE[i]}" "$AGE" \
+        printf '%-7s %-8s %-6s %-9s %s / %s%s\n' "${P_ID[${VK:-_}]:-${R_PANE[i]}}" "${R_STATE[i]}" "$AGE" \
             "$LOC" "$PROJ" "${R_NAME[i]}" "${NOTE:+  — $NOTE}"
     done
 }
@@ -770,15 +941,16 @@ render() {
 
     # 미리보기: 선택한 창의 마지막 줄들
     PREV_ON=0 PREV_PENDING=0
-    if ((prev_h && total)) && [[ -n "${R_BG[${ORDER[SEL]}]-}" ]]; then
-        # 창 없는 백그라운드 세션은 받을 화면이 없다: 여는 방법만 보여 준다
+    ((total)) && view_key "${ORDER[SEL]}"
+    if ((prev_h && total)) && [[ -z "$VK" ]]; then
+        # 보여 주는 창을 모르는 백그라운드 세션은 받을 화면이 없다: 여는 방법만 보여 준다
         local rule label=" 미리보기 bg "
         disp_width "$label"
         printf -v rule '%*s' $((W - 1 - 2 - DW > 0 ? W - 1 - 2 - DW : 1)) ''
         buf+="${E}[90m──${label}${rule// /─}${E}[0m${E}[K"$'\n'
         buf+="${E}[2m  psmux 창 없이 도는 백그라운드 세션입니다. ${R_PROMPT[${ORDER[SEL]}]} 로 열 수 있습니다.${E}[0m${E}[K"$'\n'
     elif ((prev_h && total)); then
-        local p=${R_PANE[${ORDER[SEL]}]} cap l rule= label
+        local p=$VK cap l rule= label
         local -a lines=()
         # 구분선을 화면 폭(마지막 한 칸 빼고)에 맞춘다
         label=" 미리보기 ${P_LOC[$p]:-} ${P_ID[$p]:-} "
@@ -828,8 +1000,12 @@ render() {
 fetch_preview() {
     PREV_PENDING=0
     ((PREV_ON && PSMUX_OK)) || return 1
-    # SEL_PANE은 render가 맞춰 둔 선택한 창의 키다 (load 직후에는 SEL 번호가 다른 창을 가리킬 수 있다)
-    local p=$SEL_PANE
+    # SEL_PANE은 render가 맞춰 둔 선택한 행의 키다 (load 직후에는 SEL 번호가 다른 행을 가리킬 수 있다).
+    # 그 행이 떠 있는 창을 찾는다 (백그라운드 세션은 그 세션을 보여 주는 창)
+    local p= i
+    for i in "${ORDER[@]}"; do
+        [[ "${R_PANE[i]}" == "$SEL_PANE" ]] && { view_key "$i"; p=$VK; break; }
+    done
     [[ -n "$p" && -n "${P_TGT[$p]-}" ]] || return 1
     PREV_CACHE[$p]=$("$PSMUX" capture-pane -p -t "${P_TGT[$p]}" 2>/dev/null)
     PREV_FRESH=$p
@@ -926,15 +1102,16 @@ handle_key() {
             ;;
         ''|$'\r'|$'\n')
             ((total)) || return 0
-            if [[ -n "${R_BG[${ORDER[SEL]}]-}" ]]; then
-                # 창 없는 백그라운드 세션: 갈 창이 없다. 완료·실패 표시는 확인한 것으로 둔다
+            view_key "${ORDER[SEL]}"
+            if [[ -n "${R_BG[${ORDER[SEL]}]-}" && -z "$VK" ]]; then
+                # 보여 주는 창을 모르는 백그라운드 세션: 갈 창이 없다. 완료·실패 표시는 확인한 것으로 둔다
                 mark_seen "${ORDER[SEL]}"
                 MSG="창 없는 백그라운드 세션입니다: ${R_PROMPT[${ORDER[SEL]}]} 로 여세요"
             elif ((!PSMUX_OK)); then MSG='psmux에 연결하지 못해 이동할 수 없습니다'
             elif PKEY=$SELF_KEY; [[ -n "$PKEY" ]] || pane_key "${TMUX_PANE:-}"; goto_row "${ORDER[SEL]}" "$PKEY"; then
                 ((PICK)) && exit 0
                 ((WINMODE)) && HIDDEN=1
-            else MSG="창 ${P_LOC[${R_PANE[${ORDER[SEL]}]}]:-?}(으)로 이동하지 못했습니다"
+            else view_key "${ORDER[SEL]}"; MSG="창 ${P_LOC[${VK:-_}]:-?}(으)로 이동하지 못했습니다"
             fi
             ;;
         # q: 목록 화면은 끝내고 --window는 돌아간다. popup(--pick)은 Esc·Alt+`으로만 닫는다 (한글 입력 중 ㅂ과 헷갈리지 않게)
