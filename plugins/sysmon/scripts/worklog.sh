@@ -10,7 +10,7 @@
 #   worklog.sh [날짜]       현황 화면. 날짜는 2026-12-18 형식이나 -1(어제)·-2처럼 며칠 전 (기본 오늘).
 #                           ↑↓(k/j)·PgUp/PgDn·Home/End(g/G) 스크롤, ←→(h/l) 전날·다음날, t 오늘, q 종료,
 #                           s/S 다음·이전 세션만 보기(그 세션의 요청을 모두), a 모든 세션,
-#                           e 모든 세션의 요청을 모두 보기 켜고 끄기
+#                           e 모든 세션의 요청을 모두 보기 켜고 끄기, c 종료됨 묶음 펼치고 접기 (처음에는 접혀 있다)
 #   worklog.sh list [날짜]  그날 현황을 요청까지 모두 한 번 출력한다
 # 환경 변수: WORKLOG_INTERVAL 새 이력 확인 주기(초, 기본 1), WORKLOG_KEEP_DAYS 이력 보관 일수(기본 30),
 #            WORKLOG_RECENT 세션마다 보여 줄 최근 요청 수(기본 3)
@@ -30,6 +30,7 @@ KEEP=${WORKLOG_KEEP_DAYS:-30}
 RECENT=${WORKLOG_RECENT:-3}
 [[ "$RECENT" =~ ^[0-9]+$ ]] || RECENT=3
 EXPAND=0   # 1이면 세션마다 요청을 모두 보인다 (e)
+SHOW_END=0 # 1이면 종료됨 묶음을 펼친다 (c). 접혀 있으면 머리줄만 보인다
 
 # 종류별 아이콘·색 (아이콘은 모두 한 칸 글자)
 declare -A K_ICON=([req]='◐' [need]='●' [done]='✓' [fail]='✕' [stop]='○' [cmd]='·' [cmdfail]='✕'
@@ -414,7 +415,8 @@ build_sessions() {
 }
 
 # 화면 줄 → VT(종류: g 묶음 머리줄, s 세션 줄, r 요청 줄)·VA(g: 묶음 이름과 세션 수, s: 세션 키, r: 행 번호).
-# FILTER 세션만. 세션마다 최근 RECENT개 요청만 보이고, 세션 하나만 볼 때나 EXPAND면 모두 보인다
+# FILTER 세션만. 세션마다 최근 RECENT개 요청만 보이고, 세션 하나만 볼 때나 EXPAND면 모두 보인다.
+# 종료됨 묶음은 SHOW_END가 아니면 머리줄만 둔다 (세션 하나만 볼 때는 펼친다)
 build_view() {
     build_sessions
     VT=() VA=()
@@ -429,12 +431,13 @@ build_view() {
         [[ -z "$FILTER" || "${SK_SID[$key]}" == "$FILTER" ]] || continue
         st=${SK_ST[$key]}
         if [[ "$st" != "$prev" ]]; then VT+=(g); VA+=("$st ${gc[$st]}"); prev=$st; fi
-        VT+=(s); VA+=("$key")
         ((V_SESS++))
         read -ra rows <<< "${SK_ROWS[$key]-}"
         n=${#rows[@]}
         ((V_REQ += n))
         for j in "${rows[@]}"; do ((${L_RQ[j]:-0})) && [[ -z "${L_E[j]-}" ]] && ((V_OPEN++)); done
+        [[ "$st" == end && -z "$FILTER" ]] && ((!SHOW_END)) && continue
+        VT+=(s); VA+=("$key")
         from=0
         [[ -z "$FILTER" ]] && ((!EXPAND && n > RECENT)) && from=$((n - RECENT))
         for ((j = from; j < n; j++)); do VT+=(r); VA+=("${rows[j]}"); done
@@ -448,9 +451,14 @@ time_width() { TW=8; ((HAS_RQ)) && TW=17; return 0; }
 format_group() {
     local st=${1% *} n=${1#* } w=$2 lab rule
     lab="${ST_ICON[$st]} ${ST_LABEL[$st]} $n "
-    disp_width "$lab"
+    # 종료됨 묶음은 접고 펼 수 있다 (c)
+    local fold=
+    if [[ "$st" == end && -z "$FILTER" ]]; then
+        if ((SHOW_END)); then fold='▾ c 접기 '; else fold='▸ c 펼치기 '; fi
+    fi
+    disp_width "$lab$fold"
     printf -v rule '%*s' $((w - DW - 1 > 0 ? w - DW - 1 : 0)) ''
-    ROW="${E}[${ST_COL[$st]};1m$lab${E}[0;90m${rule// /─}${E}[0m"
+    ROW="${E}[${ST_COL[$st]};1m$lab${E}[0;90m$fold${rule// /─}${E}[0m"
 }
 
 # 세션 줄 → ROW (세션 키 $1, 이름 칸 폭 $2, 화면 폭 $3):
@@ -606,7 +614,7 @@ render() {
     fi
     for ((; k < list_h; k++)); do out+="${E}[K${NL}"; done
     out+="${E}[90m$line${E}[0m${E}[K${NL}"
-    local help='↑↓ 스크롤  ←→ 날짜  s/S 세션  a 전체  e 모든 요청  t 오늘  q 종료'
+    local help='↑↓ 스크롤  ←→ 날짜  s/S 세션  a 전체  e 모든 요청  c 종료됨  t 오늘  q 종료'
     if ((total > list_h)); then
         help="$((OFFSET + 1))-$((OFFSET + list_h > total ? total : OFFSET + list_h))/$total  $help"
     fi
@@ -671,6 +679,7 @@ handle_key() {
         S) next_session -1 || return 1 ;;
         a|A) [[ -n "$FILTER" ]] || return 1; FILTER=; OFFSET=0 ;;
         e|E) EXPAND=$((!EXPAND)) ;;
+        c|C) SHOW_END=$((!SHOW_END)) ;;
         q|Q|$'\003') exit 0 ;;
         *) return 1 ;;
     esac
@@ -698,7 +707,7 @@ cmd_list() {
     load_cache; open_day; refresh_meta; live_sync
     local i W=${COLUMNS:-100}
     today
-    EXPAND=1
+    EXPAND=1 SHOW_END=1
     build_view
     session_width 24
     time_width
