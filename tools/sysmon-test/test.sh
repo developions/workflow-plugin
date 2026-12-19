@@ -219,28 +219,36 @@ bgs() {
     printf '{"sessionId":"%s","name":"%s","cwd":"C:\\\\w","kind":"bg","jobId":"%s","status":"%s","statusUpdatedAt":%s000%s}\n' \
         "$1" "$2" "$3" "$4" "$now" "${5:+,\"unwatched\":true}" > "$H/.claude/sessions/$1.json"
 }
-# 상태 파일 bg-$1의 칸 $2 (1 상태, 3 확인, 7 본 시각 표시)
+# 상태 파일 bg-$1의 칸 $2 (1 상태, 3 확인). wm: 보고 있는 완료에 남기는 본 시각 표시(watched/<jobId>.w)의 내용
 sf() { cut -f"$2" "$S/bg-$1"; }
+W="$H/.claude/agentmon/watched"; mkdir -p "$W"
+wm() { cat "$W/$1.w" 2>/dev/null; }
 row() { printf '%s\n' "$1" | cut -f1,3 | grep -F -- "$2"; }
 printf 'working\t%s\t0\tw-1\tC:\\w\t-\t-\n' $((now - 50)) > "$S/bg-j1"
 printf 'working\t%s\t0\tw-2\tC:\\w\t-\t-\n' $((now - 50)) > "$S/bg-j2"
-printf 'done\t%s\t0\tw-3\tC:\\w\t-\tw%s\n' $((now - 300)) $((now - 200)) > "$S/bg-j3"
+printf 'done\t%s\t0\tw-3\tC:\\w\t-\t-\n' $((now - 300)) > "$S/bg-j3"; printf '%s\n' $((now - 200)) > "$W/j3.w"
 printf 'fail\t%s\t0\tw-4\tC:\\w\t-\t-\n' $((now - 50)) > "$S/bg-j4"
 bgs w-1 본세션 j1 idle          # 보고 있는 동안 끝났다
 bgs w-2 혼자끝남 j2 idle 1      # 아무도 보지 않는 동안 끝났다
 bgs w-3 오래된표시 j3 idle 1    # 본 표시가 오래됐다 (상태줄 요약이 돌지 않는 동안 나갔다)
 bgs w-4 본실패 j4 idle          # 보고 있는 실패
 out=$(aw sessions)
-[[ "$(row "$out" w-1)" == $'done\tw-1' && "$(sf j1 3)" == 0 && "$(sf j1 7)" =~ ^w[0-9]+$ ]] \
+[[ "$(row "$out" w-1)" == $'done\tw-1' && "$(sf j1 3)" == 0 && "$(wm j1)" =~ ^[0-9]+$ ]] \
     && ok 'agentmon 보다가 나감: 보고 있는 완료는 확인하지 않은 채로 보이고 본 시각을 남김' || bad "agentmon 보다가 나감: 보고 있는 완료 — $(cat "$S/bg-j1")"
-[[ "$(row "$out" w-2)" == $'done\tw-2' && "$(sf j2 3)" == 0 && "$(sf j2 7)" == - ]] \
+[[ "$(row "$out" w-2)" == $'done\tw-2' && "$(sf j2 3)" == 0 && -z "$(wm j2)" ]] \
     && ok 'agentmon 보다가 나감: 보지 않는 동안 끝난 세션은 확인하지 않은 완료로 보임' || bad "agentmon 보다가 나감: 혼자 끝남 — $(cat "$S/bg-j2")"
-[[ "$(row "$out" w-3)" == $'done\tw-3' && "$(sf j3 3)" == 0 && "$(sf j3 7)" == - ]] \
+[[ "$(row "$out" w-3)" == $'done\tw-3' && "$(sf j3 3)" == 0 && -z "$(wm j3)" ]] \
     && ok 'agentmon 보다가 나감: 오래된 본 표시는 확인으로 치지 않고 지움' || bad "agentmon 보다가 나감: 오래된 표시 — $(cat "$S/bg-j3")"
+# 보고 있는 동안에는 본 시각 표시만 다시 쓰고 상태 파일은 건드리지 않는다 (겹쳐 읽는 agentmon이 빈 상태 파일을 보지 않게)
+touch -d "@$((now - 1000))" "$S/bg-j1"; printf '%s\n' $((now - 20)) > "$W/j1.w"
+aw summary > /dev/null
+[[ "$(stat -c %Y "$S/bg-j1")" == $((now - 1000)) && "$(wm j1)" -ge "$now" ]] \
+    && ok 'agentmon 보다가 나감: 보고 있는 동안 상태 파일은 다시 쓰지 않고 본 시각 표시만 새로 씀' || bad "agentmon 보다가 나감: 상태 파일을 다시 씀 — $(stat -c %Y "$S/bg-j1") / $(wm j1)"
+[[ -z "$(ls -A "$S" | grep '^\.')" ]] && ok 'agentmon 보다가 나감: 상태 폴더에 임시 파일이 남지 않음' || bad "agentmon 보다가 나감: 임시 파일 — $(ls -A "$S")"
 bgs w-1 본세션 j1 idle 1
 bgs w-4 본실패 j4 idle 1
 out=$(aw sessions)
-[[ -z "$(row "$out" w-1)" && "$(sf j1 1)|$(sf j1 3)|$(sf j1 7)" == 'done|1|-' ]] \
+[[ -z "$(row "$out" w-1)" && "$(sf j1 1)|$(sf j1 3)" == 'done|1' && -z "$(wm j1)" ]] \
     && ok 'agentmon 보다가 나감: 완료를 보다가 나가면 확인함이 되어 숨음' || bad "agentmon 보다가 나감: 나간 뒤 — $(cat "$S/bg-j1")"
 [[ -z "$(row "$out" w-4)" && "$(sf j4 1)|$(sf j4 3)" == 'fail|1' ]] \
     && ok 'agentmon 보다가 나감: 실패도 같음' || bad "agentmon 보다가 나감: 실패 — $(cat "$S/bg-j4")"
@@ -260,7 +268,7 @@ bgs w-1 본세션 j1 idle 1
 # 상태줄 요약(창 목록 없이 읽기)도 같은 표시를 남기고 쓴다
 bgs w-2 혼자끝남 j2 idle
 aw summary > /dev/null
-[[ "$(sf j2 7)" =~ ^w[0-9]+$ ]] && ok 'agentmon 보다가 나감: summary도 본 시각을 남김' || bad "agentmon 보다가 나감: summary 표시 — $(cat "$S/bg-j2")"
+[[ "$(wm j2)" =~ ^[0-9]+$ ]] && ok 'agentmon 보다가 나감: summary도 본 시각을 남김' || bad "agentmon 보다가 나감: summary 표시 — $(cat "$S/bg-j2")"
 bgs w-2 혼자끝남 j2 idle 1
 out=$(aw summary)
 [[ "$(sf j2 3)" == 1 ]] && ok 'agentmon 보다가 나감: summary가 나간 것을 보고 확인함으로 바꿈' || bad "agentmon 보다가 나감: summary 확인 — $(cat "$S/bg-j2")"
@@ -270,7 +278,7 @@ has "$out" 'done 2' 'agentmon 보다가 나감: summary는 확인하지 않은 �
 
 # psmux 밖의 백그라운드 세션에서 턴이 끝날 때 hook이 ~/.claude/agentmon/watched/<jobId>를 남기고,
 # agentmon이 그것으로 '끝나자마자 나간 세션'도 확인함으로 바꾼다 (상태줄 요약이 그 사이에 돌지 않아도)
-W="$H/.claude/agentmon/watched"; mkdir -p "$H/.claude/scripts"; : > "$H/.claude/scripts/agentmon.sh"
+mkdir -p "$H/.claude/scripts"; : > "$H/.claude/scripts/agentmon.sh"
 # hook 이벤트 하나: $1=세션 id $2=인자 $3=JSON 나머지 필드 (psmux 밖, CLAUDE_PID 없음)
 hk() { printf '{"session_id":"%s"%s}' "$1" "${3-}" | env -u TMUX_PANE -u TMUX -u CLAUDE_PID HOME="$H" bash "$src/agentmon-hook.sh" "$2"; }
 for j in k1 k2 k3; do printf 'working\t%s\t0\t%s\tC:\\w\t-\t-\n' $((now - 50)) "k-${j#k}" > "$S/bg-$j"; done
@@ -306,7 +314,7 @@ hk k-1 stop ',"hook_event_name":"SubagentStop","agent_id":"a1"'
 # 백그라운드가 아닌 세션(psmux 밖의 보통 세션)과 세션 파일이 없는 세션은 남기지 않는다
 printf '{"sessionId":"n-1","name":"보통","cwd":"C:\\\\w","kind":"interactive","jobId":"n1"}\n' > "$H/.claude/sessions/n-1.json"
 hk n-1 stop ',"hook_event_name":"Stop"'; hk n-9 stop ',"hook_event_name":"Stop"'
-[[ ! -e "$W/n1" && "$(ls "$W")" == $'k1\nk2\nk3' ]] && ok 'hook watched: 백그라운드가 아닌 세션·모르는 세션은 남기지 않음' || bad "hook watched: 남기면 안 됨 — $(ls "$W")"
+[[ ! -e "$W/n1" && "$(ls "$W" | grep -v '\.w$')" == $'k1\nk2\nk3' ]] && ok 'hook watched: 백그라운드가 아닌 세션·모르는 세션은 남기지 않음' || bad "hook watched: 남기면 안 됨 — $(ls "$W")"
 # CLAUDE_PID가 있으면 그 세션 파일(<pid>.json)에서 찾는다. 예전 id(formerNames)로는 찾지 않는다
 printf '{"pid":777,"sessionId":"k-5","cwd":"C:\\\\w","kind":"bg","jobId":"k5","status":"idle","formerNames":[{"name":"x","sessionId":"k-old"}]}\n' > "$H/.claude/sessions/777.json"
 printf '{"session_id":"k-5","hook_event_name":"Stop"}' | env -u TMUX_PANE -u TMUX CLAUDE_PID=777 HOME="$H" bash "$src/agentmon-hook.sh" stop
@@ -316,6 +324,46 @@ rm -f "$W/k5"; hk k-old stop ',"hook_event_name":"Stop"'
 # psmux 창 안의 세션은 지금처럼 창의 상태 파일만 남긴다
 printf '{"session_id":"k-5","cwd":"C:\\\\w","hook_event_name":"Stop"}' | env -u CLAUDE_PID TMUX_PANE=%7 TMUX=/tmp/psmux-100/default,1,0 HOME="$H" bash "$src/agentmon-hook.sh" stop
 [[ "$(cut -f1,4 "$S/100-7" 2>/dev/null)" == $'done\tk-5' && ! -e "$W/k5" ]] && ok 'hook watched: psmux 창 안에서는 창의 상태만 남김' || bad "hook watched: psmux 창 안 — $(cat "$S/100-7" 2>&1) / $(ls "$W")"
+
+# ---------------------------------------------------------------- agentmon: 상태를 잃지 않기·확인 표시(ack)
+
+# 데몬 목록(roster.json)이 있는 HOME: r1은 살아 있는 작업, zz는 목록에 없는 끝난 작업
+H="$tmp/ar"; S="$H/.claude/agentmon/state"; W="$H/.claude/agentmon/watched"
+mkdir -p "$S" "$W" "$H/.claude/sessions" "$H/.claude/daemon"
+ar() { HOME="$H" PATH="$tmp/bin:$PATH" bash "$src/agentmon.sh" "$@" 2>&1; }
+bgs r-1 살아있음 r1 idle 1
+bgs r-2 작업중 r2 busy 1
+printf '{"sessionId":"a-1","name":"창세션","cwd":"C:\\\\w"}\n' > "$H/.claude/sessions/a-1.json"
+printf '{"workers":{"r1":{"dispatch":{"short":"r1"}},"r2":{"dispatch":{"short":"r2"}}}}\n' > "$H/.claude/daemon/roster.json"
+touch -d "@$((now - 100))" "$H/.claude/daemon/roster.json"
+printf 'done\t%s\t0\tr-1\tC:\\w\t-\t-\n' "$now" > "$S/bg-r1"
+printf 'done\t%s\t0\tz-1\tC:\\w\t-\t-\n' "$now" > "$S/bg-zz"
+printf 'done\t%s\t0\ta-1\tC:\\w\t창 프롬프트\t-\n' "$now" > "$S/100-1"
+: > "$W/zz"; : > "$W/zz.w"; : > "$W/r1"
+# 세션 파일이 한 번 안 읽혀도(Claude Code가 다시 쓰는 도중) 데몬 목록에 있는 작업의 상태·표시는 지우지 않는다
+mv "$H/.claude/sessions/r-1.json" "$tmp/r-1.hold"; ar summary > /dev/null; mv "$tmp/r-1.hold" "$H/.claude/sessions/r-1.json"
+[[ "$(cut -f1,3 "$S/bg-r1" 2>/dev/null)" == $'done\t0' && -e "$W/r1" ]] \
+    && ok 'agentmon 상태 유지: 세션 파일을 한 번 못 읽어도 살아 있는 작업의 상태·표시는 둠' || bad "agentmon 상태 유지: 세션 파일 못 읽음 — $(ls "$S" "$W")"
+[[ ! -e "$S/bg-zz" && ! -e "$W/zz" && ! -e "$W/zz.w" ]] && ok 'agentmon 상태 유지: 데몬 목록에 없는 끝난 작업의 상태·표시는 지움' || bad "agentmon 상태 유지: 끝난 작업 — $(ls "$S" "$W")"
+has "$(ar summary)" 'done 2' 'agentmon 상태 유지: 다시 읽히면 확인하지 않은 완료 그대로 (r1·창세션)'
+# 1.28.0까지의 형식(상태 파일의 대기 이유 칸에 w<본 시각>)이 남아 있어도 그대로 읽는다
+printf 'done\t%s\t0\tr-1\tC:\\w\t-\tw%s\n' "$now" "$now" > "$S/bg-r1"; rm -f "$W/r1"
+[[ "$(row "$(ar sessions)" r-1)" == $'done\tr-1' ]] && ok 'agentmon 상태 유지: 예전 형식(w 칸)의 상태 파일도 읽음' || bad "agentmon 상태 유지: 예전 형식 — $(cat "$S/bg-r1")"
+# ack: 열지 않고 확인한 것으로 표시 (목록 화면의 Space와 같은 동작)
+out=$(ar ack bg-r1); rc=$?
+[[ $rc == 0 && "$(cut -f1,3 "$S/bg-r1")" == $'done\t1' ]] && has "$out" '확인한 것으로 표시했습니다' 'agentmon ack: 백그라운드 세션의 완료를 확인함으로 표시' || bad "agentmon ack: bg — rc=$rc $out / $(cat "$S/bg-r1")"
+[[ -z "$(row "$(ar sessions)" r-1)" ]] && has "$(ar list --all)" '살아있음' 'agentmon ack: 표시한 세션은 숨고 list --all에는 나옴' || bad 'agentmon ack: 표시한 뒤에도 목록에 있음'
+out=$(ar ack bg-r1); rc=$?
+[[ $rc == 1 ]] && has "$out" '이미 확인한' 'agentmon ack: 이미 확인한 세션' || bad "agentmon ack: 이미 확인 — rc=$rc $out"
+out=$(ar ack bg-r2); rc=$?
+[[ $rc == 1 && "$(cut -f1,3 "$S/bg-r2")" == $'working\t0' ]] && has "$out" '완료·실패 세션만' 'agentmon ack: 작업 중인 세션은 표시하지 않음' || bad "agentmon ack: 작업 중 — rc=$rc $out"
+out=$(ar ack 100-1); rc=$?
+[[ $rc == 0 && "$(cut -f1,3,6 "$S/100-1")" == $'done\t1\t창 프롬프트' ]] && ok 'agentmon ack: 창의 세션도 표시 (프롬프트 칸은 그대로)' || bad "agentmon ack: 창 — rc=$rc $out / $(cat "$S/100-1")"
+ar ack bg-none > /dev/null 2>&1; [[ $? == 2 ]] && ok 'agentmon ack: 없는 행은 실패(2)' || bad 'agentmon ack: 없는 행'
+hasnt "$(ar summary)" 'done' 'agentmon ack: 표시한 완료는 요약에서 빠짐'
+[[ -z "$(ls -A "$S" | grep '^\.')" ]] && ok 'agentmon ack: 임시 파일이 남지 않음' || bad "agentmon ack: 임시 파일 — $(ls -A "$S")"
+has "$(ar --help)" 'agentmon.sh ack' 'agentmon --help: 머리 주석 끝까지 (ack·sessions·환경 변수)'
+has "$(ar --help)" 'Windows Git Bash + psmux' 'agentmon --help: 마지막 줄까지'
 
 echo
 echo "합계: PASS $pass, FAIL $fail"
