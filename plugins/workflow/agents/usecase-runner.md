@@ -104,17 +104,18 @@ Both `screenshot` steps and failure captures are taken with this procedure. If m
 
 1. If `evidence.screenshot` is `off`, do not take it. The reason is `환경 설정`.
 2. If `evidence.mask` is empty, take it as is with `browser_take_screenshot`.
-3. If it is not empty, blur all matching elements with `browser_evaluate` before taking it. Use the function below exactly as given, putting the selector list as a JSON array in place of `SELECTORS`.
+3. If it is not empty, blur all matching elements with `browser_evaluate` before taking it. Use the function below exactly as given, putting the selector list as a JSON array in place of `SELECTORS`. (It adds a style rule to the page instead of changing each element, so elements the screen draws or redraws between masking and the shot are blurred too.)
    ```js
-   () => { const sels = SELECTORS; let n = 0; for (const s of sels) for (const e of document.querySelectorAll(s)) { if (!e.hasAttribute('data-wf-mask')) { e.setAttribute('data-wf-mask', e.style.filter); e.style.setProperty('filter', 'blur(12px)', 'important'); n++; } } return n; }
+   () => { const sels = SELECTORS; const find = () => sels.flatMap(s => [...document.querySelectorAll(s)]); find(); const off = () => { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== window.__wfMask); delete window.__wfMask; }; if (window.__wfMask) off(); const sheet = new CSSStyleSheet(); for (const s of sels) sheet.insertRule(`${s} { filter: blur(12px) !important; transition: none !important; animation: none !important; }`, sheet.cssRules.length); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; window.__wfMask = sheet; const found = find(); const bare = found.filter(e => !getComputedStyle(e).filter.includes('blur(12px)')).length; if (bare) { off(); throw new Error(`not masked: ${bare}`); } return found.length; }
    ```
-   - If the tool returns an error (invalid selector, etc.), do not take it. The reason is `가림 실패`; write the selector and a one-line error in the result. If 0 elements match, the screen has nothing to mask, so take it as is.
+   - If the tool returns an error (invalid selector, `not masked`, etc.), do not take it. The reason is `가림 실패`; write the selector and a one-line error in the result. If 0 elements match, the screen has nothing to mask now, so take it; an element that appears before the shot is still blurred.
 4. Take it with `browser_take_screenshot`.
 5. Revert right after taking it, so that the next step is not judged on a blurred screen. Revert even if taking it failed.
    ```js
-   () => { for (const e of document.querySelectorAll('[data-wf-mask]')) { e.style.filter = e.getAttribute('data-wf-mask'); e.removeAttribute('data-wf-mask'); } }
+   () => { const m = window.__wfMask; const kept = !!m && document.adoptedStyleSheets.includes(m) && SELECTORS.every(s => [...document.querySelectorAll(s)].every(e => getComputedStyle(e).filter.includes('blur(12px)'))); if (m) { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== m); delete window.__wfMask; } return kept; }
    ```
-- Elements inside an `iframe` are not masked. If the area a selector points to is inside an `iframe` (check in the snapshot), do not take it and write the reason as `가림 실패 (iframe)`.
+   - It returns whether the mask was still in place. If it returns `false` or an error (the page was reloaded or moved on between masking and the shot), the screenshot may show unmasked values: delete that screenshot file (only the file just taken), wait for the screen to settle with `browser_wait_for`, and do steps 3–5 once more. If it is `false` again, delete it too and leave no screenshot, with the reason `가림 실패 (촬영 중 화면이 바뀜)`. Do not open or describe a deleted screenshot.
+- Elements inside an `iframe` or a shadow DOM are not masked. If the area a selector points to is inside an `iframe` (check in the snapshot), do not take it and write the reason as `가림 실패 (iframe)`. (For a web component with a shadow DOM, `가림 실패 (shadow DOM)`)
 - **Mask-target judgment** (`가림 대상 판정`; for `Sensitive data on screen`): call `browser_evaluate` with the failed step's target element ref and the function `(el) => SELECTORS.some(s => el.closest(s))` to see whether that element is inside `evidence.mask`. If `true`, do not copy the wording. For a step that failed because the target element was not found while `evidence.mask` is set, there is no element to judge, so write only that the expected thing is missing, and do not copy any other wording seen on that screen.
 
 ## Failure handling (`실패 처리`)

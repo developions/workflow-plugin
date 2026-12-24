@@ -30,6 +30,7 @@ $ARGUMENTS
    - **Monday–Friday**: if `~/.claude/reports/daily/<YYMMDD>.md` exists, read it (source `일일 파일`). Otherwise run the extractor for that date (source `새로 추출`). Do not create daily files here.
    - **Saturday·Sunday**: the same, a daily file first. If there is none, run the extractor and include the day only if `projects` is not empty.
    - Extractor: `node "${CLAUDE_PLUGIN_ROOT}/scripts/extract.mjs" --date <YYYY-MM-DD> > "<scratchpad>/report-<YYYY-MM-DD>.json"` (scratchpad or a temp folder, never a repository). If `${CLAUDE_PLUGIN_ROOT}` is unexpanded, use the plugin directory that contains this document. The JSON shape is in step 3 of `${CLAUDE_PLUGIN_ROOT}/commands/daily.md`; Read that file once if you have not.
+   - **Clean up**: Delete the extracted JSON (`<scratchpad>/report-<YYYY-MM-DD>.json`, exactly the files this run created) once the report is written, and also when the run ends without writing one. It holds the week's prompts and answers, so do not leave it behind.
    - Exit code 1 or 2 from the extractor: show its stderr (`report extract: …`) and end without writing.
    - A day with `projects` empty and no daily file is `기록 없음`. Session logs are deleted after `cleanupPeriodDays` (30 days by default), so past weeks may have no records.
 4. **Nothing at all.** If every day is `기록 없음`, do not create a file; say so (mention the retention period if the week is more than 30 days ago) and end.

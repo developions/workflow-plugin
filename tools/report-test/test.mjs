@@ -110,6 +110,9 @@ writeSession('p-late', 's-late', path.join(tmp, 'late'), [
   user('다음 날 요청', { timestamp: '2026-12-15T01:00:00.000Z' }),
   asst([{ type: 'text', text: '다음 날 답' }], { timestamp: '2026-12-15T01:01:00.000Z' }),
 ]);
+// 내용 없는 명령만 한 세션
+writeSession('p-clear', 's-clear', path.join(tmp, 'clear-only'), [
+  user('<command-message>clear</command-message>\n<command-name>/clear</command-name>\n<command-args></command-args>')]);
 // fork한 세션처럼 앞 기록(u-dup)을 같은 uuid로 복사한 파일
 writeSession('p-main', 's-fork', work, [user('복사될 요청', { uuid: 'u-dup' }), user('fork 요청', { uuid: 'u-fork' })]);
 fs.mkdirSync(path.join(projects, 'p-main', 's-main', 'subagents'), { recursive: true });
@@ -138,6 +141,7 @@ check('tool_result 제외', !allPrompts.some((t) => t.includes('도구 결과'))
 check('local-command-stdout 제외', !allPrompts.some((t) => t.includes('명령 출력')));
 check('Request interrupted 제외', !allPrompts.some((t) => t.includes('Request interrupted')));
 check('/clear 제외', !allPrompts.includes('/clear'));
+check('/clear만 한 세션은 세지 않음', !out.projects.some((p) => p.cwd === path.join(tmp, 'clear-only')));
 check('명령 요청 변환', texts.includes('/workflow:workflow-do @a.md'), JSON.stringify(texts));
 check('system-reminder 지움', texts.includes('본문  끝'), JSON.stringify(texts));
 const cutText = texts.find((t) => t.startsWith('aaaa'));
@@ -284,13 +288,23 @@ if (gitOk) {
   fs.writeFileSync(unknownFile, status('완료', '100% (2/2)'));
   writeSession('p-repo', 's-plans', repo, [user('계획서 요청'),
     asst([{ type: 'tool_use', name: 'Edit', input: { file_path: laterFile } }, { type: 'tool_use', name: 'Edit', input: { file_path: unknownFile } }])]);
+  // 같은 이름의 복제 저장소. 같은 커밋은 한 번만 나와야 한다
+  const clone = path.join(tmp, 'other', 'repo');
+  fs.mkdirSync(path.dirname(clone));
+  g(tmp, ['clone', '-q', repo, clone]);
+  g(clone, ['config', 'user.email', 'me@example.com']);
+  g(clone, ['config', 'user.name', 'me']);
+  commitAt(clone, '복제본에만 있는 커밋', '2026-12-14T15:00:00+09:00');
+  writeSession('p-zclone', 's-clone', clone, [user('복제본 요청')]);
   const thatDay = new Date('2026-12-14T09:00:00Z');
   fs.utimesSync(planFile, thatDay, thatDay);
 
   const x = runDay();
   check('git 시험 실행 종료 코드 0', x.code === 0, x.stderr);
   const ps = (x.json && x.json.projects) || [];
-  const rp = ps.find((p) => p.repo && path.basename(p.repo) === 'repo') || {};
+  const rp = ps.find((p) => p.repo && p.sessions.some((s) => s.id === 's-repo')) || {};
+  const both = ps.filter((p) => p.repo_name === 'repo').flatMap((p) => p.commits);
+  check('복제 저장소의 같은 커밋은 한 번만', both.length === 4 && new Set(both.map((c) => c.subject)).size === 4 && both.every((c) => !('full' in c)), JSON.stringify(both));
   const subjects = (rp.commits || []).map((c) => c.subject);
   check('그날 본인 커밋 3건 (stash 제외)', JSON.stringify(subjects) === JSON.stringify(['오늘 첫 커밋', '오늘 둘째 커밋', '리베이스 커밋']), JSON.stringify(rp.commits));
   check('커밋 시각은 현지 HH:MM', rp.commits && rp.commits[0] && rp.commits[0].time === '09:00' && rp.commits[2].time === '13:00', JSON.stringify(rp.commits));

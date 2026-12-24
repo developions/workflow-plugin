@@ -180,7 +180,10 @@ CLAUDE.md (<경로>, 새로 만듦 | 섹션 추가)
 
 - Count the rules from the templates by the method in `Paths`.
 - If a target file had uncommitted changes from before the run, write `실행 전 변경 포함: <파일>`. (They are committed together.)
-- If `.claude/` is ignored by git (`git check-ignore -q .claude/rules/workflow/common.md`), leave the ignored target files (rule files, record file) out of the commit. Write `규칙 파일은 커밋할 수 없음 — .claude/가 무시됨` in the preview.
+- Check **each** target file (rule files, record file, CLAUDE.md) with `git check-ignore -- <파일...>`: it prints only the ignored ones. (One file does not speak for the others: the ignore rules may cover only `.claude/*.yaml`, or have an exception for some files. A file git already tracks is not printed and can be committed.) Leave only the printed files out of the commit, and write them in the preview: `커밋할 수 없음 — git이 무시함: <파일>`. If all rule files are ignored, `규칙 파일은 커밋할 수 없음 — .claude/가 무시됨`.
+- **Symbolic links** (`심볼릭 링크`): check whether `.claude`, `.claude/rules`, `.claude/rules/workflow`, any target file or the target CLAUDE.md is a symbolic link (Bash `[ -L <경로> ]` and `readlink`; PowerShell `(Get-Item -Force <경로>).LinkType` and `.Target`). Writing goes through the link and changes the real file.
+  - If the real location is inside this repository (e.g. CLAUDE.md → AGENTS.md), write `<경로> → <실제 경로> (링크): 실제 파일이 바뀜` in the preview, and commit the real path. (git refuses a path beyond a linked folder.) Do not replace the link with a regular file.
+  - If it is outside the repository, other projects may share that file. Write `<경로>는 저장소 밖 <실제 경로>를 가리킴 — 적용하면 그 위치의 파일이 바뀌고, 이 저장소에는 커밋되지 않음` in the preview, change the options to `중단 (Recommended)` / `그대로 적용`, and leave those files out of the commit. If the link is broken, stop and report it.
 - Write a `커밋 제목: <7단계 제목>` line.
 - Options: `적용하고 커밋 (Recommended)` / `적용만 (커밋하지 않음)` / `중단`. If no files are left to commit after leaving out the ignored files, drop the first and use `적용 (Recommended)` / `중단`. If only CLAUDE.md can be committed, write the first as `적용하고 CLAUDE.md만 커밋 (Recommended)`.
 - At the end of the question text, write `적용하면 .claude/ 쓰기 명령의 승인 창이 한 번 뜰 수 있습니다`. (sub-step 2 of step 6)
@@ -207,7 +210,7 @@ CLAUDE.md (<경로>, 새로 만듦 | 섹션 추가)
    - If CLAUDE.md cannot be written (rejected, failed), do not commit. Write `CLAUDE.md를 쓰지 못함 — 규칙 파일만 적용됨, 커밋하지 않음` and the sections that were to be added in the completion report.
 
 ### 7. Commit (M-23~M-26)
-Only when `적용하고 커밋` or `적용하고 CLAUDE.md만 커밋` was chosen in step 5. For the latter, commit only CLAUDE.md: the rule files and the record file are ignored by git. (Do not add them with `git add -f`.)
+Only when `적용하고 커밋` or `적용하고 CLAUDE.md만 커밋` was chosen in step 5. (Also for `그대로 적용` of **Symbolic links**, if files that can be committed remain: commit only those.) For the latter, commit only CLAUDE.md: the rule files and the record file are ignored by git. (Do not add them with `git add -f`.)
 
 - Commit only the files created, changed or deleted this time (rule files, CLAUDE.md, record file) and the uncommitted target files of step 4, with `git commit -- <경로...>` (deleted files are included by path). Run `git add` only for files git does not track yet (`git ls-files --error-unmatch -- <파일>` fails); name tracked files (including deleted ones) only in `git commit -- <경로...>`, which commits their working-tree content without staging them first. (So a failed commit leaves the parts the user staged beforehand as they were.) Do not use `git add -A`·`git add .` without paths.
 - The subject follows the decided `git` format. The category slot takes the documentation-change value (`docs` if no value is defined); the description is `workflow-init 규칙 적용` the first time, and `workflow-init 규칙 갱신` when changing what is already installed. (E.g. `docs: workflow-init 규칙 적용`, `[docs] workflow-init 규칙 갱신`) Write no body. There is no plan, so there is no `Plan:` line either.

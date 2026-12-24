@@ -299,10 +299,10 @@ function commitsOf(repo, range) {
     const until = new Date(range.to.getTime() - 1000);
     const outText = git(['-C', repo, 'log', '--exclude=refs/stash', '--all', '--no-merges', '-F', `--author=<${email}>`,
       `--since=${localIso(range.from)}`, `--until=${localIso(until)}`,
-      '--format=%h%x09%ct%x09%s']);
+      '--format=%H%x09%h%x09%ct%x09%s']);
     const commits = outText.split('\n').filter(Boolean).map((l) => {
-      const [hash, ct, ...rest] = l.split('\t');
-      return { hash, time: hhmm(new Date(Number(ct) * 1000)), subject: rest.join('\t') };
+      const [full, hash, ct, ...rest] = l.split('\t');
+      return { full, hash, time: hhmm(new Date(Number(ct) * 1000)), subject: rest.join('\t') };
     }).reverse();
     return { commits, note: null };
   } catch (e) {
@@ -359,6 +359,7 @@ function buildProjects(byCwd, range) {
     g.sessions.push(...list);
   }
   const projects = [];
+  const listed = new Set(); // 이름이 같은 저장소(복제본)에 함께 있는 커밋은 한 번만 낸다. 보고서가 그 저장소들을 한 묶음으로 합친다.
   for (const g of groups.values()) {
     g.cwds.sort((a, b) => a.localeCompare(b));
     g.sessions.sort((a, b) => a.first - b.first);
@@ -368,7 +369,10 @@ function buildProjects(byCwd, range) {
     };
     if (g.repo) p.worktrees = g.cwds;
     const { commits, note } = g.repo ? commitsOf(g.repo, range) : { commits: [], note: null };
-    p.commits = commits;
+    p.commits = commits.filter((c) => {
+      const k = `${p.repo_name}\t${c.full}`;
+      return !listed.has(k) && listed.add(k);
+    }).map(({ full, ...c }) => c);
     p.commits_note = note;
     const seen = new Set();
     p.plans = [];
@@ -402,7 +406,8 @@ async function main() {
   const seen = new Set();
   for (const file of listSessionFiles(projectsDir, range.from)) {
     const s = await readSession(file, range, stats, seen);
-    if (!s.first || !s.cwd) continue;
+    // 요청도 도구 호출도 없으면(/clear만 한 세션 등) 한 일이 없는 세션이다.
+    if (!s.first || !s.cwd || (!s.prompts.length && !Object.keys(s.tools).length)) continue;
     if (isExcluded(s.cwd)) {
       excluded.set(s.cwd, (excluded.get(s.cwd) || 0) + 1);
       continue;
