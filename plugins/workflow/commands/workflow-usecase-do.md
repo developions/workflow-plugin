@@ -104,6 +104,11 @@ Same as the `표기 규칙` block inside the plan.
 ### 1. Preparation
 1. Read the usecase plan and check the environment (Base URL in the old format), the preconditions, and the UCs to run.
    - **Work-branch check** (`작업 브랜치 확인`) — the source work plan's `작업 브랜치` is the reference. (Use the usecase plan's value only when the source plan cannot be read.)
+     - **When the source plan cannot be read** (`원본 계획서를 읽지 못할 때`): first look for it on the local·remote branches (`git cat-file -e <브랜치>:<경로>`). If it is on another branch, this is a branch mismatch: write the branches found in the question below, and ask it even if the current branch equals the usecase plan's value. If it is nowhere (deleted, moved), ask `중단 — 원본 경로를 고친 뒤 다시 실행 (Recommended)` / `usecase만 실행`; if you cannot ask, stop. With `usecase만 실행`, finish as follows.
+       - Decision and history records go into the usecase plan's `5. 작업 이력` in the single-cell format of Absolute rules (`결정: <질문> → <선택> (선택지: …)`).
+       - Skip wrap-up item 7 (reflection, `usecase` row, roadmap README) as a whole. Write `원본 계획서를 읽지 못함 — 반영 안 함` in the note of `4. 실행 결과`, and list the mapped completion criteria whose UCs passed in the completion report, so they can be reflected later.
+       - Commit per wrap-up item 8 with `확인` (no commit mode can be read); the files are the usecase plan and the dedicated ignore files.
+       - Last line: if `[ ]`·`[~]` steps remain, `/workflow:workflow-usecase-do @<usecase 경로>`; otherwise (including when only `[X]` steps remain) do not write it. (Fixing a failure needs the source plan.) Say in the body that after the source plan is restored or its path fixed, rerunning this command reflects the results.
      - If the usecase plan's `작업 브랜치` differs from the source plan, fix it to the source plan's value and record it in `5. 작업 이력`. Make this fix after the current-branch check below is done (when it is not `중단`).
      - Skip if this is not a git repository or `작업 브랜치` starts with `해당 없음` (including `해당 없음 (detached HEAD)`).
      - If the current branch (`git branch --show-current`) differs from the work branch (including detached HEAD, where the output is empty), the server may be running different code. Do not switch branches yourself; ask with AskUserQuestion. Options:

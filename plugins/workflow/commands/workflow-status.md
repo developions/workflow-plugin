@@ -18,9 +18,9 @@ Shows the **progress** of roadmaps, work plans (작업계획서) and usecase pla
 $ARGUMENTS
 ```
 
-- Empty: show roadmaps·plans that are not finished (작업상태 is not `완료`), and, whatever their 작업상태, the plans whose work branch is the current branch. (A current-branch plan goes in the table even if `완료`; its next cell is `없음 (완료)`.) Also show plans whose 작업상태 is `완료` but are `회귀` (step 2 below), and roadmaps that have such a task.
+- Empty: show roadmaps·plans that are not finished (작업상태 is not `완료`), and, whatever their 작업상태, the plans whose work branch is the current branch. (A current-branch plan goes in the table even if `완료`. Its next cell still comes from the table of step 3: `없음 (완료)` only when no earlier row applies, so a `회귀` plan or one with `(미결)` gets that row's command.) Also show plans whose 작업상태 is `완료` but are `회귀` (step 2 below), and roadmaps that have such a task.
 - `all`: show everything, including finished roadmaps·plans.
-- `@path` or a path: show that one plan in detail (see `Detail view` below). Read the file at the path without the `@` directly.
+- `@path` or a path: show that one plan or usecase plan in detail (see `Detail view` below). Read the file at the path without the `@` directly.
   - If it is a roadmap README (`ai-work/roadmaps/*/README.md`), show all task rows of that roadmap (number, task, prerequisites, status, plan and its progress), the remaining `(미결)`, the last 3 rows of `5. 작업 이력`, and the next command.
 
 ## Absolute rules
@@ -33,7 +33,7 @@ $ARGUMENTS
 ## Procedure
 
 ### 1. Find plans
-- Not a git repository: look only at `ai-work/plans/**/*.md` and `ai-work/usecases/**/*.md` in the working tree (excluding anything under `*_evidence/`).
+- Not a git repository: look only at the working tree: `ai-work/plans/**/*.md`, `ai-work/usecases/**/*.md` (excluding anything under `*_evidence/`) and the roadmaps `ai-work/roadmaps/*/README.md`. Run the same commands as below as `git grep --no-index …` without branch names (it works outside a repository); if git itself is missing, use the Grep tool with the same patterns. Omit what needs git: branch comparison, `반영 필요`, the unmerged-init notice, `git switch` guidance. Write `-` in the work-branch cell if the plan has none.
 - A git repository: get the current branch (`git branch --show-current`) and the branch list (`git for-each-ref --format='%(refname:short)' refs/heads refs/remotes`). Keep a remote-tracking branch only if no local branch has the same name, or if it is ahead of the same-named local branch (`git rev-list --count <local>..<remote>/<local>` is greater than 0 — a plan pushed by someone else may exist only on the remote). Otherwise count a local branch and its remote-tracking branch as one and read the local one. Drop `<remote>/HEAD` (a ref whose short name is just the remote name, like `origin`); it is an alias for another branch. This is the same search scope (local·remote branches) the other commands use to find plans.
 - Extract only the needed header-table lines from all of those branches in one go. Output is `<branch>:<path>:<line>:<content>`.
   ```bash
@@ -51,6 +51,7 @@ $ARGUMENTS
 - **Unmerged-init notice**: in a git repository, if the `workflow-init` record file `.claude/workflow-init.yaml` is not on the current branch (not in the working tree, and `git cat-file -e HEAD:.claude/workflow-init.yaml` fails) but exists on another local branch (`git cat-file -e <branch>:.claude/workflow-init.yaml`, only branches in `refs/heads`), add one line under the output tables: `workflow-init 결과가 <브랜치>에만 있습니다 — 기본 브랜치에 합친 뒤 plan을 시작하세요.` (If several branches qualify, list up to 3 in order of most recent commit.) The notice also appears when an init branch was abandoned on purpose, so do not use it to decide the next command.
 
 ### 2. Collect the state of each plan
+- **Where to search**: the `git grep` commands of this step (in-progress items, undecided, failures, regression, usecase link) read the same copy that step 1 chose. For a plan·usecase read from the working tree, run them without a branch name and with `--untracked` (`--no-index` outside a git repository), put before the `-e` options; for one read from another branch, add the branch name. (Without `--untracked`, an uncommitted new plan or usecase silently shows 0 in progress and 0 failures.)
 - **Progress display**: for files in the working tree, run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" "<path>"` with the Bash tool and use the real counts and progress. Without the Bash tool, run `[Console]::OutputEncoding = [Text.Encoding]::UTF8; powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/run-bash.ps1" "${CLAUDE_PLUGIN_ROOT}/scripts/plan-progress.sh" "<path>"` in PowerShell. (Do not call `bash` directly from PowerShell; WSL bash may be picked up. The `[Console]::OutputEncoding` prefix keeps the outer PowerShell from reading the wrapper's UTF-8 output (Korean) as cp949 and garbling it. If the path is left as an unexpanded variable, use `$env:CLAUDE_PLUGIN_ROOT`; if that is empty too, use the plugin path containing this document.) If the wrapper exits with 127 (`bash 없음`) or cannot be run (execution policy blocked, etc.; write `run-bash.ps1 실행 불가 — <오류 요지>` in the output), treat the script as unavailable. If the script reports a mismatch, only mark `진행 표시 불일치`; do not fix it. For plans of other branches, use the values written in the header table and append `(적힌 값)`. If the script is unavailable, use the written values.
 - **In-progress items**: `[~]` lines (`git grep -n -e '^\s*- \[~\]'`; for usecases `-e '^| \[~\] |'`)
 - **Undecided (미결)**: the number of undecided matters. Count with the same expressions·sections as `찾는 대상` in step 3 of `workflow-do` preparation. (If you change one, change the other.) `workflow-do` asks about them when it starts. Extract candidate lines in one go: `git grep -n -E '(' -e '미결|미정|TBD|확인 필요|결정 필요|추후 결정|보류' -e '^## ' -e '^### ' -e '^- 선택:' -e '^\| [0-9]' ')' --and --not -e '^[[:space:]]*>' --and --not -e '~~'`. (`--and` binds tighter than the implicit `--or` between `-e`, so wrap them in parentheses. The parentheses are quoted so they pass to git unchanged in both bash and PowerShell; `\(` errors in PowerShell.) Do not count quote blocks (the explanation text of the top rule block, the original text of `1. 요구사항`) or strikethrough lines. (The rule block explains `(미결)`, so counting it would give every plan 1 undecided.) Section ranges come from the line numbers of `## `·`### ` heading lines (from that heading to the next heading of the same level). Per section, count:
@@ -79,7 +80,7 @@ Use the first row that applies, from the top.
 | The linked usecase has `[X]`·`[ ]`·`[~]` steps | `/workflow:workflow-usecase-do @<usecase>` (if there are failures, first, depending on the cause, `/workflow:workflow-do @<계획서> <수정 지시>` (code side) or `/workflow:workflow-usecase-plan @<계획서>` (usecase document side)) |
 | All steps of the linked usecase are `[V]`, but a mapped completion criterion that is currently `(확인: usecase)` in the source plan (including older criteria without a verification-method marker) is not `[V]` (the reflection question could not be asked) | `/workflow:workflow-usecase-do @<usecase>` (re-running interactively asks about reflecting it) |
 | All work items are `[V]` but other completion criteria (`테스트`·`명령`·`사용자`, including mapped ones whose verification method changed from `usecase`) remain | `/workflow:workflow-do @<계획서>` (check completion criteria) |
-| All items are `[V]` | 없음 (완료) |
+| All items are `[V]` and no row above applies (not `회귀`) | 없음 (완료) |
 
 - A `회귀` plan falls on the `linked usecase has [X]` row above. Use that row's next cell as is, prefixed only with `회귀 — `.
 
@@ -91,7 +92,7 @@ Use the first row that applies, from the top.
 
 ### 4. Collect the state of each roadmap
 - **Task status**: use the task row's `상태`. If the plan in the `계획서` cell was read in step 2, compare with its 작업상태: if the plan is `완료` while the task is `진행`, or vice versa, only mark `상태 불일치`. Plan `대기`·`진행` matches task `진행`. (`/workflow:workflow-roadmap @<README>` fixes it.) If the task is `완료` but its plan is `회귀` (step 2), show `완료 · 회귀`. The task row's status stays as is, so prerequisite judgments for later tasks do not change; therefore add one line under the table: `업무 <번호> 회귀 — 이 업무를 선행으로 둔 업무(<번호>, …)도 영향을 받을 수 있다`.
-- **Needs reflection (반영 필요)**: for a roadmap in the working tree, for `진행`·`완료` tasks, read `커밋 <해시>` under the `### 요구사항 문서` heading of the task's plan, and mark `반영 필요` when `git log --oneline <해시>..HEAD -- <업무 파일>` is not empty. (Same judgment as the status mode of `workflow-roadmap`. Do not judge for roadmaps on other branches or without a commit marker.) The next step for this task is the reflection command given by `/workflow:workflow-roadmap @<README>`.
+- **Needs reflection (반영 필요)**: for a roadmap in the working tree, for `진행`·`완료` tasks, read `커밋 <해시>` under the `### 요구사항 문서` heading of the task's plan, and mark `반영 필요` when `git log --oneline <해시>..HEAD -- <업무 파일>` is not empty. If the plan has no commit marker, or the task file has uncommitted changes (`git status --short -- <업무 파일>` is not empty), it cannot be judged: mark `반영 확인 못 함` and add one line under the table, `업무 <번호> 반영 확인 못 함 — <커밋 표시 없음 | 업무 파일에 미커밋 변경>`. It does not change the next command. (Same judgment as the status mode of `workflow-roadmap`. Do not judge for roadmaps on other branches.) The next step for this task is the reflection command given by `/workflow:workflow-roadmap @<README>`.
 - **Progress**: use the README header table's `전체진행률`. If it differs from the value counted from task rows (`완료` count ÷ count excluding `취소`), use the counted value and mark `진행 표시 불일치`.
 - **Next**: the first that applies, from the top.
   - A `반영 필요` task exists: `업무 <번호> 반영 필요 — /workflow:workflow-roadmap @<README>` (the status mode builds the reflection command)
@@ -99,8 +100,8 @@ Use the first row that applies, from the top.
   - A `진행` task whose `선행` are all `완료` (including `선행` = `-`) exists: for the first in row order, `업무 <번호> — 아래 계획서 표`. (That plan's next command is in the plan table. If several tasks are `진행`, pick one whose prerequisites are done first. Same order as `workflow-roadmap` status mode.)
   - A `대기` task whose `선행` are all `완료` exists: for the first in row order, `/workflow:workflow-plan @<업무 파일 경로>` (task file path = README directory + `파일` cell)
   - `진행`·`대기` tasks remain but none has finished prerequisites: `선행 <번호> 대기 중`
-  - All `완료`·`취소`: 없음 (완료)
-- If the roadmap's `작업 브랜치` differs from the current branch, say to run the next command after `git switch <작업 브랜치>`.
+  - All `완료`·`취소`: 없음 (완료). If every task is `취소`, write the progress as `0% (0/0)` and the next cell as `없음 (모든 업무 취소)`.
+- If the roadmap's `작업 브랜치` differs from the current branch, say to run the next command after `git switch <작업 브랜치>`. For a roadmap found only on a remote, or whose remote branch is ahead, use the same marks (`(원격)`, `(원격이 앞섬)`) and the same `git switch --track …`·`git merge --ff-only …` guidance as for plans in step 3. (`git switch <작업 브랜치>` alone fails or shows old content.)
 - In the plan table, a roadmap task's plan (the plan in a task row's `계획서` cell) gets `· 로드맵 <번호>` after the title in the plan cell.
 
 ## Output format
@@ -139,3 +140,13 @@ Only when a path is given. If the plan is not in the working tree, find it on ot
 - The last 3 rows of `8. 작업 이력`
 - For each linked usecase plan: path, progress, `[X]` step IDs, the last row of `4. 실행 결과`
 - Next command
+
+If the path is a **usecase plan** (`ai-work/usecases/…`), show this instead. (Find it on other branches the same way.)
+
+- Path, title, `원본 작업계획서` (path and 작업상태; `읽지 못함` if it cannot be read), work branch, 작업상태, progress
+- One row per UC: `| UC | 제목 | 통과 | 실패 | 미실행 | 마지막 실행 |` (step counts by mark; `[~]` counts as 미실행 with `(중단됨)`; the time of the last `4. 실행 결과` row that covers that UC, `-` if none)
+- `[X]` steps: step ID, expected result, and the reason in `6. 실패 상세` in one line each
+- Completion criteria in `2. 작업계획서 매핑` and whether each is `[V]` in the original plan
+- The last 3 rows of `4. 실행 결과`
+- If another usecase document names this one in `이전 문서: <경로>`, one line `대체된 문서 — <새 문서 경로>`; then use the new document for the next command
+- Next command: the row of step 3 for the original plan. If the original plan cannot be read, `/workflow:workflow-usecase-do @<usecase>` when `[X]`·`[ ]`·`[~]` steps remain, otherwise `없음`

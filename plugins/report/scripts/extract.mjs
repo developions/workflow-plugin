@@ -120,13 +120,18 @@ function redact(s) {
 
 const joinText = (c) => c.filter((x) => x && x.type === 'text' && typeof x.text === 'string').map((x) => x.text).join('\n');
 
+const isToolResult = (rec) => {
+  const c = rec.message && rec.message.content;
+  return Array.isArray(c) && c.some((x) => x && x.type === 'tool_result');
+};
+
 // 사용자 요청 하나를 정리한다. 요청이 아니면 null.
 function promptText(rec) {
   const c = rec.message && rec.message.content;
   let text;
   if (typeof c === 'string') text = c;
   else if (Array.isArray(c)) {
-    if (c.some((x) => x && x.type === 'tool_result')) return null;
+    if (isToolResult(rec)) return null;
     text = joinText(c);
   } else return null;
   text = text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').trim();
@@ -173,14 +178,14 @@ function wanted(line) {
 }
 
 // 시각이 그날 밖인 줄은 JSON.parse 전에 건너뛴다. (여러 날 이어진 세션의 지난 기록을 읽지 않는다)
-// 시각이 없거나 읽히지 않으면 parse 뒤 검사에 맡긴다.
-function outOfRange(line, range) {
+// 시각이 없거나 읽히지 않으면 parse 뒤 검사에 맡긴다. tail이면 그날 뒤의 줄은 건너뛰지 않는다.
+function outOfRange(line, range, tail) {
   const i = line.indexOf('"timestamp":"');
   // 한 줄에 timestamp가 여럿이면(도구 입력 등에 들어 있음) 어느 것이 기록의 시각인지 모르므로 parse 뒤 검사에 맡긴다.
   if (i < 0 || line.indexOf('"timestamp":"', i + 1) >= 0) return false;
   const j = line.indexOf('"', i + 13);
   const t = Date.parse(line.slice(i + 13, j));
-  return !Number.isNaN(t) && (t < range.from.getTime() || t >= range.to.getTime());
+  return !Number.isNaN(t) && (t < range.from.getTime() || (!tail && t >= range.to.getTime()));
 }
 
 // seen: 앞 파일에서 이미 읽은 기록의 uuid. fork·resume한 세션 파일은 앞 기록을 같은 uuid로 복사해 두므로 한 번만 센다.
@@ -191,13 +196,14 @@ async function readSession(file, range, stats, seen) {
   };
   let cur = null;
   let lastText = null; // cur의 마지막 assistant 텍스트. 요청이 바뀔 때 한 번만 가리고 자른다.
+  let tail = false; // 그날의 마지막 요청이 자정을 넘겨 이어지는지. 그 답만 읽고, 도구·파일·시각은 다음 날 것으로 둔다.
   const closePrompt = () => {
     if (cur && lastText) cur.result = cut(redact(lastText), RESULT_MAX);
     lastText = null;
   };
   const rl = readline.createInterface({ input: fs.createReadStream(file, { encoding: 'utf8' }), crlfDelay: Infinity });
   for await (const line of rl) {
-    if (!wanted(line) || outOfRange(line, range)) continue;
+    if (!wanted(line) || outOfRange(line, range, tail)) continue;
     let rec;
     try { rec = JSON.parse(line); } catch { stats.skipped_lines++; continue; }
     if (!rec || typeof rec !== 'object') { stats.skipped_lines++; continue; }
@@ -212,7 +218,15 @@ async function readSession(file, range, stats, seen) {
       seen.add(rec.uuid);
     }
     const t = new Date(rec.timestamp);
-    if (Number.isNaN(t.getTime()) || t < range.from || t >= range.to) continue;
+    if (Number.isNaN(t.getTime()) || t < range.from) continue;
+    if (t >= range.to) {
+      if (!tail) continue;
+      // 도구 결과가 아닌 user 기록(다음 요청, 작업 알림 등)이 나오면 그 요청의 차례는 끝났다.
+      if (rec.type === 'user') { if (!rec.isMeta && !rec.isCompactSummary && !isToolResult(rec)) tail = false; continue; }
+      const late = assistantText(rec);
+      if (late) lastText = late;
+      continue;
+    }
     if (!s.cwd && typeof rec.cwd === 'string') s.cwd = rec.cwd;
     if (!s.entrypoint && typeof rec.entrypoint === 'string') s.entrypoint = rec.entrypoint;
     if (typeof rec.gitBranch === 'string' && rec.gitBranch) s.branches.add(rec.gitBranch);
@@ -225,6 +239,7 @@ async function readSession(file, range, stats, seen) {
       closePrompt();
       cur = { time: hhmm(t), text, result: null };
       s.prompts.push(cur);
+      tail = true;
       continue;
     }
     const content = rec.message && Array.isArray(rec.message.content) ? rec.message.content : [];
@@ -295,20 +310,36 @@ function commitsOf(repo, range) {
   }
 }
 
-// 그날 고친 작업계획서의 지금 상태. 형식은 workflow 플러그인의 작업계획서 템플릿을 따른다.
+// 그날이 끝날 때의 파일 내용. 그 뒤에 고치지 않았으면 지금 파일, 고쳤으면 그날까지의 마지막 커밋에서 읽는다.
+// as_of는 그 내용의 시각(지금 파일이면 'file'). 알 수 없으면 text·as_of가 null.
+function textAtDayEnd(file, range) {
+  let now;
+  try { now = fs.readFileSync(file, 'utf8'); } catch { return null; }
+  if (range.to > new Date() || fs.statSync(file).mtime < range.to) return { now, text: now, as_of: 'file' };
+  try {
+    const dir = path.dirname(file);
+    const base = path.basename(file);
+    const until = new Date(range.to.getTime() - 1000);
+    const [hash, ct] = git(['-C', dir, 'log', '-1', `--until=${localIso(until)}`, '--format=%H%x09%ct', '--', base]).trim().split('\t');
+    if (hash) return { now, text: git(['-C', dir, 'show', `${hash}:./${base}`]), as_of: localIso(new Date(Number(ct) * 1000)) };
+  } catch { /* 저장소가 아니거나 git 없음 */ }
+  return { now, text: null, as_of: null };
+}
+
+// 그날 고친 작업계획서의 그날 끝 상태. 형식은 workflow 플러그인의 작업계획서 템플릿을 따른다.
 // (진행률 계산의 기준은 plugins/workflow/scripts/plan-progress.sh. 여기서는 보고용 요약만 읽는다)
-function planOf(file) {
-  let text;
-  try { text = fs.readFileSync(file, 'utf8'); } catch { return null; }
-  const lines = text.split(/\r?\n/);
+function planOf(file, range) {
+  const at = textAtDayEnd(file, range);
+  if (!at) return null;
+  const lines = (at.text ?? '').split(/\r?\n/);
   const cell = (name) => {
     const re = new RegExp(`^\\|\\s*${name}\\s*\\|\\s*(.*?)\\s*\\|\\s*$`);
     for (const l of lines) { const m = re.exec(l); if (m) return m[1]; }
     return null;
   };
-  const title = lines.find((l) => /^# /.test(l));
+  const title = (at.text ?? at.now).split(/\r?\n/).find((l) => /^# /.test(l));
   const open = lines.filter((l) => /^\s*- \[[ ~]\] /.test(l)).slice(0, 5).map((l) => cut(l.trim(), 120));
-  return { path: slash(file), title: title ? title.slice(2).trim() : null, status: cell('작업상태'), progress: cell('전체진행률'), open };
+  return { path: slash(file), title: title ? title.slice(2).trim() : null, status: cell('작업상태'), progress: cell('전체진행률'), open, as_of: at.as_of };
 }
 
 function isPlanFile(f) {
@@ -346,7 +377,7 @@ function buildProjects(byCwd, range) {
         const k = pathKey(f);
         if (!isPlanFile(f) || seen.has(k)) continue;
         seen.add(k);
-        const plan = planOf(f);
+        const plan = planOf(f, range);
         if (plan) p.plans.push(plan);
       }
     }
