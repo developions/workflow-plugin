@@ -22,7 +22,7 @@ $ARGUMENTS
 - **Options**: leading `--budget <USD>` (default 100), `--max-steps <N>` (default 12), `--fix-rounds <N>` (default 2) are passed to the driver as is. Everything after them is the input below. A value that is not a number: report it and end.
 - **Decide the first prompt** from the input:
   - Empty: ask the user to give the requirement as a sentence or `@<요구사항 문서>`, and end.
-  - `@ai-work/plans/<…>.md` (a work plan; resume): the file must exist and be in `workflow-plan` format (`5. 작업 항목` and `6. 완료 기준` headings). If its 작업상태 is already `완료`, say so and end. The first prompt is `/workflow:workflow-status @<계획서>`. Text after the plan path is not passed on: say that an additional instruction must be given with `/workflow:workflow-do @<계획서> <지시>` in an interactive session, and end.
+  - `@ai-work/plans/<…>.md` (a work plan; resume): the file must exist and be in `workflow-plan` format (`5. 작업 항목` and `6. 완료 기준` headings). If its 작업상태 is already `완료` and nothing is left (no `[X]`·`[~]`·`[ ]` step in a usecase plan whose `원본 작업계획서` is this plan, and no `(미결` in the plan body outside `>` quote lines and tables of records), say so and end. (A `완료` plan with a failed or unrun usecase is not finished; `workflow-status` gives its next command.) The first prompt is `/workflow:workflow-status @<계획서>`. Text after the plan path is not passed on: say that an additional instruction must be given with `/workflow:workflow-do @<계획서> <지시>` in an interactive session, and end.
   - `@ai-work/usecases/<…>.md`: say to give the source plan (`@ai-work/plans/…`) instead, and end.
   - `@ai-work/roadmaps/<로드맵>/README.md`: one task at a time only. Say to pick a task file (`@ai-work/roadmaps/<로드맵>/NN_*.md`, the next one shown by `/workflow:workflow-roadmap @<README>`), and end.
   - `@ai-work/roadmaps/<로드맵>/NN_*.md` (a roadmap task file) or any other `@<경로>` (a requirements document): the file must exist. The first prompt is `/workflow:workflow-plan <입력 그대로>`.
@@ -63,11 +63,11 @@ Options: `시작 (Recommended)` / `중단`. If `중단`, end.
 ### 4. When it ends
 On the completion notification, read the task output. Its last lines are `종료: <…>` and `요약: <summary.txt 경로>` (on Windows the driver prints the paths as `C:/…`, so the Read tool can open them). Exit code 0 = done, 3 = stopped, 1 = run error (another run holds the lock, `claude` missing, signal), 2 = argument error. For 1·2, report the output and end.
 
-Read `summary.txt` and the plan it names (`계획서:`), and check `git log --format='%h %s' <시작 커밋>..HEAD` and `git status --short`. Then report:
+Read `summary.txt` and the plan it names (`계획서:`; if `없음`, it stopped before a plan existed, so skip the items below that read the plan), and check `git log --format='%h %s' <시작 커밋>..HEAD` and `git status --short`. Then report:
 - Step table from the summary: step, command, result, time, cost; and the total cost
-- End reason (`종료:` line). If stopped, what to do about it (e.g. fill `ai-work/usecase-env/accounts.yaml`, answer the question in an interactive run of the stopped command, raise `--budget`)
+- End reason (`종료:` line). If stopped, what to do about it (e.g. fill `ai-work/usecase-env/accounts.yaml`, answer the question in an interactive run of the stopped command, raise `--budget`; for `다음 줄이 마지막 줄이 아님`·`다른 계획서를 가리킴`, check that step's `step-<N>.txt` before resuming)
 - **Auto-recommended decisions**: the rows of the plan's `2. 결정 사항` whose `선택` contains `자동 추천`, as `#<n> <단계> — <질문 요지> → <선택>`. Recommend reviewing them; a wrong one is fixed with `/workflow:workflow-do @<계획서> <정정 지시>`.
 - Completion criteria still `[ ]` with `(확인: 사용자)`: a person judges them with `/workflow:workflow-do @<계획서>` in an interactive session.
 - Remaining work (작업상태, progress), commits made during the run, uncommitted changes, the usecase result if any
-- How to resume after a stop: `/workflow:workflow-auto @<계획서>` once the cause is fixed
+- How to resume after a stop: `/workflow:workflow-auto @<계획서>` once the cause is fixed. If `계획서: 없음`, give `/workflow:workflow-auto <원래 입력>` instead, together with the questions the step printed (`<로그>/step-<N>.txt`), so the user can add the answers to the requirement.
 - **Last line**: if stopped, the `` 다음: `<커맨드>` `` line of the step where it stopped (the last such line in `<로그>/step-<N>.txt` of the last step), written as is. If done as a roadmap task (`종료: 완료 (로드맵 업무 — 다음: <커맨드>)`), write that `/workflow:workflow-roadmap …` command as `` 다음: `<커맨드>` `` (put a `/clear` suggestion in the body above it). If otherwise done, or that step had no `다음:` line, do not write this line.

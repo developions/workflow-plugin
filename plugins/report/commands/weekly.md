@@ -25,11 +25,12 @@ $ARGUMENTS
    - Date: empty → today; `지난주` → today minus 7 days; `YYYY-MM-DD` as is; `YYMMDD` → `20YY-MM-DD`. Anything else: tell the user the accepted forms and end.
    - Look up today with the Bash tool (`date '+%Y-%m-%d'`) or PowerShell (`Get-Date -Format 'yyyy-MM-dd'`); do not guess it.
    - The week is Monday to Sunday containing that date. Compute the seven dates with a command, not by hand (e.g. `node -e` with the local date, or PowerShell `Get-Date`).
-2. **Check Node.js.** Run `node --version`. If it is missing or below 18, tell the user that the report plugin needs Node.js 18 or later (https://nodejs.org) and end. (Even when every weekday has a daily file, the weekend still needs the extractor.)
+2. **Check Node.js.** Run `node --version`. If it is missing or below 18, tell the user that the report plugin needs Node.js 18 or later (https://nodejs.org) and end. (Skip this check if all seven days have a daily file.)
 3. **Collect each day**, in date order:
    - **Monday–Friday**: if `~/.claude/reports/daily/<YYMMDD>.md` exists, read it (source `일일 파일`). Otherwise run the extractor for that date (source `새로 추출`). Do not create daily files here.
-   - **Saturday·Sunday**: run the extractor; include the day only if `projects` is not empty.
+   - **Saturday·Sunday**: the same, a daily file first. If there is none, run the extractor and include the day only if `projects` is not empty.
    - Extractor: `node "${CLAUDE_PLUGIN_ROOT}/scripts/extract.mjs" --date <YYYY-MM-DD> > "<scratchpad>/report-<YYYY-MM-DD>.json"` (scratchpad or a temp folder, never a repository). If `${CLAUDE_PLUGIN_ROOT}` is unexpanded, use the plugin directory that contains this document. The JSON shape is in step 3 of `${CLAUDE_PLUGIN_ROOT}/commands/daily.md`; Read that file once if you have not.
+   - **Clean up**: Delete the extracted JSON (`<scratchpad>/report-<YYYY-MM-DD>.json`, exactly the files this run created) once the report is written, and also when the run ends without writing one. It holds the week's prompts and answers, so do not leave it behind.
    - Exit code 1 or 2 from the extractor: show its stderr (`report extract: …`) and end without writing.
    - A day with `projects` empty and no daily file is `기록 없음`. Session logs are deleted after `cleanupPeriodDays` (30 days by default), so past weeks may have no records.
 4. **Nothing at all.** If every day is `기록 없음`, do not create a file; say so (mention the retention period if the week is more than 30 days ago) and end.

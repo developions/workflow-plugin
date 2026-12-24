@@ -139,6 +139,36 @@ bash "$pm" "$tmp/crlf.md" --done 1.1 --log 항목 '1.1 완료 — crlf' --time "
 [ "$(grep -c $'\r$' "$tmp/crlf.md")" = "$(wc -l < "$tmp/crlf.md" | tr -d ' ')" ] && ok "CRLF 줄 끝 유지 (붙인 행 포함)" || bad "CRLF 줄 끝이 바뀜"
 grep -U -F "| $T2 | 항목 | 1.1 완료 — crlf |" "$tmp/crlf.md" | od -An -c | grep -q '\\r' && ok "CRLF 파일의 이력 행" || bad "CRLF 파일의 이력 행"
 
+# 진행 표시 맞추기가 실패하면 체크·이력도 남기지 않는다 (부른 쪽이 Edit로 다시 해도 이력이 겹치지 않게)
+mkdir "$tmp/s"; cp "$root/plugins/workflow/scripts/plan-mark.sh" "$root/plugins/workflow/scripts/replace-file.sh" "$tmp/s/"
+printf '#!/usr/bin/env bash\necho "실행 오류: 임시 파일을 만들 수 없다"; exit 1\n' > "$tmp/s/plan-progress.sh"
+plan > "$f"; cp "$f" "$tmp/before.md"
+out=$(bash "$tmp/s/plan-mark.sh" "$f" --done 1.1 --log 항목 x); st=$?
+[ $st = 1 ] && cmp -s "$f" "$tmp/before.md" && ok "진행 표시 실패면 파일 그대로" || bad "진행 표시 실패인데 바뀜 ($st)"
+[[ "$out" == *"실행 오류"*"고치지 않았다"* && "$out" != *"→"* ]] && ok "진행 표시 실패: 바꿨다고 출력하지 않음" || bad "진행 표시 실패 출력 — $out"
+
+# 예전 이력 표(구분 열 없음)·모르는 열·내용 열 없음
+old() { printf '# x\n\n## 5. 작업 항목\n- [ ] 1.1 a\n\n## 8. 작업 이력\n%s\n' "$1"; }
+old $'| 일시 | 내용 |\n|---|---|\n| 2026 | 계획 |' > "$tmp/old.md"
+bash "$pm" "$tmp/old.md" --log 항목 '1.1 완료 a|b' --time "$T" > /dev/null
+has "$tmp/old.md" "| $T | 항목: 1.1 완료 a\\|b |" "2열 이력 표: 2열 행으로 붙임"
+old $'| 일시 | 구분 | 내용 | 담당 |\n|---|---|---|---|' > "$tmp/old.md"
+bash "$pm" "$tmp/old.md" --log 항목 y --time "$T" > /dev/null
+has "$tmp/old.md" "| $T | 항목 | y | - |" "모르는 열은 -"
+old $'| 날짜 | 메모 |\n|---|---|' > "$tmp/old.md"; cp "$tmp/old.md" "$tmp/before.md"
+out=$(bash "$pm" "$tmp/old.md" --log 항목 y); st=$?
+[ $st = 1 ] && cmp -s "$tmp/old.md" "$tmp/before.md" && ok "내용 열이 없으면 오류, 파일 그대로" || bad "내용 열 없음 — $st $out"
+
+# 바꿔 쓰기: 권한 유지, 심볼릭 링크는 링크로 두고 대상을 고침, 임시 파일을 남기지 않음 (Windows는 권한·링크가 달라 건너뜀)
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) ok "권한·링크 (건너뜀: Windows)" ;;
+  *) mkdir "$tmp/d"; plan > "$tmp/d/real.md"; chmod 640 "$tmp/d/real.md"; ln -s d/real.md "$tmp/link.md"
+     bash "$pm" "$tmp/link.md" --done 1.1 > /dev/null
+     [ -L "$tmp/link.md" ] && grep -qF -- "- [V] 1.1 하나" "$tmp/d/real.md" && ok "링크가 가리키는 파일을 고침" || bad "링크 처리"
+     case "$(ls -l "$tmp/d/real.md")" in -rw-r-----*) ok "권한 유지" ;; *) bad "권한 $(ls -l "$tmp/d/real.md")" ;; esac
+     [ "$(ls "$tmp/d" | wc -l | tr -d ' ')" = 1 ] && ok "임시 파일을 남기지 않음" || bad "임시 파일이 남음: $(ls "$tmp/d")" ;;
+esac
+
 # 시각을 주지 않으면 지금 시각
 plan > "$f"
 out=$(bash "$pm" "$f" --start 1.1)

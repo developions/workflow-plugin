@@ -86,12 +86,33 @@ writeSession('p-main', 's-main', work, [
   { type: 'custom-title', customTitle: '"둘째 제목"', sessionId: 's-main' },
 ], { raw: ['{"type":"user", 깨진 줄'] });
 
+const secrets = ['DB_PASSWORD=s3cretA', '{"password": "s3cretB", "n": 1}', '{\\"api_key\\":\\"s3cretC\\"}', 'client_secret: s3cretD',
+  'AWS_SECRET_ACCESS_KEY=s3cretE', 'Authorization: Bearer s3cretFFFF.x', 'postgres://app:s3cretG@db/x', '비밀번호: s3cretH',
+  'gho_s3cretI', 'glpat-s3cretJ', 'eyJs3cretK00.eyJs3cretK11.sig', 'token: Bearer s3cretL12345'];
+const plain = 'max_tokens: 100, basic authentication 추가, https://example.com:8080/a 확인, token 갱신, bearer authentication 설명';
+writeSession('p-sec', 's-sec', path.join(tmp, 'sec'), [user(secrets.join('\n')), user(plain),
+  user('긴 줄 ' + 'a-'.repeat(200000))]);
 writeSession('p-temp', 's-temp', 'C:\\Users\\x\\AppData\\Local\\Temp\\a', [user('임시 폴더 요청')]);
 writeSession('p-fix', 's-fix', 'C:\\work\\app-fixtures-s1', [user('fixtures 요청')]);
 writeSession('p-wf', 's-wf', 'C:\\intellij\\wf-sample', [user('사용자 패턴 요청')]);
 writeSession('p-sdk', 's-sdk', 'C:\\work\\qms-server', [user('sdk 요청', { entrypoint: 'sdk-cli' })]);
 const yesterday = new Date('2026-12-13T00:00:00Z');
 writeSession('p-old', 's-old', 'C:\\work\\old', [user('수정 시각이 전날인 파일의 요청')], { mtime: yesterday });
+// 자정(15:00Z)을 넘긴 요청. 다음 날 답은 요청한 날에 붙고, 도구·파일은 다음 날 것이다.
+writeSession('p-late', 's-late', path.join(tmp, 'late'), [
+  user('밤 요청', { timestamp: '2026-12-14T14:58:00.000Z' }),
+  asst([{ type: 'text', text: '자정 전 중간 답' }], { timestamp: '2026-12-14T14:59:00.000Z' }),
+  asst([{ type: 'tool_use', name: 'Edit', input: { file_path: '/w/late.js' } }], { timestamp: '2026-12-14T15:01:00.000Z' }),
+  user([{ type: 'tool_result', tool_use_id: 'x', content: 'ok' }], { timestamp: '2026-12-14T15:01:30.000Z' }),
+  asst([{ type: 'text', text: '자정 뒤 최종 답' }], { timestamp: '2026-12-14T15:02:00.000Z' }),
+  user('<task-notification>알림</task-notification>', { timestamp: '2026-12-14T15:03:00.000Z' }),
+  asst([{ type: 'text', text: '알림에 대한 답' }], { timestamp: '2026-12-14T15:04:00.000Z' }),
+  user('다음 날 요청', { timestamp: '2026-12-15T01:00:00.000Z' }),
+  asst([{ type: 'text', text: '다음 날 답' }], { timestamp: '2026-12-15T01:01:00.000Z' }),
+]);
+// 내용 없는 명령만 한 세션
+writeSession('p-clear', 's-clear', path.join(tmp, 'clear-only'), [
+  user('<command-message>clear</command-message>\n<command-name>/clear</command-name>\n<command-args></command-args>')]);
 // fork한 세션처럼 앞 기록(u-dup)을 같은 uuid로 복사한 파일
 writeSession('p-main', 's-fork', work, [user('복사될 요청', { uuid: 'u-dup' }), user('fork 요청', { uuid: 'u-fork' })]);
 fs.mkdirSync(path.join(projects, 'p-main', 's-main', 'subagents'), { recursive: true });
@@ -120,13 +141,23 @@ check('tool_result 제외', !allPrompts.some((t) => t.includes('도구 결과'))
 check('local-command-stdout 제외', !allPrompts.some((t) => t.includes('명령 출력')));
 check('Request interrupted 제외', !allPrompts.some((t) => t.includes('Request interrupted')));
 check('/clear 제외', !allPrompts.includes('/clear'));
+check('/clear만 한 세션은 세지 않음', !out.projects.some((p) => p.cwd === path.join(tmp, 'clear-only')));
 check('명령 요청 변환', texts.includes('/workflow:workflow-do @a.md'), JSON.stringify(texts));
 check('system-reminder 지움', texts.includes('본문  끝'), JSON.stringify(texts));
 const cutText = texts.find((t) => t.startsWith('aaaa'));
 check('301자 → 299자 + …', cutText !== undefined && Array.from(cutText).length === 300 && cutText.endsWith('😀…'), cutText);
 check('민감정보 가리기', texts.includes('배열 요청 password=<민감정보> 그리고 <민감정보>'), JSON.stringify(texts));
+const sec = (out.projects.find((p) => p.cwd === path.join(tmp, 'sec')) || { sessions: [{ prompts: [] }] }).sessions[0].prompts.map((x) => x.text);
+check('민감정보: 앞말·JSON·Bearer·접속 문자열·토큰', sec.length === 3 && !sec[0].includes('s3cret') && sec[0].includes('postgres://app:<민감정보>@db/x'), sec[0]);
+check('민감정보 아닌 글은 그대로', sec[1] === plain, sec[1]);
 const lastAnswered = ms.prompts.find((p) => p.text.startsWith('배열 요청')) || {};
 check('결과는 마지막 assistant 텍스트', lastAnswered.result === '마지막 답', JSON.stringify(lastAnswered));
+const lateOf = (o) => ((o.projects.find((p) => p.cwd === path.join(tmp, 'late')) || { sessions: [] }).sessions[0]) || { prompts: [], files: [] };
+const late = lateOf(out);
+check('자정을 넘긴 답은 요청한 날에', late.prompts.length === 1 && late.prompts[0].result === '자정 뒤 최종 답', JSON.stringify(late));
+check('자정 뒤 도구·파일·시각은 요청한 날에 넣지 않음', late.files.length === 0 && late.last === '23:59', JSON.stringify(late));
+const next = lateOf(runDay({ date: '2026-12-15' }).json || { projects: [] });
+check('다음 날은 다음 날 요청·파일만', next.prompts.length === 1 && next.prompts[0].result === '다음 날 답' && next.files[0] === '/w/late.js', JSON.stringify(next));
 check('고친 파일 중복 제거', JSON.stringify(ms.files) === JSON.stringify(['/w/a.js', '/w/b.js']), JSON.stringify(ms.files));
 check('도구 호출 수', ms.tools.Edit === 2 && ms.tools.Write === 1 && ms.tools.Bash === 1 && ms.tools.mcp__x === 1, JSON.stringify(ms.tools));
 check('custom-title 마지막 값', ms.title === '둘째 제목', ms.title);
@@ -243,23 +274,60 @@ if (gitOk) {
   writeSession('p-noemail', 's-noemail', noEmail, [user('email 없는 저장소 요청')]);
   writeSession('p-gone', 's-gone', path.join(tmp, 'deleted-dir'), [user('없는 폴더 요청')]);
 
+  // 심볼릭 링크로 연 저장소도 원 저장소와 한 프로젝트여야 한다 (macOS의 /var, Windows의 짧은 이름과 같은 경우)
+  const linked = path.join(tmp, 'repo-link');
+  let hasLink = true;
+  try { fs.symlinkSync(repo, linked, 'dir'); } catch { hasLink = false; }
+  if (hasLink) writeSession('p-link', 's-link', linked, [user('링크로 연 저장소 요청')]);
+  // 그날 뒤에 고친 계획서: 하나는 그날 커밋이 있고, 하나는 커밋한 적이 없다
+  const status = (s, p) => `# 뒤에 고친 계획\n\n| 작업상태 | ${s} |\n| 전체진행률 | ${p} |\n\n- [ ] 1.1 항목\n`;
+  const laterFile = path.join(planDir, '110000_later.md');
+  const commitPlan = (s, p, date) => {
+    fs.writeFileSync(laterFile, status(s, p));
+    g(repo, ['add', laterFile]);
+    g(repo, ['commit', '-q', '-m', `계획서 ${p}`, '--', laterFile], { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date, GIT_AUTHOR_EMAIL: 'other@example.com' });
+  };
+  commitPlan('진행', '50% (1/2)', '2026-12-14T20:00:00+09:00');
+  commitPlan('완료', '100% (2/2)', '2026-12-15T10:00:00+09:00');
+  const unknownFile = path.join(planDir, '120000_unknown.md');
+  fs.writeFileSync(unknownFile, status('완료', '100% (2/2)'));
+  writeSession('p-repo', 's-plans', repo, [user('계획서 요청'),
+    asst([{ type: 'tool_use', name: 'Edit', input: { file_path: laterFile } }, { type: 'tool_use', name: 'Edit', input: { file_path: unknownFile } }])]);
+  // 같은 이름의 복제 저장소. 같은 커밋은 한 번만 나와야 한다
+  const clone = path.join(tmp, 'other', 'repo');
+  fs.mkdirSync(path.dirname(clone));
+  g(tmp, ['clone', '-q', repo, clone]);
+  g(clone, ['config', 'user.email', 'me@example.com']);
+  g(clone, ['config', 'user.name', 'me']);
+  commitAt(clone, '복제본에만 있는 커밋', '2026-12-14T15:00:00+09:00');
+  writeSession('p-zclone', 's-clone', clone, [user('복제본 요청')]);
+  const thatDay = new Date('2026-12-14T09:00:00Z');
+  fs.utimesSync(planFile, thatDay, thatDay);
+
   const x = runDay();
   check('git 시험 실행 종료 코드 0', x.code === 0, x.stderr);
   const ps = (x.json && x.json.projects) || [];
-  const rp = ps.find((p) => p.repo && path.basename(p.repo) === 'repo') || {};
+  const rp = ps.find((p) => p.repo && p.sessions.some((s) => s.id === 's-repo')) || {};
+  const both = ps.filter((p) => p.repo_name === 'repo').flatMap((p) => p.commits);
+  check('복제 저장소의 같은 커밋은 한 번만', both.length === 4 && new Set(both.map((c) => c.subject)).size === 4 && both.every((c) => !('full' in c)), JSON.stringify(both));
   const subjects = (rp.commits || []).map((c) => c.subject);
   check('그날 본인 커밋 3건 (stash 제외)', JSON.stringify(subjects) === JSON.stringify(['오늘 첫 커밋', '오늘 둘째 커밋', '리베이스 커밋']), JSON.stringify(rp.commits));
   check('커밋 시각은 현지 HH:MM', rp.commits && rp.commits[0] && rp.commits[0].time === '09:00' && rp.commits[2].time === '13:00', JSON.stringify(rp.commits));
   check('다른 author·전날·머지 커밋 없음', !subjects.some((s) => /다른 사람|전날|머지/.test(s)));
-  check('worktree 세션을 원 저장소와 한 프로젝트로', rp.repo_name === 'repo' && rp.sessions && rp.sessions.length === 2
-    && rp.worktrees.length === 2 && ps.filter((p) => p.repo_name === 'repo-wt').length === 0, JSON.stringify(rp.worktrees));
+  check('worktree 세션을 원 저장소와 한 프로젝트로', rp.repo_name === 'repo' && rp.sessions && rp.sessions.length === (hasLink ? 4 : 3)
+    && rp.worktrees.length === (hasLink ? 3 : 2) && ps.filter((p) => p.repo_name === 'repo-wt').length === 0, JSON.stringify(rp.worktrees));
   const gone = ps.find((p) => p.cwd === path.join(tmp, 'deleted-dir'));
   check('없는 폴더 → repo: null', gone && gone.repo === null && gone.commits.length === 0);
   const ne = ps.find((p) => p.repo && path.basename(p.repo) === 'noemail');
   check('user.email 없음 → commits_note', ne && ne.commits_note === 'user.email 없음' && ne.commits.length === 0, JSON.stringify(ne));
   const plans = rp.plans || [];
-  const pl = plans[0] || {};
-  check('작업계획서 상태·진행률', plans.length === 1 && pl.title === '시험 계획' && pl.status === '진행' && pl.progress === '33% (1/3)', JSON.stringify(plans));
+  const planBy = (n) => plans.find((p) => p.path.endsWith(n)) || {};
+  const pl = planBy('100000_x.md');
+  const lp = planBy('110000_later.md');
+  check('뒤에 고친 계획서는 그날까지의 커밋에서', lp.status === '진행' && lp.progress === '50% (1/2)' && lp.as_of === '2026-12-14T20:00:00+09:00', JSON.stringify(lp));
+  const up = planBy('120000_unknown.md');
+  check('그날 상태를 모르면 null', up.title === '뒤에 고친 계획' && up.status === null && up.progress === null && up.open.length === 0 && up.as_of === null, JSON.stringify(up));
+  check('작업계획서 상태·진행률', plans.length === 3 && pl.as_of === 'file' && pl.title === '시험 계획' && pl.status === '진행' && pl.progress === '33% (1/3)', JSON.stringify(plans));
   check('작업계획서 미완료 항목', pl.open && pl.open.length === 3 && pl.open[0] === '- [~] 1.2 진행 중 항목'
     && Array.from(pl.open[2]).length === 120 && pl.open[2].endsWith('…'), JSON.stringify(pl.open));
   check('_results.md·없는 계획서 제외', !plans.some((p) => /results|gone/.test(p.path)));
