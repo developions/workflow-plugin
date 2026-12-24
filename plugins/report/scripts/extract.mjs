@@ -280,7 +280,8 @@ function repoOf(cwd) {
     // --path-format=absolute는 git 2.31부터라 쓰지 않고, 상대 경로면 cwd 기준으로 바꾼다.
     const out = git(['-C', cwd, 'rev-parse', '--git-common-dir']).trim();
     if (!out) return null;
-    const common = path.resolve(cwd, out);
+    // worktree에서는 실제 경로가, 원 저장소에서는 cwd 기준 경로가 나온다. 심볼릭 링크(macOS /var)·짧은 이름(Windows RUNNER~1)이 있어도 같아지게 맞춘다.
+    const common = fs.realpathSync.native(path.resolve(cwd, out));
     return path.basename(common) === '.git' ? path.dirname(common) : common;
   } catch {
     return null;

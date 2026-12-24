@@ -274,6 +274,11 @@ if (gitOk) {
   writeSession('p-noemail', 's-noemail', noEmail, [user('email 없는 저장소 요청')]);
   writeSession('p-gone', 's-gone', path.join(tmp, 'deleted-dir'), [user('없는 폴더 요청')]);
 
+  // 심볼릭 링크로 연 저장소도 원 저장소와 한 프로젝트여야 한다 (macOS의 /var, Windows의 짧은 이름과 같은 경우)
+  const linked = path.join(tmp, 'repo-link');
+  let hasLink = true;
+  try { fs.symlinkSync(repo, linked, 'dir'); } catch { hasLink = false; }
+  if (hasLink) writeSession('p-link', 's-link', linked, [user('링크로 연 저장소 요청')]);
   // 그날 뒤에 고친 계획서: 하나는 그날 커밋이 있고, 하나는 커밋한 적이 없다
   const status = (s, p) => `# 뒤에 고친 계획\n\n| 작업상태 | ${s} |\n| 전체진행률 | ${p} |\n\n- [ ] 1.1 항목\n`;
   const laterFile = path.join(planDir, '110000_later.md');
@@ -309,8 +314,8 @@ if (gitOk) {
   check('그날 본인 커밋 3건 (stash 제외)', JSON.stringify(subjects) === JSON.stringify(['오늘 첫 커밋', '오늘 둘째 커밋', '리베이스 커밋']), JSON.stringify(rp.commits));
   check('커밋 시각은 현지 HH:MM', rp.commits && rp.commits[0] && rp.commits[0].time === '09:00' && rp.commits[2].time === '13:00', JSON.stringify(rp.commits));
   check('다른 author·전날·머지 커밋 없음', !subjects.some((s) => /다른 사람|전날|머지/.test(s)));
-  check('worktree 세션을 원 저장소와 한 프로젝트로', rp.repo_name === 'repo' && rp.sessions && rp.sessions.length === 3
-    && rp.worktrees.length === 2 && ps.filter((p) => p.repo_name === 'repo-wt').length === 0, JSON.stringify(rp.worktrees));
+  check('worktree 세션을 원 저장소와 한 프로젝트로', rp.repo_name === 'repo' && rp.sessions && rp.sessions.length === (hasLink ? 4 : 3)
+    && rp.worktrees.length === (hasLink ? 3 : 2) && ps.filter((p) => p.repo_name === 'repo-wt').length === 0, JSON.stringify(rp.worktrees));
   const gone = ps.find((p) => p.cwd === path.join(tmp, 'deleted-dir'));
   check('없는 폴더 → repo: null', gone && gone.repo === null && gone.commits.length === 0);
   const ne = ps.find((p) => p.repo && path.basename(p.repo) === 'noemail');

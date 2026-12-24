@@ -130,6 +130,9 @@ with_timeout() {
   "$timer" -k 5 "$limit" "$@" 0<&0 3>&- &
   child=$!
   wait "$child"; rc=$?
+  # timeout은 자기 PID를 번호로 하는 프로세스 그룹에서 돈다. 부모만 끝나고 남은 자손을 그룹으로 끝낸다
+  # (KILL을 그룹 전체에 보내는지는 timeout 구현마다 다르다. 남은 것이 없으면 아무 일도 하지 않는다)
+  case $rc in 124|137) kill -KILL -- "-$child" 2>/dev/null ;; esac
   child=""
   if [ "$rc" -eq 137 ] && [ $((SECONDS - t0)) -ge "$limit" ]; then rc=124; fi
   return "$rc"

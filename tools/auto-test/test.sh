@@ -83,7 +83,8 @@ run() {
   ( cd "$repo" && PATH="$bin:$PATH" TMPDIR="$tmp/logs" bash "$drv" "$@" ) > "$log" 2>&1
   code=$?
   sum=$(sed -n 's/^요약: //p' "$log" | tail -n 1)
-  [ -n "$sum" ] || sum="$tmp/none"
+  # 요약 없이 끝났으면 드라이버 출력을 보인다 (CI의 annotation으로 원인을 알 수 있게)
+  [ -n "$sum" ] || { sum="$tmp/none"; echo "요약 없음($name, 종료 코드 $code): $(tail -n 4 "$log" | tr '\n' ' ')"; }
 }
 calls() { cat "$FAKE_DIR/count" 2> /dev/null || echo 0; }
 mkdir -p "$tmp/logs"

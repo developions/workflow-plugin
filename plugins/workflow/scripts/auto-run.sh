@@ -119,8 +119,9 @@ repo=$(basename "$top")
 stamp=$(date '+%y%m%d_%H%M%S')
 logdir="${TMPDIR:-/tmp}/workflow-auto/$repo-$stamp"
 n=2; while [ -e "$logdir" ]; do logdir="${TMPDIR:-/tmp}/workflow-auto/$repo-$stamp-$n"; n=$((n+1)); done
-# umask를 바꾸면 자식 claude가 만드는 소스 파일의 권한까지 바뀌므로 폴더 권한만 좁힌다
-mkdir -p "${logdir%/*}" && mkdir -m 700 "$logdir" || { drop_lock; echo "실행 오류: 로그 디렉토리를 만들지 못했다: $logdir" >&2; exit 1; }
+# umask를 바꾸면 자식 claude가 만드는 소스 파일의 권한까지 바뀌므로 하위 셸에서만 바꾼다
+# (mkdir -m은 권한을 지정할 수 없는 파일 시스템(Windows Git Bash 등)에서 폴더를 만들고도 실패로 끝날 수 있어 쓰지 않는다)
+mkdir -p "${logdir%/*}" && ( umask 077; mkdir "$logdir" ) || { drop_lock; echo "실행 오류: 로그 디렉토리를 만들지 못했다: $logdir" >&2; exit 1; }
 rows="$logdir/rows.txt"; : > "$rows"
 started=$(date '+%Y-%m-%d %H:%M:%S')
 echo "로그: $(showpath "$logdir")"
