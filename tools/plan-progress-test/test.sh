@@ -187,5 +187,24 @@ out=$(bash "$pp" --rules "$tmp/README.md"); rc=$?
 [ "$rc" = 0 ] && [[ "$out" == "규칙 블록 넣음 ("*"줄)" ]] && ok "--rules: 로드맵 README는 넣은 결과만 출력 (종료 0)" || bad "--rules 로드맵 출력·종료 코드 — $rc $out"
 [ "$(rules_of "$tmp/README.md")" = "$road_rules" ] && ok "--rules: 로드맵 README에 roadmap-template 블록이 그대로 들어감" || bad "--rules: 로드맵 블록이 템플릿과 다름"
 
+# 실제 로드맵 템플릿(`## 5. 작업 이력`이 있음)도 로드맵으로 본다
+cp "$tpldir/roadmap-template.md" "$tmp/road.md"
+out=$(bash "$pp" "$tmp/road.md"); rc=$?
+[ "$rc" = 0 ] && [[ "$out" == "확인 대상 아님: 로드맵 README"* ]] && ok "로드맵 README를 작업계획서로 보지 않음" || bad "로드맵 판별 — $rc $out"
+# 본문·코드 블록에 예로 든 표시 줄은 두고 상단의 것만 바꾼다
+printf '# 로드맵\n\n<!-- 규칙 블록 -->\n\n## 1. 요구사항\n<!-- 규칙 블록 -->\n```\n<!-- 규칙 블록 -->\n```\n\n## 2. 업무 목록\n\n## 5. 작업 이력\n' > "$tmp/ex.md"
+out=$(bash "$pp" --rules "$tmp/ex.md")
+[[ "$out" == "규칙 블록 넣음 ("*"줄)" ]] && ok "--rules: \`## 5.\`가 있는 로드맵도 넣은 결과만 출력" || bad "--rules 로드맵(5절) — $out"
+[ "$(grep -c '^<!-- 규칙 블록 -->' "$tmp/ex.md")" = 2 ] && [ "$(rules_of "$tmp/ex.md")" = "$road_rules" ] && ok "--rules: 본문의 예시 줄은 그대로" || bad "--rules: 본문 예시가 바뀜"
+cp "$tmp/ex.md" "$tmp/ex2.md"; bash "$pp" --rules "$tmp/ex2.md" > /dev/null; rc=$?
+[ "$rc" = 0 ] && cmp -s "$tmp/ex.md" "$tmp/ex2.md" && ok "--rules: 본문 예시만 남았으면 고치지 않음" || bad "--rules: 두 번째 실행이 본문을 바꿈 ($rc)"
+# 쓰지 못하면 파일 그대로, 종료 1 (루트는 권한을 무시하므로 건너뜀)
+if [ "$(id -u)" = 0 ] || [ "$(uname -s | cut -c1-5)" = MINGW ]; then ok "쓰기 실패 (건너뜀)"
+else
+  plan > "$tmp/ro.md"; cp "$tmp/ro.md" "$tmp/ro.bak"; chmod 444 "$tmp/ro.md"
+  out=$(bash "$pp" --fix "$tmp/ro.md"); rc=$?
+  [ "$rc" = 1 ] && cmp -s "$tmp/ro.md" "$tmp/ro.bak" && ok "쓰기 실패: 종료 1, 파일 그대로" || bad "쓰기 실패 — $rc $out"
+fi
+
 echo "통과 $pass, 실패 $fail"
 [ "$fail" = 0 ]

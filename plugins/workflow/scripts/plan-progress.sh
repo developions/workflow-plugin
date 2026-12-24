@@ -24,6 +24,7 @@
 #            1 = 실행 오류(경로 없음, 파일 없음, `--fix`에서 계획서 쓰기 실패). 이때만 커맨드가 직접 센다.
 
 export LC_ALL=C
+. "$(dirname "$0")/replace-file.sh" || { echo "실행 오류: replace-file.sh를 읽을 수 없다"; exit 1; }
 
 fix=0
 rules=0
@@ -46,12 +47,14 @@ fi
 
 # `--rules`: `<!-- 규칙 블록 -->` 줄을 템플릿의 규칙 블록(첫 `>` 줄 묶음)으로 바꾼다.
 #   규칙 블록은 템플릿과 글자 하나 다르지 않으므로 모델이 생성하지 않고 이 스크립트가 넣는다. 표시 줄이 없으면 아무것도 하지 않는다.
+#   첫 번호 절(`## 1.`) 앞의 첫 표시 줄만 바꾼다. 요구사항 원문이나 코드 블록에 예로 든 같은 줄은 그대로 둔다.
 #   템플릿: 로드맵 README(`## 2. 업무 목록`이 있음)는 roadmap-template.md, 그 밖은 plan-template.md.
 #   표시 줄이 CRLF면 넣는 줄도 CRLF로 쓴다. 로드맵 README는 진행 표시를 확인하지 않고 넣은 결과만 출력한다.
 inserted=0
+roadmap=0; grep -q '^## 2\. 업무 목록' "$file" && roadmap=1
 if [ "$rules" = 1 ] && grep -q '^<!-- 규칙 블록 -->'$'\r''\?$' "$file"; then
   tpl="$(dirname "$0")/../templates/plan-template.md"
-  grep -q '^## 2\. 업무 목록' "$file" && tpl="$(dirname "$0")/../templates/roadmap-template.md"
+  [ "$roadmap" = 1 ] && tpl="$(dirname "$0")/../templates/roadmap-template.md"
   [ -f "$tpl" ] || { echo "실행 오류: 템플릿이 없다: $tpl"; exit 1; }
   rtmp=$(mktemp) || { echo "실행 오류: 임시 파일을 만들 수 없다"; exit 1; }
   n=$(PR_TPL="$tpl" PR_FILE="$file" PR_OUT="$rtmp" awk -v BINMODE=3 '
@@ -63,14 +66,19 @@ if [ "$rules" = 1 ] && grep -q '^<!-- 규칙 블록 -->'$'\r''\?$' "$file"; then
       }
       out = ENVIRON["PR_OUT"]
       while ((getline l < ENVIRON["PR_FILE"]) > 0) {
-        if (l ~ /^<!-- 규칙 블록 -->\r?$/) {
+        if (l ~ /^[ \t]*```/) fence = !fence
+        if (!fence && l ~ /^## [0-9]+\./) body = 1
+        if (!done && !body && !fence && l ~ /^<!-- 규칙 블록 -->\r?$/) {
+          done = 1
           cr = (l ~ /\r$/) ? "\r" : ""
           for (i = 1; i <= nb; i++) printf "%s%s\n", blk[i], cr > out
         } else printf "%s\n", l > out
       }
-      print nb
+      print (done ? nb : "none")
     }')
-  if [ "${n:-0}" -gt 0 ] && cat "$rtmp" > "$file"; then
+  if [ "$n" = none ]; then
+    rm -f "$rtmp"   # 본문에 예로 든 줄뿐이다
+  elif [ "${n:-0}" -gt 0 ] && replace_file "$rtmp" "$file"; then
     rm -f "$rtmp"; echo "규칙 블록 넣음 (${n}줄)"; inserted=1
   else
     rm -f "$rtmp"; echo "실행 오류: 규칙 블록을 넣지 못했다: $file"; exit 1
@@ -79,6 +87,10 @@ fi
 
 if grep -q '^## 3\. Usecase' "$file"; then
   kind=usecase
+elif [ "$roadmap" = 1 ]; then
+  # 로드맵 README도 `## 5.`(작업 이력)이 있으므로 작업계획서보다 먼저 가린다
+  [ "$inserted" = 1 ] || echo "확인 대상 아님: 로드맵 README에는 체크 항목이 없다: $file"
+  exit 0
 elif grep -q '^## 5\. ' "$file"; then
   kind=plan
 else
@@ -226,7 +238,7 @@ st=$?
 if [ -n "$tmp" ]; then
   if [ "$st" = 0 ] && [ -s "$tmp" ]; then
     # 쓰기에 실패하면 고쳤다는 출력을 내지 않고 실행 오류로 끝낸다. (커맨드가 직접 센다)
-    if ! cat "$tmp" > "$file"; then
+    if ! replace_file "$tmp" "$file"; then
       rm -f "$tmp"
       echo "실행 오류: 계획서를 쓸 수 없다: $file"
       exit 1

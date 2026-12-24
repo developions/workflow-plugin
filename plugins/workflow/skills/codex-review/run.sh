@@ -12,7 +12,7 @@
 #            WORKFLOW_CODEX_MODEL(없으면 gpt-6.2-astra이고, 계정에서 못 쓰면 Codex 기본 모델로 한 번 다시 한다.
 #              값을 지정하면 그 모델로 고정하고 다른 모델로 바꿔 다시 하지 않는다. 빈 값이면 Codex 설정의 기본 모델),
 #            WORKFLOW_CODEX_EFFORT(기본 high), WORKFLOW_CODEX_TIMEOUT(초, 기본 480)
-#            WORKFLOW_CODEX_TIMER(시험용. builtin이면 timeout 명령이 있어도 bash 타이머를 쓴다. tools/codex-test가 쓴다)
+#            WORKFLOW_CODEX_TIMER(시험용. builtin이면 bash 타이머, timeout이면 timeout 명령을 쓴다. tools/codex-test가 쓴다)
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -46,51 +46,92 @@ out="$work/findings.json"
 log="$work/codex.log"
 prompt="$work/prompt.md"
 
+# 로그에는 읽은 파일 내용이 섞이므로, 성공해서 결과를 넘길 때만 빼고 어떻게 끝나도 임시 폴더를 지운다.
+# 신호를 받으면 codex부터 끝낸다. (bash는 앞에서 도는 명령이 끝나야 trap을 돌리므로 codex는 뒤에서 돌리고 wait로 기다린다)
+child=""
+exec 3>&1   # 신호는 codex 출력을 로그로 돌린 함수 안에서 받으므로, 결과 줄을 낼 원래 표준 출력을 따로 둔다
+on_signal() {
+  trap '' INT TERM HUP
+  if [ -n "$child" ]; then stop_tree "$child" 3; fi
+  echo "FAIL 0 중단됨 ($1)" >&3
+  exit 1
+}
+trap 'rm -rf "$work"' EXIT
+trap 'on_signal INT' INT
+trap 'on_signal TERM' TERM
+trap 'on_signal HUP' HUP
+
 tpl=$(cat "$here/prompts/plan-review.md")
 tpl=${tpl//'{{REPO}}'/$(native "$repo")}
 tpl=${tpl//'{{PLAN}}'/$plan}
 tpl=${tpl//'{{PLUGIN}}'/$(native "$plugin")}
 printf '%s\n' "$tpl" > "$prompt"
 
-# 시간 제한: timeout(GNU coreutils, Linux·Git Bash) → gtimeout(Homebrew coreutils) → 둘 다 없으면(macOS 기본) bash 타이머.
+# 시간 제한: pgrep이 있으면(Linux·macOS) 자손까지 끝낼 수 있는 bash 타이머를 쓴다. timeout은 TERM에 부모만 끝나면 자손을 남긴다.
+# pgrep이 없으면(Git Bash) timeout → gtimeout → bash 타이머.
 if [ "${WORKFLOW_CODEX_TIMER:-}" = builtin ]; then timer=builtin
+elif [ "${WORKFLOW_CODEX_TIMER:-}" != timeout ] && command -v pgrep >/dev/null 2>&1; then timer=builtin
 elif command -v timeout >/dev/null 2>&1; then timer=timeout
 elif command -v gtimeout >/dev/null 2>&1; then timer=gtimeout
 else timer=builtin
 fi
 
-# 자식 프로세스까지 신호를 보낸다. (npm으로 설치한 codex는 node가 실제 실행 파일을 띄운다)
-# 자식을 먼저 보낸다. 부모가 먼저 끝나면 자식의 부모가 바뀌어 -P로 찾지 못한다.
-kill_tree() {
-  if command -v pkill >/dev/null 2>&1; then pkill "-$1" -P "$2" 2>/dev/null; fi
-  kill "-$1" "$2" 2>/dev/null
+# 프로세스와 그 자손의 PID. (npm으로 설치한 codex는 node가 실제 실행 파일을 띄운다. pgrep이 없으면 그 프로세스만)
+tree_of() {
+  local c
+  for c in $(pgrep -P "$1" 2>/dev/null); do tree_of "$c"; done
+  echo "$1"
+}
+# stop_tree <PID> <초>: 자손까지 TERM을 보내고, <초>가 지나도 남은 것은 KILL로 끝낸다.
+# 부모가 먼저 끝나면 자손을 찾을 수 없으므로 목록은 TERM 전에 만든다.
+stop_tree() {
+  local pids p i=0 left
+  pids=$(tree_of "$1")
+  for p in $pids; do kill -TERM "$p" 2>/dev/null; done
+  while :; do
+    left=""
+    for p in $pids; do kill -0 "$p" 2>/dev/null && left="$left $p"; done
+    [ -n "$left" ] || return 0
+    [ "$i" -ge "$2" ] && break
+    sleep 1; i=$((i + 1))
+  done
+  for p in $left; do kill -KILL "$p" 2>/dev/null; done
 }
 
-# timeout 명령 대신 쓰는 타이머: $limit초가 지나면 TERM을 보내고, 5초 뒤에도 살아 있으면 KILL을 보낸 뒤 124로 끝낸다. (timeout과 같은 값)
-# 감시는 1초마다 확인하므로 명령이 먼저 끝나면 곧 스스로 끝나고 남는 프로세스가 없다.
+# bash 타이머: $limit초가 지나면 stop_tree로 끝내고 124로 끝낸다. (timeout과 같은 값)
 # 백그라운드 명령의 표준 입력은 /dev/null이 되므로 `0<&0`으로 받은 입력(프롬프트)을 그대로 넘긴다.
 with_limit() {
-  local flag="$work/timed-out" pid w rc
+  local flag="$work/timed-out" w rc
   rm -f "$flag"
-  "$@" 0<&0 &
-  pid=$!
+  "$@" 0<&0 3>&- &
+  child=$!
   (
     i=0
-    while kill -0 "$pid" 2>/dev/null; do
+    while kill -0 "$child" 2>/dev/null; do
       if [ "$i" -ge "$limit" ]; then
         : > "$flag"
-        kill_tree TERM "$pid"
-        for j in 1 2 3 4 5; do kill -0 "$pid" 2>/dev/null || exit 0; sleep 1; done
-        kill_tree KILL "$pid"
+        stop_tree "$child" 5
         exit 0
       fi
       sleep 1; i=$((i + 1))
     done
-  ) &
+  ) 3>&- &
   w=$!
-  wait "$pid"; rc=$?
+  wait "$child"; rc=$?
+  [ -e "$flag" ] || kill "$w" 2>/dev/null   # 시간 안에 끝났으면 감시도 바로 끝낸다. (끝내는 중이면 남은 자손까지 끝낼 때까지 기다린다)
   wait "$w" 2>/dev/null
+  child=""
   if [ -e "$flag" ]; then rm -f "$flag"; return 124; fi
+  return "$rc"
+}
+# timeout·gtimeout: TERM 뒤 5초가 지나도 끝나지 않으면 KILL. 그때의 종료 코드 137도 시간 초과(124)로 본다.
+with_timeout() {
+  local rc t0=$SECONDS
+  "$timer" -k 5 "$limit" "$@" 0<&0 3>&- &
+  child=$!
+  wait "$child"; rc=$?
+  child=""
+  if [ "$rc" -eq 137 ] && [ $((SECONDS - t0)) -ge "$limit" ]; then rc=124; fi
   return "$rc"
 }
 
@@ -103,7 +144,7 @@ run_codex() {
   if [ "$timer" = builtin ]; then
     with_limit "${cmd[@]}" < "$prompt" >> "$log" 2>&1
   else
-    "$timer" "$limit" "${cmd[@]}" < "$prompt" >> "$log" 2>&1
+    with_timeout "${cmd[@]}" < "$prompt" >> "$log" 2>&1
   fi
 }
 
@@ -145,14 +186,74 @@ reason_of() {
 
 if [ $rc -eq 124 ]; then fail 12 "시간 초과(${limit}초)"; fi
 if [ $rc -ne 0 ]; then fail 1 "$(reason_of)"; fi
-if [ ! -s "$out" ] || ! grep -q '"findings"' "$out"; then fail 13 "응답 형식 오류(빈 출력 또는 findings 없음)"; fi
 
-n=$(grep -o '"location"' "$out" | wc -l | tr -d ' ')
+# 결과가 끝까지 온전한 JSON이고 findings가 지적 객체(필수 문자열 필드 5개)의 배열인지 확인하고 지적 수를 센다.
+# (잘린 응답을 `지적 0건`으로 읽지 않게 한다. jq·node가 없을 수 있어 awk로 읽는다)
+count_findings() {
+  LC_ALL=C awk '
+    function cur() { return substr(s, p, 1) }
+    function ws() { while (cur() ~ /[ \t\r\n]/) p++ }
+    function str(   c, b) {
+      if (cur() != "\"") return 0
+      b = ++p
+      while (p <= n) {
+        c = cur()
+        if (c == "\\") { p += 2; continue }
+        if (c == "\"") { sv = substr(s, b, p - b); p++; return 1 }
+        p++
+      }
+      return 0
+    }
+    function val(   c) {
+      c = cur()
+      if (c == "\"") return str()
+      if (c == "{") return obj("")
+      if (c == "[") return arr("")
+      if (!match(substr(s, p, 40), /^(true|false|null|-?[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?)/)) return 0
+      p += RLENGTH; return 1
+    }
+    function arr(ctx,   c) {
+      p++; ws()
+      if (cur() == "]") { p++; return 1 }
+      while (1) {
+        ws()
+        if (ctx == "findings") { if (cur() != "{" || !obj("item")) return 0; cnt++ }
+        else if (!val()) return 0
+        ws(); c = cur(); p++
+        if (c == "]") return 1
+        if (c != ",") return 0
+      }
+    }
+    function obj(ctx,   k, c, need) {
+      need = (ctx == "item") ? " location problem evidence severity action " : " "
+      p++; ws()
+      if (cur() == "}") { p++; return ctx != "item" }
+      while (1) {
+        ws(); if (!str()) return 0
+        k = sv; ws(); if (cur() != ":") return 0
+        p++; ws(); c = cur()
+        if (ctx == "top" && k == "findings") { if (c != "[" || !arr("findings")) return 0; found = 1 }
+        else { if (!val()) return 0; if (c == "\"") sub(" " k " ", " ", need) }
+        ws(); c = cur(); p++
+        if (c == "}") return need == " "
+        if (c != ",") return 0
+      }
+    }
+    { s = s $0 "\n" }
+    END {
+      n = length(s); p = 1; cnt = 0; ws()
+      if (cur() != "{" || !obj("top") || !found) exit 1
+      ws(); if (p <= n) exit 1
+      print cnt
+    }' "$1"
+}
+n=$(count_findings "$out" 2>/dev/null) || fail 13 "응답 형식 오류(빈 출력, 잘린 JSON 또는 findings 형식이 다름)"
 # 실제로 쓴 제공자·모델은 Codex 출력 머리(`--------` 두 줄 사이)의 `provider:`·`model:` 줄에서 읽는다.
 # (다시 실행했으면 마지막 머리. 머리 밖의 프롬프트·파일 내용은 보지 않는다)
 head_val() { awk -v k="$1:" '/^--------$/{h=!h; next} h && $1==k {v=$2} END{print v}' "$log"; }
 used_model=$(head_val model)
 used_provider=$(head_val provider)
 rm -f "$log" "$prompt"
+trap - EXIT
 echo "OK $(native "$out") $n $sec ${used_provider:-unknown}/${used_model:-unknown}"
 exit 0
