@@ -6,7 +6,9 @@ set -u
 root=$(cd "$(dirname "$0")/../.." && pwd)
 drv="$root/plugins/workflow/scripts/auto-run.sh"
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/auto-test.XXXXXX")
-trap 'rm -rf "$tmp"' EXIT
+# 갓 띄운 자식을 바로 죽이면 자식이 이 trap을 물려받아 실행해 시험 폴더를 지울 수 있다. 자기 PID일 때만 지운다 (bash 3.2에는 BASHPID가 없다)
+cleanup() { [ "$(exec sh -c 'echo $PPID')" = "$$" ] && rm -rf "$tmp"; }
+trap cleanup EXIT
 
 pass=0; fail=0
 ok()  { pass=$((pass+1)); echo "PASS $1"; }
@@ -302,14 +304,14 @@ run lockdead "/workflow:workflow-do @ai-work/plans/p.md"
 eq "$code" 0 "잠금: 죽은 PID면 이어받음"
 gone "$lockf" "잠금: 끝나면 잠금 없음"
 # PID가 재사용돼 다른 프로세스가 쓰고 있으면 죽은 잠금으로 본다 (/proc/<PID>/cmdline이 있을 때만)
-sleep 60 > /dev/null 2>&1 & other=$!
-if [ -r "/proc/$other/cmdline" ]; then
+if [ -r "/proc/$$/cmdline" ]; then
+  sleep 60 > /dev/null 2>&1 & other=$!
   echo "$other" > "$lockf"
   out 2 "끝"
   run lockreuse "/workflow:workflow-do @ai-work/plans/p.md"
   eq "$code" 0 "잠금: 재사용된 PID면 이어받음"
+  kill "$other" 2> /dev/null; wait "$other" 2> /dev/null
 else ok "잠금: 재사용된 PID (건너뜀: /proc 없음)"; fi
-kill "$other" 2> /dev/null; wait "$other" 2> /dev/null
 
 # 13-1. 같은 죽은 잠금을 여러 실행이 동시에 봐도 하나만 시작함
 scen lockrace

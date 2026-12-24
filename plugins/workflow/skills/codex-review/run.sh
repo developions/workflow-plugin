@@ -56,7 +56,10 @@ on_signal() {
   echo "FAIL 0 중단됨 ($1)" >&3
   exit 1
 }
-trap 'rm -rf "$work"' EXIT
+# 갓 띄운 뒤 작업(감시 셸 등)이 바로 신호로 끝나면 그 자식도 이 EXIT trap을 물려받아 실행할 수 있다. 자식이 지우지 않게 자기 PID를 확인한다
+# ($$는 자식에서도 부모 PID이고 bash 3.2에는 BASHPID가 없어, 하위 sh의 PPID로 지금 셸의 PID를 얻는다)
+cleanup() { [ "$(exec sh -c 'echo $PPID')" = "$$" ] && rm -rf "$work"; }
+trap cleanup EXIT
 trap 'on_signal INT' INT
 trap 'on_signal TERM' TERM
 trap 'on_signal HUP' HUP
