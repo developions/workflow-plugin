@@ -122,17 +122,25 @@ sec=$(( $(date +%s) - start ))
 
 # 실패: 사유 한 줄만 출력하고 임시 폴더(로그 포함)를 지운다.
 fail() { echo "FAIL $sec $2"; rm -rf "$work"; exit "$1"; }
-# Codex 오류를 짧은 사유로 줄인다. (안내 문구·URL은 뺀다)
+# Codex 오류를 정해진 사유로 바꾼다. 로그에는 Codex가 읽은 파일 내용이 섞이고 그 줄도 `ERROR`로 시작할 수 있으므로,
+# 로그의 문장은 그대로 내지 않는다. (사유는 계획서와 커밋에 남는다) `ERROR:` 줄은 분류에만 쓴다.
 reason_of() {
-  if grep -qi "usage limit" "$log"; then
+  local errs kind=""
+  errs=$(LC_ALL=C grep -a '^ERROR: ' "$log")
+  has_err() { printf '%s\n' "$errs" | LC_ALL=C grep -qiE "$1"; }
+  if has_err "usage limit"; then
     local when
-    when=$(grep -m1 -oiE "try again at [^.]*" "$log")
+    when=$(printf '%s\n' "$errs" | LC_ALL=C grep -i "usage limit" | LC_ALL=C grep -oiE "try again at ([A-Z][a-z]{2} [0-9]{1,2}(st|nd|rd|th)?, [0-9]{4} )?[0-9]{1,2}:[0-9]{2} ?[AP]M" | head -n 1)
     echo "사용량 한도${when:+ (다시 가능: ${when#*again at })}"
     return
   fi
-  local line
-  line=$(grep -m1 -E "^ERROR" "$log" | sed -E 's#https?://[^ )]*##g; s/^ERROR:? *//' | cut -c1-150)
-  echo "codex 실행 실패(종료 코드 $rc${line:+: $line})"
+  if has_err "401|unauthorized|not logged in|log in again|authentication"; then kind="인증 실패"
+  elif has_err "model.*(not supported|not found|does not exist)|unknown model"; then kind="모델을 쓸 수 없음"
+  elif has_err "429|rate limit|too many requests"; then kind="요청 한도"
+  elif has_err "stream disconnected|connection|network|dns|timed out"; then kind="연결 오류"
+  elif has_err "(^|[^0-9])5[0-9][0-9]([^0-9]|$)|server error|overloaded"; then kind="서버 오류"
+  fi
+  echo "codex 실행 실패(종료 코드 $rc${kind:+: $kind})"
 }
 
 if [ $rc -eq 124 ]; then fail 12 "시간 초과(${limit}초)"; fi

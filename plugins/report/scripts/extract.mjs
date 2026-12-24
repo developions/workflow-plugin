@@ -107,11 +107,15 @@ function cut(s, max) {
   return cps.length > max ? cps.slice(0, max - 1).join('') + '…' : s;
 }
 
-const SECRET_KV = /\b(password|passwd|pwd|secret|token|api[_-]?key)(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s,;]+)/gi;
-const SECRET_TOKEN = /\b(?:sk-[A-Za-z0-9_-]{4,}|ghp_[A-Za-z0-9]{4,}|github_pat_[A-Za-z0-9_]{4,}|xox[bp]-[A-Za-z0-9-]{4,}|AKIA[0-9A-Z]{16})/g;
+// 이름에 앞말이 붙은 것(DB_PASSWORD, client_secret)과 따옴표로 감싼 이름(JSON)도 가린다. 앞말 길이를 묶어 긴 줄에서 느려지지 않게 한다.
+const SECRET_KV = /((?:^|[^A-Za-z0-9])[A-Za-z0-9_.-]{0,40}(?:password|passwd|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|token|(?:api|access|private)[_-]?key|비밀번호|패스워드)\\?["']?)(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s,;]+)/gi;
+const SECRET_AUTH = /\b(Authorization\\?["']?\s*[=:]\s*\\?["']?(?:Bearer|Basic|Token)\s+|Bearer\s+(?=[A-Za-z._~+/=-]*[0-9]))[A-Za-z0-9._~+/=-]{8,}/gi;
+const SECRET_URL = /(\b[a-z][a-z0-9+.-]{0,20}:\/\/[^\s:@/]{0,100}:)[^\s@/]{1,200}@/gi;
+const SECRET_TOKEN = /\b(?:sk-[A-Za-z0-9_-]{4,}|gh[pousr]_[A-Za-z0-9]{4,}|github_pat_[A-Za-z0-9_]{4,}|glpat-[A-Za-z0-9_-]{4,}|xox[abeprs]-[A-Za-z0-9-]{4,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*)?)/g;
 
 function redact(s) {
-  return s.replace(SECRET_KV, '$1$2<민감정보>').replace(SECRET_TOKEN, '<민감정보>');
+  return s.replace(SECRET_AUTH, '$1<민감정보>').replace(SECRET_URL, '$1<민감정보>@')
+    .replace(SECRET_KV, '$1$2<민감정보>').replace(SECRET_TOKEN, '<민감정보>');
 }
 
 const joinText = (c) => c.filter((x) => x && x.type === 'text' && typeof x.text === 'string').map((x) => x.text).join('\n');

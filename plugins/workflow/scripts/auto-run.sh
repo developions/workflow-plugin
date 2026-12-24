@@ -6,25 +6,28 @@
 #   첫 프롬프트: `/workflow:workflow-plan …`(새 작업) 또는 `/workflow:workflow-status @<계획서>`(재개) 등 체인 커맨드
 #   --budget      누적 비용(USD)이 이 값 이상이면 다음 단계를 시작하지 않는다. 기본 100
 #   --max-steps   실행할 단계 수 한도. 기본 12
-#   --fix-rounds  usecase-do → do(코드 쪽 실패 수정) 전환을 허용하는 횟수. 기본 2
+#   --fix-rounds  usecase-do → do(코드 쪽 실패 수정) 전환을 허용하는 횟수. 기본 2 (수정 지시가 붙은 do만 센다)
 #   --plugin-dir  자식 세션에 이 플러그인 디렉토리를 넘기고, 설치본 `workflow@workflow-tools`는 끈다
 #
 # 단계마다: claude -p --permission-mode acceptEdits --allowedTools "…" --disallowedTools AskUserQuestion --append-system-prompt "WORKFLOW_AUTO=recommend …"
 #   --output-format stream-json --verbose <프롬프트>  (env WORKFLOW_AUTO=recommend, WORKFLOW_NOTIFY=off, MSYS_NO_PATHCONV=1)
 #   커맨드는 시스템 프롬프트의 `WORKFLOW_AUTO=recommend` 줄을 보고 질문을 추천안으로 정한다. (references/auto-mode.md)
-# 결과 줄(`"type":"result"`)에서 읽는 것: 결과 글의 마지막 `다음: `/workflow:…`` 줄, `자동 진행 멈춤: <사유>` 줄,
+# 결과 줄(`"type":"result"`)에서 읽는 것: 결과 글의 마지막 줄(빈 줄 제외)인 `다음: `/workflow:…``, `자동 진행 멈춤: <사유>` 줄,
 #   `total_cost_usd`, `is_error`. (jq·node 없이 grep/sed/awk로 읽는다)
 #
 # 멈춤 조건 (종료 코드 3, summary.txt에 사유):
-#   결과 줄 없음·is_error / `자동 진행 멈춤:` 줄 / 다음 줄이 없는데 계획서 작업상태가 `완료`가 아님(계획서 경로를 모름 포함)
-#   / 체인 밖 커맨드 / 직전과 같은 프롬프트 / usecase-do → do 전환이 --fix-rounds 초과 / --max-steps 도달 / 누적 비용 ≥ --budget
-#   다음 줄이 없고 계획서(지금까지 프롬프트에 나온 마지막 `@ai-work/plans/…`)가 `완료`면 완료(0).
+#   결과 줄 없음·is_error / 단계 최대 시간 초과(앞선 결과 줄이 있어도) / `자동 진행 멈춤:` 줄 / 다음 줄이 마지막 줄이 아님
+#   / 다음 줄이 없는데 계획서 작업상태가 `완료`가 아님(계획서 경로를 모름 포함) / 다음 단계가 다른 계획서를 가리킴
+#   / 체인 밖 커맨드 / 직전과 같은 프롬프트 / usecase-do → do 전환이 --fix-rounds 초과 / --max-steps 도달
+#   / 누적 비용 ≥ --budget / 단계 비용을 읽지 못함(한도를 지킬 수 없음)
+#   다음 줄이 없고 계획서(처음 나온 `@ai-work/plans/…`. workflow-plan의 입력에 든 것은 참고 문서라 빼고, usecase 계획서면 그 원본)가 `완료`면 완료(0).
 # 환경 변수: WORKFLOW_AUTO_WAIT_S(결과 줄 뒤 출력 없이 세션이 끝나기를 기다리는 초, 기본 60. 넘으면 끝내고 마지막 결과 줄을 쓴다.
 #           결과 줄 뒤에도 출력이 이어지면 백그라운드 agent를 기다려 다음 턴이 이어지는 것이므로 다시 센다)
 #           WORKFLOW_AUTO_STEP_MAX_S(단계 최대 초, 기본 7200)
 #           WORKFLOW_AUTO_POLL_S(세션이 끝났는지 보는 간격 초, 기본 1. 시험에서 줄인다)
 # 로그: ${TMPDIR:-/tmp}/workflow-auto/<저장소 이름>-<YYMMDD_HHMMSS>/ (step-N.jsonl·step-N.err·step-N.txt, summary.txt)
 #   저장소 안에 두면 각 커맨드가 미커밋 변경으로 잡으므로 밖에 둔다. 첫 출력 줄이 `로그: <경로>`다.
+#   도구 인자(테스트 계정 값 등)가 그대로 남으므로 폴더는 본인만 읽을 수 있게(700) 만든다.
 # 잠금: $(git rev-parse --absolute-git-dir)/workflow-auto.lock (PID). 살아 있는 PID면 실행하지 않고, 죽은 PID면 이어받는다.
 # INT·TERM·HUP: 자식 claude(와 하위 프로세스)를 끝내고 진행 중이던 단계를 요약에 남긴 뒤 잠금을 지우고 끝낸다.
 # 종료 코드: 0 완료 / 3 멈춤 / 1 실행 오류(claude 없음, git 저장소 밖, 이미 실행 중, 신호) / 2 인자 오류
@@ -98,21 +101,31 @@ if ! take_lock; then
     exit 1
   fi
   echo "죽은 잠금을 이어받는다 (PID ${old:-없음})"
-  rm -f "$lock"
-  take_lock || { echo "실행 오류: 잠금을 잡지 못했다 (동시에 시작한 다른 실행): $lock" >&2; exit 1; }
+  # 이어받기는 한 번에 하나만 한다. 같은 죽은 잠금을 본 다른 실행이 먼저 만든 새 잠금을 지우지 않도록, 표시를 잡은 뒤 PID를 다시 읽는다
+  taking="$lock.taking"
+  [ -n "$(find "$taking" -prune -mmin +1 2> /dev/null)" ] && rmdir "$taking" 2> /dev/null
+  got=0
+  if mkdir "$taking" 2> /dev/null; then
+    if [ "$(tr -dc '0-9' < "$lock" 2> /dev/null)" = "$old" ]; then rm -f "$lock"; take_lock && got=1; fi
+    rmdir "$taking"
+  fi
+  [ "$got" = 1 ] || { echo "실행 오류: 잠금을 잡지 못했다 (동시에 시작한 다른 실행): $lock" >&2; exit 1; }
 fi
+# 자기 잠금만 지운다
+drop_lock() { [ "$(cat "$lock" 2> /dev/null)" = "$$" ] && rm -f "$lock"; }
 
 # 로그 디렉토리
 repo=$(basename "$top")
 stamp=$(date '+%y%m%d_%H%M%S')
 logdir="${TMPDIR:-/tmp}/workflow-auto/$repo-$stamp"
 n=2; while [ -e "$logdir" ]; do logdir="${TMPDIR:-/tmp}/workflow-auto/$repo-$stamp-$n"; n=$((n+1)); done
-mkdir -p "$logdir" || { rm -f "$lock"; echo "실행 오류: 로그 디렉토리를 만들지 못했다: $logdir" >&2; exit 1; }
+# umask를 바꾸면 자식 claude가 만드는 소스 파일의 권한까지 바뀌므로 폴더 권한만 좁힌다
+mkdir -p "${logdir%/*}" && mkdir -m 700 "$logdir" || { drop_lock; echo "실행 오류: 로그 디렉토리를 만들지 못했다: $logdir" >&2; exit 1; }
 rows="$logdir/rows.txt"; : > "$rows"
 started=$(date '+%Y-%m-%d %H:%M:%S')
 echo "로그: $(showpath "$logdir")"
 
-cost=0; step=0; plan=""; child=""; t0=$SECONDS
+cost=0; cost_unknown=0; step=0; plan=""; child=""; t0=$SECONDS
 
 # 프로세스 트리를 손자까지 끝낸다 (macOS·Linux. 자식부터 거슬러 올라온다)
 kill_tree() {
@@ -148,12 +161,13 @@ finish() {
     echo "|---|---|---|---|---|---|"
     cat "$rows"
     echo
-    echo "비용 합계: $(fmt2 "$cost")"
+    if [ "$cost_unknown" = 0 ]; then echo "비용 합계: $(fmt2 "$cost")"
+    else echo "비용 합계: $(fmt2 "$cost") 이상 (비용을 읽지 못한 단계 ${cost_unknown}개)"; fi
     echo "계획서: ${plan:-없음}"
     echo "종료: $2"
     echo "로그: $logdir"
   } > "$logdir/summary.txt"
-  rm -f "$lock"
+  drop_lock
   echo "종료: $2"
   echo "요약: $(showpath "$logdir/summary.txt")"
   exit "$1"
@@ -199,17 +213,21 @@ result_text() {
 plan_done() {
   # $1 계획서 경로. 작업상태가 `완료`면 0
   [ -n "$1" ] && [ -f "$1" ] || return 1
-  bash "$progress_sh" "$1" 2> /dev/null | grep -q '작업상태 완료$'
+  bash "$progress_sh" "$1" 2> /dev/null | LC_ALL=C grep -q '작업상태 완료$'
 }
 
 fmt2() { awk -v c="$1" 'BEGIN { printf "%.2f", c }'; }
 
-remember_plan() {
-  # 프롬프트의 마지막 `@ai-work/plans/…`를 계획서로 기억한다
-  local p=$1
-  case $p in *@ai-work/plans/*) ;; *) return 0 ;; esac
-  p=${p##*@ai-work/plans/}
-  plan="ai-work/plans/${p%% *}"
+plan_of() {
+  # $1 프롬프트가 가리키는 계획서 경로를 출력한다. 모르면 빈 출력
+  local p=$1 u
+  case $p in
+    /workflow:workflow-plan\ *) ;;   # 입력에 든 계획서는 참고 문서다. 만들 계획서는 다음 줄에 나온다
+    *@ai-work/plans/*) p=${p#*@ai-work/plans/}; echo "ai-work/plans/${p%% *}" ;;
+    *@ai-work/usecases/*)
+      p=${p#*@ai-work/usecases/}; u="ai-work/usecases/${p%% *}"
+      [ -f "$u" ] && LC_ALL=C sed -n 's/^| *원본 작업계획서 *| *`*\(ai-work\/plans\/[^`| ]*\).*/\1/p' "$u" | head -n 1 ;;
+  esac
 }
 
 add_row() {
@@ -234,7 +252,7 @@ plugin_keys() {
 prompt=$first; fixes=0
 while :; do
   step=$((step+1))
-  remember_plan "$prompt"
+  [ -n "$plan" ] || plan=$(plan_of "$prompt")
   cmd=${prompt%% *}
   base="$logdir/step-$step"
   echo "[$step] 시작: $prompt"
@@ -243,7 +261,7 @@ while :; do
     --append-system-prompt "$sysline" --output-format stream-json --verbose "$prompt" \
     > "$base.jsonl" 2> "$base.err" < /dev/null &
   child=$!
-  seen=0; why=""; size=0
+  seen=0; why=""; size=0; timed_out=0
   while kill -0 "$child" 2> /dev/null; do
     # 결과 줄 뒤에도 출력이 이어지면(백그라운드 agent를 기다리다 다음 턴이 이어지는 경우) 기다림을 다시 센다
     now=$(wc -c < "$base.jsonl" 2> /dev/null | tr -d ' ')
@@ -256,7 +274,7 @@ while :; do
     fi
     if [ $((SECONDS - t0)) -ge "$step_max_s" ]; then
       echo "[$step] 단계 최대 시간 ${step_max_s}초를 넘겨 세션을 끝낸다"
-      why="결과 없음 (단계 최대 시간 ${step_max_s}초 초과)"; kill_child; break
+      timed_out=1; why="결과 없음 (단계 최대 시간 ${step_max_s}초 초과)"; kill_child; break
     fi
     sleep "$poll_s"
   done
@@ -271,9 +289,9 @@ while :; do
     finish 3 "멈춤 — $why"
   fi
   c=$(sed -n 's/.*"total_cost_usd":\([0-9.eE+-]*\).*/\1/p' "$base.result")
-  [ -n "$c" ] || c=0
+  no_cost=0; [ -n "$c" ] || { c=0; no_cost=1; cost_unknown=$((cost_unknown+1)); }
   cost=$(awk -v a="$cost" -v b="$c" 'BEGIN { printf "%.6f", a + b }')
-  c2=$(fmt2 "$c")
+  c2=$(fmt2 "$c"); [ "$no_cost" = 0 ] || c2="-"
   sid=$(sed -n 's/.*"session_id":"\([^"]*\)".*/\1/p' "$base.result")
   sid=${sid:--}
   result_text "$base.result" | tr -d '\r' > "$base.txt"
@@ -282,11 +300,25 @@ while :; do
     add_row "오류 (is_error)"
     finish 3 "멈춤 — 단계 오류 (is_error, 단계 $step)"
   fi
-  stop=$(grep '^자동 진행 멈춤: ' "$base.txt" | tail -n 1)
-  next=$(grep '^다음: `/workflow:.*`[[:space:]]*$' "$base.txt" | tail -n 1 | sed 's/^다음: `//; s/`[[:space:]]*$//')
+  # LC_ALL=C: grep 3.6은 UTF-8 로캘에서 `.`이 퐀~힣(U+D400~U+D7A3. 하·한·해·화·확 등)과 맞지 않아 줄을 놓친다
+  stop=$(LC_ALL=C grep '^자동 진행 멈춤: ' "$base.txt" | tail -n 1)
+  next=$(LC_ALL=C awk 'NF { l = $0 } END { print l }' "$base.txt" | LC_ALL=C sed -n 's/^다음: `\(\/workflow:.*\)`[[:space:]]*$/\1/p')
+  # 다음 단계가 가리키는 계획서. 처음 나온 계획서를 끝까지 지킨다
+  next_plan=$(plan_of "$next")
+  [ -n "$plan" ] || plan=$next_plan
+  if [ "$timed_out" = 1 ]; then
+    # 앞선 결과 줄은 끝나지 않은 단계의 중간 결과다. 이어 가지 않는다
+    add_row "단계 최대 시간 ${step_max_s}초 초과"
+    finish 3 "멈춤 — 단계 최대 시간 ${step_max_s}초 초과 (단계 $step가 끝나지 않음)"
+  fi
   if [ -n "$stop" ]; then
     add_row "$stop"
     finish 3 "멈춤 — ${stop#자동 진행 멈춤: }"
+  fi
+  if [ -z "$next" ] && LC_ALL=C grep -q '^다음: `/workflow:' "$base.txt"; then
+    # 본문의 예시인지 마지막 줄 규칙을 어긴 것인지 알 수 없다. 실행하지도 완료로 보지도 않는다
+    add_row "다음 줄이 마지막 줄이 아님"
+    finish 3 "멈춤 — 다음 줄이 마지막 줄이 아님 (단계 $step 결과를 확인)"
   fi
   if [ -z "$next" ]; then
     plan_done "$plan" && { add_row "다음 줄 없음 (계획서 완료)"; finish 0 "완료"; }
@@ -295,18 +327,23 @@ while :; do
     finish 3 "멈춤 — 다음 줄 없음 (계획서 경로를 모름)"
   fi
   add_row "다음: $next"
-  echo "[$step] 끝 (${secs}초, \$$c2) → $next"
+  cost_note="\$$c2"; [ "$no_cost" = 0 ] || cost_note="비용 모름"
+  echo "[$step] 끝 (${secs}초, $cost_note) → $next"
 
   next_cmd=${next%% *}
   # 로드맵 업무 계획서는 끝나면 workflow-roadmap을 가리킨다. 계획서가 완료면 완료로 끝낸다
   [ "$next_cmd" = /workflow:workflow-roadmap ] && plan_done "$plan" && finish 0 "완료 (로드맵 업무 — 다음: $next)"
   chain_cmd "$next_cmd" || finish 3 "멈춤 — 체인 밖 커맨드: $next"
+  [ -n "$next_plan" ] && [ "$next_plan" != "$plan" ] && finish 3 "멈춤 — 다른 계획서를 가리킴 (진행 중: $plan, 다음: $next)"
   [ "$next" = "$prompt" ] && finish 3 "멈춤 — 진행 없음 (같은 프롬프트: $next)"
-  if [ "$cmd" = /workflow:workflow-usecase-do ] && [ "$next_cmd" = /workflow:workflow-do ]; then
+  # `workflow-do @<계획서> <수정 지시>`만 실패 수정이다. 지시가 없으면 남은 항목·기준을 하러 가는 정상 인계다
+  args=${next#* }
+  if [ "$cmd" = /workflow:workflow-usecase-do ] && [ "$next_cmd" = /workflow:workflow-do ] && [ "${args%% *}" != "$args" ]; then
     fixes=$((fixes+1))
     [ "$fixes" -gt "$fix_rounds" ] && finish 3 "멈춤 — 수정 ${fix_rounds}회 초과 (usecase 실패 수정 ${fixes}번째: $next)"
   fi
   [ "$step" -ge "$max_steps" ] && finish 3 "멈춤 — 단계 수 한도 ${max_steps} (다음: $next)"
+  [ "$cost_unknown" = 0 ] || finish 3 "멈춤 — 단계 비용을 읽지 못해 비용 한도를 지킬 수 없음 (단계 $step: $logdir/step-$step.result, 다음: $next)"
   awk -v a="$cost" -v b="$budget" 'BEGIN { exit !(a >= b) }' && finish 3 "멈춤 — 비용 한도 \$$budget (누적 \$$(fmt2 "$cost"), 다음: $next)"
 
   prompt=$next

@@ -5,20 +5,20 @@
   },
   "metadata": {
     "description": "프로젝트 코드 규칙 설치, 로드맵 작성, 작업계획서 생성/리뷰/구현 및 Playwright MCP 기반 usecase 계획·실행 워크플로우와 추천안 자동 진행, Windows 11 데스크톱 알림, Claude 세션 기록 기반 일일·주간 업무보고(report)",
-    "version": "1.29.0"
+    "version": "1.30.0"
   },
   "plugins": [
     {
       "name": "workflow",
       "source": "./plugins/workflow",
       "description": "workflow-init / workflow-roadmap / workflow-plan / workflow-plan-review / workflow-do / workflow-usecase-plan / workflow-usecase-do / workflow-status / workflow-auto 커맨드, db-design / api-design / ui-design / codex-review skill, usecase-runner · item-implementer agent, Windows 11 데스크톱 알림 hook 제공",
-      "version": "1.29.0"
+      "version": "1.30.0"
     },
     {
       "name": "report",
       "source": "./plugins/report",
       "description": "Claude Code 세션 기록(~/.claude/projects)과 그날 git 커밋으로 일일·주간 업무보고 작성. /report:daily, /report:weekly. ~/.claude/reports에 저장 (Node.js 18 이상 필요)",
-      "version": "1.2.0"
+      "version": "1.2.1"
     }
   ]
 }

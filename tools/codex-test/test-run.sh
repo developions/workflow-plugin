@@ -28,6 +28,7 @@ case "$FAKE_MODE" in
   empty)   : > "$out" ;;
   nofind)  echo '{"other":[]}' > "$out" ;;
   slow)    sleep 5 ;;
+  leak)    echo "ERROR user=hong phone=010-0000-0000"; echo "ERROR: 비밀 파일에서 읽은 줄 hunter2"; exit 1 ;;
   autherr) echo "ERROR: 401 Unauthorized" >&2; exit 1 ;;
   limit)   echo "ERROR: You've hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at Nov 27th, 2026 3:04 AM." >&2; exit 1 ;;
   model)   if [ -n "$model" ]; then echo "ERROR: The '$model' model is not supported when using Codex with a ChatGPT account." >&2; exit 1; fi
@@ -59,17 +60,22 @@ json=$(echo "$out" | awk '{print $2}')
 
 go empty;   check "빈 출력" 13 '^FAIL [0-9]+ 응답 형식 오류'; gone "빈 출력"
 go nofind;  check "findings 없음" 13 '^FAIL [0-9]+ 응답 형식 오류'
-go autherr; check "인증 실패" 1 '^FAIL [0-9]+ codex 실행 실패\(종료 코드 1: 401 Unauthorized\)$'; gone "인증 실패"
+go autherr; check "인증 실패" 1 '^FAIL [0-9]+ codex 실행 실패\(종료 코드 1: 인증 실패\)$'; gone "인증 실패"
+go leak;    check "읽은 파일의 ERROR 줄은 사유에 넣지 않음" 1 '^FAIL [0-9]+ codex 실행 실패\(종료 코드 1\)$'
 go limit;   check "사용량 한도 → 짧은 사유" 1 '^FAIL [0-9]+ 사용량 한도 \(다시 가능: Nov 27th, 2026 3:04 AM\)$'
 [[ "$out" != *http* ]] && ok "사유에 URL 없음" || bad "사유에 URL이 남음: $out"
 go slow WORKFLOW_CODEX_TIMEOUT=1; check "시간 초과" 12 '^FAIL [0-9]+ 시간 초과\(1초\)$'; gone "시간 초과"
 # timeout·gtimeout이 없을 때(macOS 기본) 쓰는 bash 타이머
 go ok WORKFLOW_CODEX_TIMER=builtin; check "bash 타이머: 성공 (프롬프트 전달)" 0 '^OK .+findings\.json 2 [0-9]+ openai/gpt-6\.2-astra$'
-go autherr WORKFLOW_CODEX_TIMER=builtin; check "bash 타이머: 실패 종료 코드 전달" 1 '^FAIL [0-9]+ codex 실행 실패\(종료 코드 1: 401 Unauthorized\)$'
+go autherr WORKFLOW_CODEX_TIMER=builtin; check "bash 타이머: 실패 종료 코드 전달" 1 '^FAIL [0-9]+ codex 실행 실패\(종료 코드 1: 인증 실패\)$'
 go slow WORKFLOW_CODEX_TIMEOUT=1 WORKFLOW_CODEX_TIMER=builtin; check "bash 타이머: 시간 초과" 12 '^FAIL [0-9]+ 시간 초과\(1초\)$'; gone "bash 타이머 시간 초과"
 sec=$(echo "$out" | awk '{print $2}')
 [ "${sec:-9}" -le 3 ] && ok "bash 타이머: 제한 시간에 끊음 (${sec}초)" || bad "bash 타이머: 늦게 끊음 (${sec}초, 가짜 codex는 5초)"
 
+go model WORKFLOW_CODEX_MODEL=x; check "모델 사용 불가 사유" 1 '모델을 쓸 수 없음'
+# 프롬프트가 가리키는 절 제목이 실제 커맨드 문서에 있는지
+h=$(sed -n 's/.*workflow-plan-review\.md`의 `\(## [^`]*\)` 절.*/\1/p' "$root/plugins/workflow/skills/codex-review/prompts/plan-review.md")
+[ -n "$h" ] && grep -qxF -- "$h" "$root/plugins/workflow/commands/workflow-plan-review.md" && ok "프롬프트의 절 제목이 있음 ($h)" || bad "프롬프트가 가리키는 절이 없음: $h"
 go model;   check "모델 사용 불가 → 기본 모델로 재실행" 0 '^OK .+ 0 [0-9]+ openai/fake-default$'
 go model WORKFLOW_CODEX_MODEL=pinned-model; check "고정 모델 사용 불가 → 다시 하지 않음" 1 '^FAIL [0-9]+ codex 실행 실패'; gone "고정 모델"
 go ok WORKFLOW_CODEX_MODEL=pinned-model; check "고정 모델 성공" 0 '^OK .+ openai/pinned-model$'

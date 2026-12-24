@@ -127,6 +127,26 @@ has "$FAKE_DIR/args-2" "/workflow:workflow-usecase-do @ai-work/usecases/u.md" "�
 lacks "$FAKE_DIR/args-2" "workflow-usecase-plan" "파싱: 본문 중간의 다음 줄 무시"
 has "$FAKE_DIR/args-3" "/workflow:workflow-do @ai-work/plans/p.md UC-02 잠금 해제 후 로그인 실패 — 해제 API 수정 \"즉시\"" "파싱: 한글 수정 지시와 \\\" 풀림"
 
+# 3-1. 마지막 줄이 아닌 다음 줄(예시·코드 블록)은 실행하지도 완료로 보지도 않음. 뒤 빈 줄·CR은 괜찮음
+scen notlast
+out 1 "PR 초안${NL}다음: \`/workflow:workflow-do @ai-work/plans/p.md\`${NL}${NL}끝났습니다."
+run notlast "/workflow:workflow-do @ai-work/plans/p.md 정리"
+eq "$code" 3 "마지막 줄 아님: 종료 코드 3"
+eq "$(calls)" 1 "마지막 줄 아님: 실행하지 않음"
+has "$sum" "다음 줄이 마지막 줄이 아님" "마지막 줄 아님: 사유"
+scen trailing
+out 1 "하나${NL}다음: \`/workflow:workflow-do @ai-work/plans/p.md\`  ${NL}${NL} "
+out 2 "끝"
+run trailing "/workflow:workflow-plan 요구"
+eq "$(calls)" 2 "뒤 빈 줄: 다음 줄로 이어짐"
+
+# 3-2. usecase 실패의 한글 수정 지시를 놓쳐 완료로 끝내지 않음 (퐀~힣 글자)
+scen hangul
+out 1 "실패${NL}다음: \`/workflow:workflow-do @ai-work/plans/p.md 하한해화확후힣 수정\`"
+run hangul --fix-rounds 0 "/workflow:workflow-usecase-do @ai-work/usecases/u.md"
+eq "$code" 3 "한글 지시: 완료로 끝내지 않음"
+has "$sum" "하한해화확후힣 수정" "한글 지시: 요약에 다음 커맨드"
+
 # 4. 멈춤 줄
 scen stopline
 out 1 "커밋 질문에서 멈춥니다.${NL}자동 진행 멈춤: 기본 브랜치 커밋 (main)${NL}다음: \`/workflow:workflow-do @ai-work/plans/q.md\`"
@@ -176,6 +196,38 @@ run fix0 --fix-rounds 0 "/workflow:workflow-usecase-do @ai-work/usecases/u.md"
 eq "$code" 3 "--fix-rounds 0: 종료 코드 3"
 eq "$(calls)" 1 "--fix-rounds 0: 첫 전환에서 멈춤"
 
+# 8-1. 수정 지시 없는 usecase-do → do 인계는 수정 횟수로 세지 않음
+scen handoff
+out 1 "UC 통과, 명령 기준이 남음${NL}다음: \`/workflow:workflow-do @ai-work/plans/p.md\`"
+out 2 "끝"
+run handoff --fix-rounds 0 "/workflow:workflow-usecase-do @ai-work/usecases/u.md"
+eq "$code" 0 "정상 인계: 수정 횟수에 안 셈"
+eq "$(calls)" 2 "정상 인계: 2단계 실행"
+
+# 8-2. 계획서: 첫 단계 뒤 멈춰도 요약에 남음, 다른 계획서로 넘어가면 멈춤, plan 입력의 계획서는 참고 문서, usecase의 원본
+scen planpath
+out 1 "만듦${NL}다음: \`/workflow:workflow-do @ai-work/plans/q.md\`"
+run planpath --max-steps 1 "/workflow:workflow-plan 요구"
+has "$sum" "계획서: ai-work/plans/q.md" "계획서: 첫 단계 뒤 멈춰도 요약에 남음"
+scen otherplan
+out 1 "끝${NL}다음: \`/workflow:workflow-do @ai-work/plans/q.md\`"
+run otherplan "/workflow:workflow-do @ai-work/plans/p.md"
+eq "$code" 3 "다른 계획서: 종료 코드 3"
+eq "$(calls)" 1 "다른 계획서: 실행하지 않음"
+has "$sum" "다른 계획서를 가리킴 (진행 중: ai-work/plans/p.md" "다른 계획서: 사유"
+scen refplan
+out 1 "만듦${NL}다음: \`/workflow:workflow-do @ai-work/plans/p.md\`"
+out 2 "끝"
+run refplan "/workflow:workflow-plan @ai-work/plans/q.md 를 참고해 확장"
+eq "$code" 0 "참고 계획서: plan 입력의 계획서는 진행 대상이 아님"
+mkdir -p "$repo/ai-work/usecases"
+printf '# u\n\n| 항목 | 내용 |\n|------|------|\n| 원본 작업계획서 | `ai-work/plans/q.md` |\n' > "$repo/ai-work/usecases/uq.md"
+scen ucplan
+out 1 "단계${NL}다음: \`/workflow:workflow-usecase-do @ai-work/usecases/uq.md\`"
+run ucplan "/workflow:workflow-do @ai-work/plans/p.md"
+eq "$code" 3 "usecase 원본: 다른 계획서의 usecase면 멈춤"
+rm -rf "$repo/ai-work/usecases"
+
 # 9. 단계 수
 scen steps
 for i in 1 2 3; do out $i "단계 $i${NL}다음: \`/workflow:workflow-do @ai-work/plans/q.md $i\`"; done
@@ -193,6 +245,15 @@ eq "$code" 3 "비용: 종료 코드 3"
 eq "$(calls)" 2 "비용: 2단계 뒤 멈춤"
 has "$sum" "비용 합계: 1.20" "비용: 합계 1.20"
 has "$sum" "비용 한도" "비용: 사유"
+
+# 10-1. 비용을 읽지 못하면 다음 단계를 시작하지 않음 (0달러로 세지 않음)
+scen nocost
+out 1 "하나${NL}다음: \`/workflow:workflow-do @ai-work/plans/q.md 1\`"
+sed 's/,"total_cost_usd":[0-9.]*//' "$FAKE_DIR/out-1" > "$FAKE_DIR/o" && mv "$FAKE_DIR/o" "$FAKE_DIR/out-1"
+run nocost "/workflow:workflow-do @ai-work/plans/q.md"
+eq "$code" 3 "비용 모름: 종료 코드 3"
+eq "$(calls)" 1 "비용 모름: 다음 단계 시작 안 함"
+has "$sum" "비용을 읽지 못해" "비용 모름: 사유"
 
 # 11. 넘긴 인자·env
 scen args
@@ -228,7 +289,7 @@ has "$FAKE_DIR/args-1" "/workflow:workflow-status @ai-work/plans/p.md" "재개: 
 # 13. 잠금
 scen lock
 out 1 "끝"
-bash -c 'sleep 60; :' auto-run.sh & live=$!
+bash -c 'sleep 60; :' auto-run.sh > /dev/null 2>&1 & live=$!
 echo "$live" > "$lockf"
 run locklive "/workflow:workflow-do @ai-work/plans/p.md"
 eq "$code" 1 "잠금: 살아 있는 PID면 1"
@@ -240,7 +301,7 @@ run lockdead "/workflow:workflow-do @ai-work/plans/p.md"
 eq "$code" 0 "잠금: 죽은 PID면 이어받음"
 gone "$lockf" "잠금: 끝나면 잠금 없음"
 # PID가 재사용돼 다른 프로세스가 쓰고 있으면 죽은 잠금으로 본다 (/proc/<PID>/cmdline이 있을 때만)
-sleep 60 & other=$!
+sleep 60 > /dev/null 2>&1 & other=$!
 if [ -r "/proc/$other/cmdline" ]; then
   echo "$other" > "$lockf"
   out 2 "끝"
@@ -248,6 +309,26 @@ if [ -r "/proc/$other/cmdline" ]; then
   eq "$code" 0 "잠금: 재사용된 PID면 이어받음"
 else ok "잠금: 재사용된 PID (건너뜀: /proc 없음)"; fi
 kill "$other" 2> /dev/null; wait "$other" 2> /dev/null
+
+# 13-1. 같은 죽은 잠금을 여러 실행이 동시에 봐도 하나만 시작함
+scen lockrace
+echo 3 > "$FAKE_DIR/pre-1"; out 1 "끝"
+echo 999999 > "$lockf"
+for i in 1 2 3 4 5; do
+  ( cd "$repo" && PATH="$bin:$PATH" TMPDIR="$tmp/logs" bash "$drv" "/workflow:workflow-do @ai-work/plans/p.md" > "$tmp/race-$i.log" 2>&1; echo $? > "$tmp/race-$i.code" ) &
+done
+wait
+eq "$(cat "$tmp"/race-*.code | grep -c '^0$')" 1 "잠금 경쟁: 하나만 실행"
+eq "$(calls)" 1 "잠금 경쟁: claude는 한 번만"
+gone "$lockf" "잠금 경쟁: 끝나면 잠금 없음"
+gone "$lockf.taking" "잠금 경쟁: 이어받기 표시 없음"
+
+# 13-2. 로그 폴더는 본인만 읽음 (Windows는 권한 비트가 없어 건너뜀)
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) ok "로그 권한 (건너뜀: Windows)" ;;
+  *) d=$(dirname "$(sed -n 's/^요약: //p' "$tmp"/race-*.log | head -n 1)")
+     case "$(ls -ld "$d")" in drwx------*) ok "로그 권한: 700" ;; *) bad "로그 권한: $(ls -ld "$d")" ;; esac ;;
+esac
 
 # 14. TERM → 자식 종료, 잠금 삭제
 scen term
@@ -284,6 +365,15 @@ WORKFLOW_AUTO_WAIT_S=2 run cont "/workflow:workflow-plan 요구"
 eq "$code" 0 "이어지는 세션: 마지막 결과로 계속해 완료"
 eq "$(calls)" 2 "이어지는 세션: 2단계 실행"
 lacks "$log" "끝나지 않아 세션을 끝낸다" "이어지는 세션: 끊지 않음"
+
+# 15-3. 결과 줄을 낸 뒤 단계 최대 시간을 넘기면 앞선 결과로 이어 가지 않음
+scen stepmax
+out 1 "중간${NL}다음: \`/workflow:workflow-do @ai-work/plans/p.md\`"
+res "마지막" > "$FAKE_DIR/more-1"; echo 20 > "$FAKE_DIR/beats-1"
+WORKFLOW_AUTO_STEP_MAX_S=2 run stepmax "/workflow:workflow-plan 요구"
+eq "$code" 3 "단계 최대 시간: 종료 코드 3"
+eq "$(calls)" 1 "단계 최대 시간: 다음 단계 시작 안 함"
+has "$sum" "멈춤 — 단계 최대 시간 2초 초과" "단계 최대 시간: 사유"
 
 # 15-1. HUP(세션·터미널 닫힘) → 자식 종료, 잠금 삭제, 진행 중 단계를 요약에 남김
 scen hup

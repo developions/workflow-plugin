@@ -86,6 +86,12 @@ writeSession('p-main', 's-main', work, [
   { type: 'custom-title', customTitle: '"둘째 제목"', sessionId: 's-main' },
 ], { raw: ['{"type":"user", 깨진 줄'] });
 
+const secrets = ['DB_PASSWORD=s3cretA', '{"password": "s3cretB", "n": 1}', '{\\"api_key\\":\\"s3cretC\\"}', 'client_secret: s3cretD',
+  'AWS_SECRET_ACCESS_KEY=s3cretE', 'Authorization: Bearer s3cretFFFF.x', 'postgres://app:s3cretG@db/x', '비밀번호: s3cretH',
+  'gho_s3cretI', 'glpat-s3cretJ', 'eyJs3cretK00.eyJs3cretK11.sig', 'token: Bearer s3cretL12345'];
+const plain = 'max_tokens: 100, basic authentication 추가, https://example.com:8080/a 확인, token 갱신, bearer authentication 설명';
+writeSession('p-sec', 's-sec', path.join(tmp, 'sec'), [user(secrets.join('\n')), user(plain),
+  user('긴 줄 ' + 'a-'.repeat(200000))]);
 writeSession('p-temp', 's-temp', 'C:\\Users\\x\\AppData\\Local\\Temp\\a', [user('임시 폴더 요청')]);
 writeSession('p-fix', 's-fix', 'C:\\work\\app-fixtures-s1', [user('fixtures 요청')]);
 writeSession('p-wf', 's-wf', 'C:\\intellij\\wf-sample', [user('사용자 패턴 요청')]);
@@ -125,6 +131,9 @@ check('system-reminder 지움', texts.includes('본문  끝'), JSON.stringify(te
 const cutText = texts.find((t) => t.startsWith('aaaa'));
 check('301자 → 299자 + …', cutText !== undefined && Array.from(cutText).length === 300 && cutText.endsWith('😀…'), cutText);
 check('민감정보 가리기', texts.includes('배열 요청 password=<민감정보> 그리고 <민감정보>'), JSON.stringify(texts));
+const sec = (out.projects.find((p) => p.cwd === path.join(tmp, 'sec')) || { sessions: [{ prompts: [] }] }).sessions[0].prompts.map((x) => x.text);
+check('민감정보: 앞말·JSON·Bearer·접속 문자열·토큰', sec.length === 3 && !sec[0].includes('s3cret') && sec[0].includes('postgres://app:<민감정보>@db/x'), sec[0]);
+check('민감정보 아닌 글은 그대로', sec[1] === plain, sec[1]);
 const lastAnswered = ms.prompts.find((p) => p.text.startsWith('배열 요청')) || {};
 check('결과는 마지막 assistant 텍스트', lastAnswered.result === '마지막 답', JSON.stringify(lastAnswered));
 check('고친 파일 중복 제거', JSON.stringify(ms.files) === JSON.stringify(['/w/a.js', '/w/b.js']), JSON.stringify(ms.files));
