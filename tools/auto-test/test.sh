@@ -416,7 +416,8 @@ has "$FAKE_DIR/args-1" "AskUserQuestion" "인자: AskUserQuestion 차단"
 scen relpath
 out 1 "끝"
 mkdir -p "$repo/sub"
-rel=$(cd "$repo/sub" && node -e 'console.log(require("path").relative(process.argv[1], process.argv[2]))' "$(pwd)" "$drv" 2> /dev/null)
+# pwd -P: macOS는 /var가 /private/var의 링크라, 링크 경로로 계산한 상대 경로는 맞지 않는다
+rel=$(cd "$repo/sub" && node -e 'console.log(require("path").relative(process.argv[1], process.argv[2]))' "$(pwd -P)" "$drv" 2> /dev/null)
 if [ -n "$rel" ]; then
   ( cd "$repo/sub" && PATH="$bin:$PATH" TMPDIR="$tmp/logs" bash "$rel" "/workflow:workflow-do @ai-work/plans/p.md" ) > "$tmp/rel.log" 2>&1
   eq "$?" 0 "상대 경로 실행: 완료 0"
