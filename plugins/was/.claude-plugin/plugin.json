@@ -1,0 +1,6 @@
+{
+  "name": "was",
+  "version": "1.0.0",
+  "description": "프로젝트별 로컬 WAS(Tomcat, Spring Boot, Node 등)를 등록·생성·빌드·배포·기동·중지하고 목록과 상태를 보여 주는 skill. /was:was. 등록 정보는 ~/was에 저장한다 (Linux·WSL 전용, Python 3.9 이상 필요)",
+  "keywords": ["was", "tomcat", "spring-boot", "local-server", "deploy", "worktree"]
+}

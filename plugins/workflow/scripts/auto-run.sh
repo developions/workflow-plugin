@@ -310,7 +310,7 @@ while :; do
   if [ "$timed_out" = 1 ]; then
     # 앞선 결과 줄은 끝나지 않은 단계의 중간 결과다. 이어 가지 않는다
     add_row "단계 최대 시간 ${step_max_s}초 초과"
-    finish 3 "멈춤 — 단계 최대 시간 ${step_max_s}초 초과 (단계 $step가 끝나지 않음)"
+    finish 3 "멈춤 — 단계 최대 시간 ${step_max_s}초 초과 (단계 ${step}가 끝나지 않음)"
   fi
   if [ -n "$stop" ]; then
     add_row "$stop"

@@ -82,6 +82,23 @@ codex login
 - **세션 기록 보존 기간**: Claude Code는 `cleanupPeriodDays`(기본 30일)가 지난 세션 기록을 지운다. 지난 날짜는 기록이 없을 수 있으므로 일일 보고를 그날그날 만들어 두면 주간 보고가 그 파일을 쓴다. 더 오래 남기려면 `~/.claude/settings.json`의 `cleanupPeriodDays`를 늘린다.
 - **세션 기록 형식**: 공식 문서가 없는 내부 형식이다. Claude Code가 형식을 바꾸면 추출 결과가 비거나 줄 수 있다. 그때는 `tools/report-test/test.mjs`의 가짜 기록을 새 형식으로 고치고 스크립트를 맞춘다.
 
+### was 플러그인 (로컬 WAS 관리)
+
+같은 marketplace에 있는 별도 플러그인이다. 프로젝트·브랜치별 로컬 서버(Tomcat, Spring Boot, Node 등)를 등록해 두고 빌드·배포·기동·중지한다. workflow와는 따로 설치하고 버전도 따로 올린다. (`plugins/was/.claude-plugin/plugin.json`과 `marketplace.json`의 `was` 항목)
+
+```
+/plugin install was@workflow-tools
+/was:was                 # 목록과 상태. "WAS 띄워", "이 브랜치로 배포해", "서버 로그 봐"처럼 말해도 된다
+```
+
+- **필요한 것**: Linux 또는 WSL, Python 3.9 이상(외부 패키지 없음). Windows의 Claude Code나 macOS에서는 안내를 내고 끝난다. `mise`는 있으면 쓰고 없어도 된다.
+- **처음 쓸 때**: 쓰던 Tomcat은 그대로 등록할 수 있다. 새로 만들려면 `~/was/tomcat/base/`에 프로젝트에 맞는 `apache-tomcat-<버전>.tar.gz`를 둔다. (`.sha512`를 함께 두면 검증한다)
+- **저장 위치**: `~/was` (등록 정보 `registry.json`, 로그, Tomcat 인스턴스). `WAS_ROOT`로 바꾼다. 사람마다 따로 가지며 플러그인을 업데이트하거나 지워도 남는다.
+- **프로젝트별 규칙**(빌드 명령, JVM 옵션, 배포할 때 바꿀 설정, worktree 위치)은 플러그인이 아니라 그 프로젝트의 `CLAUDE.md`에 적는다. skill이 거기서 찾아 쓴다. 비밀번호는 적지 않는다.
+- **usecase 실행과 함께 쓰기**: `workflow-usecase-do`가 서버를 띄우는 명령(`environment.yaml`의 `start`)과는 연결되어 있지 않다. was로 먼저 띄워 두면 health 확인을 통과해 그 서버를 쓴다.
+- **개인 skill로 쓰던 경우**: `~/.claude/skills/was`가 있으면 같은 skill이 두 개 보인다. 플러그인을 설치한 뒤 그 폴더를 지운다. `~/was`는 그대로 이어 쓴다.
+- `was.py`를 고치면 `bash tools/was-test/test.sh`로 확인한다. (임시 폴더와 가짜 Tomcat·JDK를 쓰므로 실제 `~/was`와 떠 있는 서버는 건드리지 않는다)
+
 ## 버전 올리기 (GitHub로 배포할 때)
 
 GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workflow-tools/workflow/<버전>/`에 **버전별로 복사**된다. 버전 번호가 같으면 파일을 고쳐 push하고 marketplace를 업데이트해도 설치본이 바뀌지 않는다. (`/plugin update`가 `already at the latest version`이라고 나온다)
@@ -269,7 +286,7 @@ Claude Code는 플러그인 hook 하나만 끄는 설정이 없으므로 환경 
   - awk: POSIX 문법만 쓴다. (`gensub`·`asort`·`IGNORECASE`, 정규식의 `\s`·`{n}` 같은 gawk 확장 금지. `-v BINMODE=3`은 다른 awk에서 그냥 변수라 괜찮다)
   - 명령 출력: macOS `wc -l`은 숫자 앞에 공백을 붙이므로 문자열로 비교할 때는 `| tr -d ' '`를 붙인다.
   - 명령 옵션: `sed -i`(BSD는 `-i ''`), `date -d`, `readlink -f`, `grep -P`, `stat -c`를 쓰지 않는다. `timeout`은 있을 때만 쓰고 없으면 대신할 방법을 둔다. (codex-review `run.sh`는 자손 프로세스까지 끝내려고 `pgrep`이 있으면 bash 타이머를, 없으면 `timeout`을 쓴다)
-- **스크립트 CI** (`.github/workflows/scripts-test.yml`): 스크립트·템플릿·시험을 바꿔 push하면 Ubuntu·macOS·Windows에서 `plan-mark`·`plan-progress`·init 템플릿·codex-review·`notify.sh`·`auto-run.sh`·report `extract.mjs` 시험을 돌린다. (Windows는 `run-bash.ps1`·`notify.ps1` 시험도) macOS는 Homebrew 도구가 있어도 `/bin/bash`와 `/usr/bin`의 awk·grep·sed를 PATH 앞에 두고 돌린다.
+- **스크립트 CI** (`.github/workflows/scripts-test.yml`): 스크립트·템플릿·시험을 바꿔 push하면 Ubuntu·macOS·Windows에서 `plan-mark`·`plan-progress`·init 템플릿·codex-review·`notify.sh`·`auto-run.sh`·report `extract.mjs`·`was.py` 시험을 돌린다. (`was.py`는 Linux 전용이라 다른 OS에서는 안내만 확인한다) (Windows는 `run-bash.ps1`·`notify.ps1` 시험도) macOS는 Homebrew 도구가 있어도 `/bin/bash`와 `/usr/bin`의 awk·grep·sed를 PATH 앞에 두고 돌린다.
 - report `extract.mjs`를 고치면 `bash tools/report-test/test.sh`로 확인한다. (`TZ=Asia/Seoul`로 가짜 세션 기록과 임시 git 저장소를 써서: 현지 자정 경계, 날짜 인자 오류, 메타·사이드체인·도구 결과·명령 출력 거르기, 명령 요청 변환, system-reminder 지우기, 자르기(이모지 경계), 결과 텍스트, 제외 패턴·설정 생성·깨진 설정, 깨진 줄, 수정 시각·하위 폴더 건너뛰기, 세션 제목, 민감정보 가리기, 그날 본인 커밋·머지 제외, worktree 묶기, `user.email` 없음, 작업계획서 진행 상태(지난 날짜는 그날 커밋 기준), 자정을 넘긴 답) 시험에는 Node.js 18 이상과 git이 필요하다.
 - codex-review `run.sh`를 고치면 `bash tools/codex-test/test-run.sh`로 확인한다. (가짜 codex로 성공·형식 오류·인증 실패·사용량 한도·시간 초과·모델 재실행, `WORKFLOW_CODEX_TIMER=builtin`으로 bash 타이머)
 - `auto-run.sh`를 고치면 `bash tools/auto-test/test.sh`로 확인한다. (가짜 claude를 PATH 앞에 두고: 다음 줄로 연결·완료, 계획서 미완료·경로 없음, 마지막 다음 줄만 씀·이스케이프·한글 수정 지시, 멈춤 줄, 결과 없음·`is_error`, 체인 밖 커맨드, 같은 프롬프트, 수정 횟수, 단계 수, 비용 한도, 넘긴 인자·env, 재개, 잠금(재사용된 PID 포함), TERM·HUP, 끝나지 않는 세션, 로드맵 업무 완료, 설치본 키·AskUserQuestion 차단, 하위 폴더에서 상대 경로 실행, 인자·실행 오류) 실제 모델로 하는 E2E는 `tools/flow-test/init-fixture.sh`로 만든 샘플에서 드라이버를 실행한다. ($10~40가 든다)

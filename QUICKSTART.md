@@ -171,6 +171,7 @@ DB·API·화면이 함께 바뀌는 등 범위가 크면 ①의 완료 보고가
 | 새 버전을 받고 싶다 | `/plugin marketplace update workflow-tools` → `/reload-plugins`. 결과에 `1 plugin bumped`가 없으면 `/plugin update workflow@workflow-tools`도 실행한다. 받은 버전은 `~/.claude/plugins/cache/workflow-tools/workflow/` 아래 폴더 이름으로 확인한다. 무엇이 바뀌었는지는 [CHANGELOG](CHANGELOG.md) |
 | 작업이 중간에 끊겼다 | 같은 커맨드를 다시 실행한다. 계획서의 `[~]` 항목부터 이어서 할지 묻는다 |
 | 어디까지 했는지 모르겠다 | `/workflow:workflow-status` |
+| 프로젝트·브랜치별 로컬 서버(Tomcat 등)를 띄우고 배포하고 싶다 | was 플러그인을 설치하고(`/plugin install was@workflow-tools`) "WAS 띄워"처럼 말하거나 `/was:was` (Linux·WSL 전용, README `was 플러그인`) |
 | 세션들이 띄운 서버가 어느 포트에 떠 있는지 보고 싶다 | sysmon 플러그인([sysmon-plugin](https://github.com/developions/sysmon-plugin))을 설치하고(`/sysmon:install`) 별도 터미널(분할 창)에서 `svcmon`. Claude Code 세션과 자식 프로세스의 LISTEN 포트를 프로젝트·띄운 뒤 지난 시간과 함께 3초마다 보여 준다 (Windows 전용, sysmon-plugin README) |
 | 세션마다 지금 무엇을 하고 있는지 한눈에 보고 싶다 | sysmon 플러그인([sysmon-plugin](https://github.com/developions/sysmon-plugin))을 설치하고(`/sysmon:install`) 별도 터미널에서 `worklog`. agentmon에 떠 있는 세션마다 한 줄로 마지막 요청 요약·상태(진행 중·승인 대기·완료)·걸린 시간·명령 수·커밋을 세션 이름·색과 함께 보여 준다 (agentmon 필요, Windows 전용, sysmon-plugin README) |
 | `git add`·`git commit` 승인을 계속 묻는다 | 2장의 `permissions` 설정을 프로젝트에 넣는다 |
