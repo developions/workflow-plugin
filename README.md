@@ -228,6 +228,7 @@ Claude Code는 플러그인 hook 하나만 끄는 설정이 없으므로 환경 
 | `item-implementer` | 작업계획서의 병렬 그룹(`(병렬 A)`) 항목 하나를 그 항목의 `파일:` 목록 안에서만 구현하고 결과를 돌려준다. 계획서·git·빌드·테스트는 건드리지 않는다 | `workflow-do` (병렬 그룹 실행) |
 
 - `usecase-runner`: 화면 구조(snapshot) 같은 큰 Playwright 응답이 메인 대화에 쌓이지 않아, UC가 많아도 컨텍스트가 덜 찬다.
+- `usecase-runner`: 메인 세션의 모델과 상관없이 Sonnet으로 실행한다. (agent 파일의 `model: sonnet`)
 - `usecase-runner`: 브라우저 창은 그대로 보인다. (같은 Playwright MCP 서버를 쓴다) 터미널에는 UC마다 agent 하나로 접혀 보인다.
 - `usecase-runner`: 브라우저는 UC마다 새로 연다. `workflow-usecase-do`가 UC를 시작하기 전에 예외 없이 `browser_close`하고 해상도를 다시 맞춘다. (직접 실행도 같다) 앞 UC의 로그인 세션·탭·storage·라우트는 다음 UC로 이어지지 않고, `선행:` UC가 이어 주는 것은 서버의 데이터뿐이다. console error도 UC마다 0건에서 센다.
 - `usecase-runner`: 브라우저·환경을 바꾸는 단계(`run_code_unsafe`로 건 라우트 등)를 되돌리는 단계에는 `(정리)`가 붙는다. UC가 실패로 멈춰도 그 UC의 `(정리)` 단계는 실행하고 기록한다. `run_code_unsafe`는 브라우저 안 라우트·응답 가로채기(`page.route`·`unroute`)에만 쓰고, 서버·파일·외부 요청은 바꾸지 않는다.
