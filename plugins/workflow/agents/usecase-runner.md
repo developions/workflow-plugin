@@ -1,6 +1,7 @@
 ---
 name: usecase-runner
 description: workflow-usecase-do 커맨드가 usecase 계획서의 UC 하나를 Playwright MCP로 실행할 때 부르는 agent. 단계마다 usecase 계획서에 [~]/[V]/[X]를 기록하고, 결과와 사용자 확인이 필요한 사항을 돌려준다. workflow-usecase-do 밖에서는 쓰지 않는다.
+model: sonnet
 ---
 
 # usecase-runner
