@@ -20,6 +20,7 @@ $ARGUMENTS
 ```
 
 - Run the usecase plan specified by mention (`@경로`) or by path. Read the file at the path without the `@` directly. (Do not rely on auto-attachment.)
+- **Target chosen by Claude** (`Claude가 고른 대상`): if you called this command yourself with the Skill tool, the path in the arguments counts as specified only when the user pointed to that one document: they wrote its path, their words (title, feature) match only that document, it is the document this conversation just created or worked on, or it is the only usecase plan whose 작업상태 is not `완료`. Otherwise (e.g. `계획서대로 구현해줘` with two unfinished plans) treat it as nothing specified and follow the next rule, offering the candidates as options. Matching the current branch or being the latest is a reason to recommend a candidate, not to skip the question. If you cannot ask, list the candidates with their paths and stop before changing anything. (`자동 추천 모드` takes the recommendation as usual.)
 - If nothing is specified, find the latest plan under `ai-work/usecases/` and confirm with AskUserQuestion that it is the right target.
 - If UC IDs are given, like `UC-01,UC-03`, run only those UCs. Otherwise run them all.
 

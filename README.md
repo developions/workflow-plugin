@@ -146,7 +146,7 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workflo
 | `/workflow:workflow-plan <요구사항 \| @업무 파일>` | 요구사항 → 작업계획서 생성, git branch 추천/생성. 로드맵 업무 파일이면 로드맵 브랜치에서 그 업무의 계획서를 만든다 | `ai-work/plans/YYMMDD/HHMISS_[summary].md` |
 | `/workflow:workflow-plan-review @<계획서>` | 범위가 크거나 복잡한 계획서 리뷰·보완 | 계획서에 리뷰 결과 반영 |
 | `/workflow:workflow-do @<계획서> [항목 ID 또는 Phase]` | 계획서 기준으로 구현(코딩), 항목마다 진행 상황 갱신 | 소스 변경, 계획서 진행률 갱신 |
-| `/workflow:workflow-usecase-plan @<계획서>` | Playwright MCP용 usecase 계획서 생성 | `ai-work/usecases/YYMMDD/HHMISS_[summary].md` |
+| `/workflow:workflow-usecase-plan @<계획서>` | Playwright MCP용 usecase 계획서 생성. `@<usecase> <변경 내용>`이면 그 문서를 갱신한다 | `ai-work/usecases/YYMMDD/HHMISS_[summary].md` |
 | `/workflow:workflow-usecase-do @<usecase> [UC-01,...]` | usecase를 Playwright MCP로 실행하고 결과 체크 | usecase 계획서 갱신, `<usecase 파일명>_evidence/<실행 YYMMDD_HHMISS>/` 증적 |
 | `/workflow:workflow-status [@<계획서> \| all]` | 로드맵·계획서·usecase 진행 현황(브랜치, 진행률, 진행중·미결 항목)과 다음에 실행할 커맨드. 다른 브랜치의 계획서도 브랜치를 바꾸지 않고 읽는다 | 없음 (읽기 전용) |
 | `/workflow:workflow-auto [--budget USD] <요구사항 \| @문서 \| @업무 파일 \| @계획서>` | plan부터 usecase-do까지 질문을 추천안으로 정해 끝까지 자동 진행. 단계마다 새 `claude -p` 세션으로 실행하고, 시작 전에 한 번 확인한다. `@계획서`면 이어 간다 (아래 `자동 진행 (workflow-auto)`) | 각 커맨드의 산출물, 저장소 밖 실행 로그·요약 |
