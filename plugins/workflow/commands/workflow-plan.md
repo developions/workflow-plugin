@@ -1,7 +1,6 @@
 ---
-description: 프롬프트로 입력한 요구사항을 작업계획서(ai-work/plans)로 생성하고 작업 git branch를 추천/생성한다
+description: 프롬프트로 입력한 요구사항을 작업계획서(ai-work/plans)로 생성하고 작업 git branch를 추천/생성한다. 사용자가 작업계획서를 만들어 달라고 하면 Claude도 이 커맨드를 부른다. 계획서 언급이 없는 수정·구현 요청이나 방법·계획을 묻기만 하는 질문에는 부르지 않는다.
 argument-hint: "<작업 요구사항 설명> | @ai-work/roadmaps/<로드맵>/<업무 파일> [추가 요구]"
-disable-model-invocation: true
 ---
 
 # workflow-plan
@@ -30,6 +29,8 @@ If the input is empty, do not create a plan. Ask the user to enter the work requ
 
 ## Absolute rules
 
+- **Called by Claude** (`Claude가 호출`): if you called this command yourself with the Skill tool, the requirements are the user's own sentences in the conversation, not your summary in the arguments. Take the input sentence, `@경로` and issue markers from those sentences as they were written.
+- **No chaining** (`다음 커맨드 직접 호출 금지`): never start another `workflow:workflow-*` command with the Skill tool, even when the conversation asks for the whole flow. Only name it in the completion report (the `다음:` line); the user starts it.
 - **Do not decide ambiguous matters yourself.** Matters that can be read more than one way — requirement scope, technology choice, priority, target screen/module, completion criteria, etc. — must be confirmed with AskUserQuestion before they go into the plan. Which step asks follows the classification in step 2. (Do not ask about things a design skill sets by convention·default, such as DB·API·screen formats.)
   - Bundle up to 4 questions at a time; if there are more, ask in several rounds. If there is a recommended option, put it first and append `(Recommended)` to the end of its label.
   - Record every AskUserQuestion answer received in this command (ambiguous matters, design option choice, branch choice, etc.) in the plan's `2. 결정 사항` together with the question, options and chosen result. Also record instructions·corrections the user gives directly in conversation. (The original requirement text is kept separately in `1. 요구사항`.) For the format, follow the template's `결정 · 이력 기록 규칙` and `결정 사항 기록` in `Template writing guidelines`.

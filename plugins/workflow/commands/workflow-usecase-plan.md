@@ -1,7 +1,6 @@
 ---
-description: workflow-plan 작업계획서를 기반으로 Playwright MCP에서 실행 가능한 usecase 계획서(ai-work/usecases)를 생성한다
-argument-hint: "@ai-work/plans/YYMMDD/HHMISS_xxx.md [추가 요청사항]"
-disable-model-invocation: true
+description: workflow-plan 작업계획서를 기반으로 Playwright MCP에서 실행 가능한 usecase 계획서(ai-work/usecases)를 생성하거나 갱신한다. 사용자가 작업계획서의 usecase(화면 테스트 시나리오) 계획서를 만들어 달라고 하거나 기존 usecase 계획서에 시나리오·단계를 추가·수정해 달라고 하면 Claude도 문서를 직접 고치지 않고 이 커맨드를 부른다. 단위 테스트 작성이나 화면을 바로 확인해 달라는 요청에는 부르지 않는다.
+argument-hint: "@ai-work/plans/YYMMDD/HHMISS_xxx.md [추가 요청사항] | @ai-work/usecases/YYMMDD/HHMISS_xxx.md <추가·수정할 시나리오>"
 ---
 
 # workflow-usecase-plan
@@ -21,6 +20,8 @@ $ARGUMENTS
 ```
 
 - The target is the work plan specified by mention (`@경로`) or by path. Read the file at the path without the `@` directly. (Do not rely on auto-attachment.)
+- If the path is a usecase plan (under `ai-work/usecases/`), the target work plan is the one in its header table's `원본 작업계획서`, and the request is to update that usecase plan: do not ask `기존 문서 갱신` / `새로 작성` in step 1 unless the case there that recommends `새로 작성` applies. The other checks of step 1 (branch, etc.) apply as is. If the header has no readable work plan path, say so and ask the user to run again with the work plan path, and stop.
+- **Target chosen by Claude** (`Claude가 고른 대상`): if you called this command yourself with the Skill tool, the path in the arguments counts as specified only when the user pointed to that one document: they wrote its path, their words (title, feature) match only that document, it is the document this conversation just created or worked on, or it is the only work plan whose 작업상태 is not `완료`. Otherwise (e.g. `계획서대로 구현해줘` with two unfinished plans) treat it as nothing specified and follow the next rule, offering the candidates as options. Matching the current branch or being the latest is a reason to recommend a candidate, not to skip the question. If you cannot ask, list the candidates with their paths and stop before changing anything. (`자동 추천 모드` takes the recommendation as usual.)
 - If nothing is specified, find the latest plan under `ai-work/plans/` and confirm with AskUserQuestion that it is the right target.
   - In a git repository, search the working tree and also each local·remote branch (`git for-each-ref --format='%(refname:short)' refs/heads refs/remotes`) with `git ls-tree -r --name-only <ref> -- ai-work/plans`. As in step 1 of the Procedure, count a local branch and its remote-tracking branch as one and drop `<원격>/HEAD`. Plans are committed only to the work branch, so when run from another branch (main, etc.) they are often missing from the working tree. A work branch pushed by someone else may also exist only on the remote.
   - If the chosen plan is not in the working tree, write the branch that has the plan in that option. (E.g. `<경로와 제목> — feature/xxx로 전환`) In that case, list the uncommitted changes in the question text (`git status --short`; if many, the first 5 and the count), and write that if you switch, those changes come along to that branch unless there is a conflict. (This choice doubles as the switch answer, so the notice of the separate branch question is given here.)
@@ -31,6 +32,7 @@ $ARGUMENTS
 
 ## Absolute rules
 
+- **No chaining** (`다음 커맨드 직접 호출 금지`): never start another `workflow:workflow-*` command with the Skill tool, even when the conversation asks for the whole flow. Only name it in the completion report (the `다음:` line); the user starts it.
 - **Do not decide ambiguous matters yourself.** If information like the following is not settled in the plan/code, confirm it with AskUserQuestion.
   - When the execution environment settings file (`Execution environment setup` below) is missing or lacks values: web·api URL, how to start the server and its health URL, the common login procedure
   - Preconditions such as the account role (permissions) to use
@@ -184,6 +186,7 @@ Only when `environment.yaml` does not exist.
    - Open the relevant source directly to confirm the labels/text used as usecase step targets. Add `(가정)` to elements that could not be confirmed.
    - If the Agent tool is unavailable, explore directly.
 3. Confirm ambiguous matters with AskUserQuestion. For each answer (each AskUserQuestion call), look up the current time and keep it for the decision row's `일시`. (Bash: `date '+%Y-%m-%d %H:%M:%S'` / PowerShell: `Get-Date -Format 'yyyy-MM-dd HH:mm:ss'`)
+   - **Stopping on an answer** (`답을 받고 중단`): if an answer in this step ends the command without creating or editing a usecase plan (e.g. not continuing because there is nothing to verify on screen), record the decision row, then commit only the source work plan by the commit rules of step 7, with the default subject `docs(plan): <작업 제목> usecase 계획서 작성 중단 기록`. Commit only where step 7 commits without asking (`자동` on a non-default work branch); otherwise do not ask just for this row, and say in the completion report that it is left uncommitted. Do not run steps 4–6.
 4. Decide the file path
    - If you decided to update the existing document, skip this step and step 5 and follow `Updating an existing document`.
    - Look up the current time and write the same value in the file path, the document's `작성일시`·`최종 갱신`, and the first row of `5. 작업 이력`.

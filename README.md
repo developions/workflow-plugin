@@ -131,7 +131,9 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workflo
 - 다른 문서가 이름으로 가리키는 장·이름표는 정의한 곳에 한글 이름을 괄호로 함께 둔다. (예: `**Editing the plan** (\`계획서 고치기\`)`) 다른 문서의 이름표를 가리킬 때는 그 문서에 있는 이름을 그대로 쓴다.
 - frontmatter의 `description`·`argument-hint`는 `/` 메뉴에 보이므로 한국어로 둔다.
 - 커맨드 문서는 실행하는 내내 모든 턴의 입력에 들어간다. 드물게만 쓰는 분기(다른 브랜치의 계획서 찾기, 예전 형식 올리기, 추가 지시 반영, 이전 실행 정리, 병렬 그룹, `코드 정리 및 리뷰` Phase, 로드맵 업무)는 `references/<커맨드>/`로 빼고, 본문에는 "언제 그 파일을 읽는지"만 남긴다. 빼낸 파일은 그 분기에 들어설 때만 Read로 읽는다. (1.22.0: `workflow-do` 124KB → 약 75KB. 첫 턴 지시문 적재 83.0K → 66.7K 토큰. 분리한 문서를 그 분기에서만 읽는 것을 E2E로 확인했다)
-- 파일·브랜치·git 상태를 바꾸는 커맨드는 `/`로 직접 입력했을 때만 실행된다. (`disable-model-invocation: true` — Claude가 대화 맥락만 보고 스스로 실행하지 않는다) 셸 명령을 승인 없이 실행하는 세션을 띄우는 `workflow-auto`도 여기에 든다. 예외는 두 가지다.
+- 파일·브랜치·git 상태를 바꾸는 커맨드는 `/`로 직접 입력했을 때만 실행된다. (`disable-model-invocation: true` — Claude가 대화 맥락만 보고 스스로 실행하지 않는다) 셸 명령을 승인 없이 실행하는 세션을 띄우는 `workflow-auto`도 여기에 든다. 예외는 네 가지다.
+  - `workflow-plan`·`workflow-plan-review`·`workflow-usecase-plan`: 주로 문서를 만들고 애매한 점은 질문으로 확인하므로 열어 두었다. "작업계획서 만들어 줘"처럼 말로 요청하면 Claude가 부른다. 다른 workflow 커맨드를 이어서 부르지는 않고 `다음:` 줄로 안내만 한다.
+  - `workflow-do`·`workflow-usecase-do`: 막아 두면 "이 계획서대로 구현해 줘"라는 말에 Claude가 커맨드 없이 계획서만 보고 코딩해 기준 상태 확인·완료 기준별 기록 같은 절차가 빠질 수 있어 열어 두었다. 작업계획서의 구현, usecase 계획서의 실행을 요청할 때만 부른다. 삭제·발송처럼 되돌리기 어려운 usecase 단계는 말로 실행을 요청했어도 실행 전에 따로 묻는다.
   - `workflow-status`: 읽기 전용이라 Claude가 부를 수 있게 열어 두었다. "어디까지 했지?", "다음에 뭐 하면 돼?"처럼 진행 상황을 말로 물으면 Claude가 이 커맨드로 답한다.
   - skill 네 개(`db-design`, `api-design`, `ui-design`, `codex-review`): 커맨드가 Skill 도구로 불러야 하므로 열어 두었다. (아래 `skill` 참고)
 
@@ -144,7 +146,7 @@ GitHub marketplace로 설치한 플러그인은 `~/.claude/plugins/cache/workflo
 | `/workflow:workflow-plan <요구사항 \| @업무 파일>` | 요구사항 → 작업계획서 생성, git branch 추천/생성. 로드맵 업무 파일이면 로드맵 브랜치에서 그 업무의 계획서를 만든다 | `ai-work/plans/YYMMDD/HHMISS_[summary].md` |
 | `/workflow:workflow-plan-review @<계획서>` | 범위가 크거나 복잡한 계획서 리뷰·보완 | 계획서에 리뷰 결과 반영 |
 | `/workflow:workflow-do @<계획서> [항목 ID 또는 Phase]` | 계획서 기준으로 구현(코딩), 항목마다 진행 상황 갱신 | 소스 변경, 계획서 진행률 갱신 |
-| `/workflow:workflow-usecase-plan @<계획서>` | Playwright MCP용 usecase 계획서 생성 | `ai-work/usecases/YYMMDD/HHMISS_[summary].md` |
+| `/workflow:workflow-usecase-plan @<계획서>` | Playwright MCP용 usecase 계획서 생성. `@<usecase> <변경 내용>`이면 그 문서를 갱신한다 | `ai-work/usecases/YYMMDD/HHMISS_[summary].md` |
 | `/workflow:workflow-usecase-do @<usecase> [UC-01,...]` | usecase를 Playwright MCP로 실행하고 결과 체크 | usecase 계획서 갱신, `<usecase 파일명>_evidence/<실행 YYMMDD_HHMISS>/` 증적 |
 | `/workflow:workflow-status [@<계획서> \| all]` | 로드맵·계획서·usecase 진행 현황(브랜치, 진행률, 진행중·미결 항목)과 다음에 실행할 커맨드. 다른 브랜치의 계획서도 브랜치를 바꾸지 않고 읽는다 | 없음 (읽기 전용) |
 | `/workflow:workflow-auto [--budget USD] <요구사항 \| @문서 \| @업무 파일 \| @계획서>` | plan부터 usecase-do까지 질문을 추천안으로 정해 끝까지 자동 진행. 단계마다 새 `claude -p` 세션으로 실행하고, 시작 전에 한 번 확인한다. `@계획서`면 이어 간다 (아래 `자동 진행 (workflow-auto)`) | 각 커맨드의 산출물, 저장소 밖 실행 로그·요약 |

@@ -1,7 +1,6 @@
 ---
-description: workflow-plan으로 생성한 작업계획서를 리뷰하여 누락/리스크/작업분해를 보완한다 (범위가 크거나 복잡한 업무용)
+description: workflow-plan으로 생성한 작업계획서를 리뷰하여 누락/리스크/작업분해를 보완한다 (범위가 크거나 복잡한 업무용). 사용자가 작업계획서를 리뷰·보완해 달라고 하면 Claude도 이 커맨드를 부른다. 코드·diff·PR 리뷰나 계획서 내용을 묻기만 하는 질문에는 부르지 않는다.
 argument-hint: "@ai-work/plans/YYMMDD/HHMISS_xxx.md (생략 시 최신 계획서)"
-disable-model-invocation: true
 ---
 
 # workflow-plan-review
@@ -21,6 +20,7 @@ $ARGUMENTS
 ```
 
 - The target is the plan specified by mention (`@경로`) or by path. Read the file at the path without the `@` directly. (Do not rely on auto-attachment.)
+- **Target chosen by Claude** (`Claude가 고른 대상`): if you called this command yourself with the Skill tool, the path in the arguments counts as specified only when the user pointed to that one document: they wrote its path, their words (title, feature) match only that document, it is the document this conversation just created or worked on, or it is the only work plan whose 작업상태 is not `완료`. Otherwise (e.g. `계획서대로 구현해줘` with two unfinished plans) treat it as nothing specified and follow the next rule, offering the candidates as options. Matching the current branch or being the latest is a reason to recommend a candidate, not to skip the question. If you cannot ask, list the candidates with their paths and stop before changing anything. (`자동 추천 모드` takes the recommendation as usual.)
 - If nothing is specified, find the most recent plan under `ai-work/plans/` (by directory name YYMMDD and file name HHMISS), and confirm with AskUserQuestion that it is the right target.
   - In a git repository, search the working tree and also each local·remote branch (`git for-each-ref --format='%(refname:short)' refs/heads refs/remotes`) with `git ls-tree -r --name-only <ref> -- ai-work/plans`. As in step 1, count a local branch and its remote-tracking branch as one and drop `<원격>/HEAD`. Plans are committed only to the work branch, so when run from another branch (main, etc.) they are often missing from the working tree. A work branch pushed by someone else may also exist only on the remote.
   - If the chosen plan is not in the working tree, write the branch that has the plan in that option. (E.g. `<경로와 제목> — feature/xxx로 전환`) In that case, list the uncommitted changes in the question text (`git status --short`; if many, the first 5 and the count), and write that if you switch, those changes come along to that branch unless there is a conflict. (This choice doubles as the switch answer, so the notice of the separate branch question is given here.)
@@ -33,6 +33,7 @@ $ARGUMENTS
 
 ## Absolute rules
 
+- **No chaining** (`다음 커맨드 직접 호출 금지`): never start another `workflow:workflow-*` command with the Skill tool, even when the conversation asks for the whole flow. Only name it in the completion report (the `다음:` line); the user starts it.
 - **Do not decide ambiguous matters yourself.** Matters found during the review that need judgment — scope changes, technology choices, priority adjustments, splitting/merging work items, etc. — are reflected only after getting a definite answer with AskUserQuestion.
   - In an environment where AskUserQuestion cannot be used (non-interactive run, etc.), do not edit the plan; print the findings and the list of questions, then stop. Do not send the Codex cross-review (step 2) in this run. (Sending externally was not confirmed.)
     - If Codex can be sent in this environment (none of step 2's skip conditions apply: the `codex` command exists, `WORKFLOW_CODEX` is not `off`, `run.sh` can be run with bash), add `Codex 교차 리뷰도 보낼지 (외부 전송)` to the question list. Its text is the question text of the skill's `1. 보낼지 묻기` (Ask whether to send) (what is sent, model, usage, time, what you get), and the options are `보내지 않음 (추천)` / `Codex에도 보냄`.

@@ -20,6 +20,19 @@ workflow 플러그인의 버전별 변경 사항이다. 쓰는 사람이 알아�
 
 ---
 
+## [1.32.0] - 2027-01-02
+
+### 변경
+- `workflow-plan`·`workflow-plan-review`·`workflow-usecase-plan`: Claude가 스스로 부를 수 있게 열었다(`disable-model-invocation` 제거). "작업계획서 만들어 줘"처럼 말로 요청하면 실행된다. 세 커맨드는 다른 workflow 커맨드를 이어서 부르지 않고 `다음:` 줄로 안내만 한다.
+- `workflow-do`: Claude가 스스로 부를 수 있게 열었다. "이 계획서대로 구현해 줘"처럼 작업계획서를 가리키며 구현을 요청할 때만 부르고, 계획서 언급이 없는 수정 요청에는 부르지 않는다. 마찬가지로 다른 workflow 커맨드를 이어서 부르지 않는다.
+- `workflow-usecase-do`: Claude가 스스로 부를 수 있게 열었다. usecase 계획서의 실행을 요청할 때만 부른다. 삭제·발송처럼 되돌리기 어려운 단계는 그대로 실행 전에 묻는다. `workflow-init`·`workflow-roadmap`·`workflow-auto`는 그대로 `/`로 직접 입력할 때만 실행된다.
+- Claude가 스스로 부를 때 대상 계획서가 분명하지 않으면(예: 끝나지 않은 계획서가 두 개인데 "계획서대로 구현해 줘") 하나를 골라 진행하지 않고 어느 것인지 묻는다.
+- `workflow-usecase-plan`: usecase 계획서 경로(`@ai-work/usecases/…`)를 주면 원본 작업계획서를 찾아 그 문서를 갱신한다. "이 usecase에 시나리오 추가해 줘"처럼 말로 요청해도 된다.
+- `workflow-usecase-plan`: 화면에서 검증할 것이 없어 중단할 때, 커밋 방식이 `자동`이면 계획서에 남긴 결정 기록도 커밋한다. 전에는 미커밋 변경으로 남았다.
+
+### 수정
+- `workflow-auto`: 단계를 시작할 때 `step-N.jsonl: No such file or directory`가 가끔 출력되던 것을 없앴다. 결과에는 영향이 없었다.
+
 ## [1.31.0] - 2026-12-29
 
 ### 변경
