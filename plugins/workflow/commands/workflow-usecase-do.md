@@ -1,7 +1,6 @@
 ---
-description: workflow-usecase-plan으로 생성한 usecase를 Playwright MCP로 실행하고 결과를 계획서에 실시간 체크한다
+description: workflow-usecase-plan으로 생성한 usecase를 Playwright MCP로 실행하고 결과를 계획서에 실시간 체크한다. 사용자가 usecase 계획서(ai-work/usecases)의 실행·재실행을 요청하면 Claude도 브라우저를 직접 조작하지 않고 이 커맨드를 부른다. 단위 테스트 실행, usecase 언급 없이 화면을 확인해 달라는 요청, usecase 설명·수정 요청에는 부르지 않는다.
 argument-hint: "@ai-work/usecases/YYMMDD/HHMISS_xxx.md [UC-01,UC-03 처럼 일부만 실행 가능]"
-disable-model-invocation: true
 ---
 
 # workflow-usecase-do
@@ -26,6 +25,8 @@ $ARGUMENTS
 
 ## Absolute rules
 
+- **Called by Claude** (`Claude가 호출`): if you called this command yourself with the Skill tool, take the usecase path, UC IDs and additional instructions from the user's own sentences in the conversation, not from your summary in the arguments. Do not add a UC scope or an approval the user did not give: a request to run the usecases is not an answer to the hard-to-undo step question below.
+- **No chaining** (`다음 커맨드 직접 호출 금지`): never start another `workflow:workflow-*` command with the Skill tool, even when the conversation asks for the whole flow. Only name it in the completion report (the `다음:` line); the user starts it. (Skills and agents this document tells you to call are not affected.)
 - Operate the browser **only with Playwright MCP tools**. (`browser_navigate`, `browser_navigate_back`, `browser_snapshot`, `browser_find`, `browser_click`, `browser_hover`, `browser_type`, `browser_fill_form`, `browser_select_option`, `browser_press_key`, `browser_wait_for`, `browser_handle_dialog`, `browser_file_upload`, `browser_take_screenshot`, `browser_network_requests`, `browser_console_messages`, `browser_evaluate`, `browser_resize`, `browser_close`, etc.)
   - Use `browser_run_code_unsafe` only for `run_code_unsafe` steps of the usecase plan. If that step's code is not an in-browser operation (`page.route`·`page.unroute`) (it changes servers·files or sends requests outside), do not run it; confirm it as a plan error. (The `run_code_unsafe` conditions of `workflow-usecase-plan`)
   - Depending on how it is installed, the real tool names carry a prefix like `mcp__plugin_playwright_playwright__`. This document writes only the trailing name.

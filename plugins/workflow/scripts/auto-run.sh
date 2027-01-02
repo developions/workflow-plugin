@@ -265,7 +265,7 @@ while :; do
   seen=0; why=""; size=0; timed_out=0
   while kill -0 "$child" 2> /dev/null; do
     # 결과 줄 뒤에도 출력이 이어지면(백그라운드 agent를 기다리다 다음 턴이 이어지는 경우) 기다림을 다시 센다
-    now=$(wc -c < "$base.jsonl" 2> /dev/null | tr -d ' ')
+    now=$(wc -c 2> /dev/null < "$base.jsonl" | tr -d ' ')
     if [ "$seen" != 0 ] && [ "${now:-0}" != "$size" ]; then seen=$SECONDS; fi
     size=${now:-0}
     if [ "$seen" = 0 ] && grep -q '"type":"result"' "$base.jsonl" 2> /dev/null; then seen=$SECONDS; fi

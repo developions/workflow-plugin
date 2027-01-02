@@ -184,6 +184,7 @@ Only when `environment.yaml` does not exist.
    - Open the relevant source directly to confirm the labels/text used as usecase step targets. Add `(가정)` to elements that could not be confirmed.
    - If the Agent tool is unavailable, explore directly.
 3. Confirm ambiguous matters with AskUserQuestion. For each answer (each AskUserQuestion call), look up the current time and keep it for the decision row's `일시`. (Bash: `date '+%Y-%m-%d %H:%M:%S'` / PowerShell: `Get-Date -Format 'yyyy-MM-dd HH:mm:ss'`)
+   - **Stopping on an answer** (`답을 받고 중단`): if an answer in this step ends the command without creating or editing a usecase plan (e.g. not continuing because there is nothing to verify on screen), record the decision row, then commit only the source work plan by the commit rules of step 7, with the default subject `docs(plan): <작업 제목> usecase 계획서 작성 중단 기록`. Commit only where step 7 commits without asking (`자동` on a non-default work branch); otherwise do not ask just for this row, and say in the completion report that it is left uncommitted. Do not run steps 4–6.
 4. Decide the file path
    - If you decided to update the existing document, skip this step and step 5 and follow `Updating an existing document`.
    - Look up the current time and write the same value in the file path, the document's `작성일시`·`최종 갱신`, and the first row of `5. 작업 이력`.
