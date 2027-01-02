@@ -1,7 +1,6 @@
 ---
-description: workflow-plan으로 생성한 작업계획서를 mention으로 지정하여 구현(코딩)을 진행하고 진행 상황을 계획서에 실시간 갱신한다
+description: workflow-plan으로 생성한 작업계획서를 mention으로 지정하여 구현(코딩)을 진행하고 진행 상황을 계획서에 실시간 갱신한다. 사용자가 작업계획서(ai-work/plans)를 가리키며 구현·이어서 진행을 요청하면 Claude도 직접 코딩하지 않고 이 커맨드를 부른다. 계획서 언급이 없는 수정·구현 요청이나 계획서 설명·문구 수정 요청에는 부르지 않는다.
 argument-hint: "@ai-work/plans/YYMMDD/HHMISS_xxx.md [1.2 | Phase 2 처럼 일부만 진행 가능] [추가 지시]"
-disable-model-invocation: true
 ---
 
 # workflow-do
@@ -49,6 +48,8 @@ $ARGUMENTS
 
 ## Absolute rules
 
+- **Called by Claude** (`Claude가 호출`): if you called this command yourself with the Skill tool, take the plan path, run scope and additional instructions from the user's own sentences in the conversation, not from your summary in the arguments. Do not add a scope or instruction the user did not give.
+- **No chaining** (`다음 커맨드 직접 호출 금지`): never start another `workflow:workflow-*` command with the Skill tool, even when the conversation asks for the whole flow. Only name it in the completion report (the `다음:` line); the user starts it. (Skills and agents this document tells you to call are not affected.)
 - **The plan is the reference.** Do not do the exclusions of `3. 작업 범위` or work that is not in the plan.
 - **Do not edit `.claude/rules/workflow/`.** These are common rule files managed by `workflow-init`. If project-specific rules or exceptions are needed, write them in another file such as `.claude/rules/project.md`, citing the rule ID. (Only when a plan item requires it)
 - **Do not decide ambiguous matters yourself.** In the following cases, confirm with AskUserQuestion. (Up to 4 at once; the recommended option goes first with `(Recommended)`)
