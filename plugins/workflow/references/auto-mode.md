@@ -44,7 +44,14 @@ Stop at the question (do not take any option) when any of the following applies.
 ## 4. Safety rules that stay
 
 - **Codex cross-review**: do not ask and do not send. Do not put the Codex question in a question list either. Write `Codex 교차 리뷰: 자동 진행이라 보내지 않음` in the completion report. (Sending externally counts only with explicit user consent.)
-- **`workflow-usecase-do`**: hard-to-undo steps, the target document, work-branch mismatch, the environment not in `environment.yaml`, a tracked `accounts.yaml`, missing·empty account values, a started server that does not respond, a step whose execution cannot be told, a prerequisite UC that did not pass: handle them as in `비대화형 대체 동작`, recording `(사용자 답 아님 — 비대화형)` as that table says. Only the rows in **5** change.
+- **`workflow-usecase-do`**: hard-to-undo steps, the target document, work-branch mismatch, the environment not in `environment.yaml`, a tracked `accounts.yaml`, missing·empty account values, a started server that does not respond, a step whose execution cannot be told, a prerequisite UC that did not pass: handle them as in `비대화형 대체 동작`, recording `(사용자 답 아님 — 비대화형)` as that table says. Only the rows in **5** and `자기 데이터 삭제` below change.
+- **Deleting data the UC itself created** (`자기 데이터 삭제`, `workflow-usecase-do`): the one exception to "hard-to-undo steps are not run". In Preparation step 1, pass a marked step of a verification UC as `실행 승인된 단계` only when **all** of these hold; if any does not hold or cannot be confirmed, it stays `실행하지 않을 단계`.
+  - Local environment: the host of both the `web` and `api` values of the environment in use (after merging `environment.local.yaml`) is `localhost`, `127.0.0.1` or `[::1]`.
+  - The only effect is deleting data inside the application under test. Payment, sending mail·messages, calls to outside services, and deleting accounts used to log in never qualify.
+  - The same UC creates that data earlier: it has a step that submits it and a later step, before the delete, that checks the creation succeeded (success text, `network` status, the new row). A failed check ends the UC, so the delete is not reached.
+  - The delete step, or the step that opens its confirmation dialog, points at exactly that one item by the value this UC entered, and no other UC of the document creates an item with that value. Bulk deletes (`전체 삭제`, several selected rows) do not qualify.
+  - The step is not still `[~]` from an interrupted run.
+  - Record one row as `usecase-do · 준비`: `선택` is `<단계 ID, …> 실행 (사용자 답 아님 — 자동 추천)`, `비고` is `로컬 환경, <UC ID>가 만든 데이터만 삭제`. List it in the completion report.
 - **Runs whose effects remain outside** (`workflow-do`): the recommendation `실제 적용 없이 진행 — 테스트용 DB·모의 호출로만 검증` is taken; `실제로 실행` is never chosen.
 - Never push, open a PR, or call an issue tracker. Do not do anything outside the plan beyond what the recommended option says.
 
@@ -55,8 +62,8 @@ Stop at the question (do not take any option) when any of the following applies.
 | `workflow-plan` | All questions of steps 1–5 take the recommendation. Base branch (`plan · 기준 브랜치`): the command's own recommendation (current branch when the requirement continues its unmerged work, otherwise the default branch). Ambiguous matters of step 2: make the options and a recommendation from the code and requirements as the command says; if a matter has no defensible recommendation, stop. Design option: the recommended one. Branch: the recommended new branch. |
 | `workflow-plan-review` | Questions about reflecting findings (including changes to `[V]`·`[~]` items) take the recommendation and the plan is edited. No Codex (**4**). A finding with only one sensible fix is reflected as the command already does. |
 | `workflow-do` | Every question takes the recommendation, including undecided matters (`(미결)`), plan changes, review findings to reflect, and commit questions (`커밋 (Recommended)` except where the command recommends otherwise). Commit questions on a default branch stop (**3**). Criteria a person must judge stay `[ ]` (**3** exception). A finding-selection question with no recommended finding takes `반영하지 않음` (**3** exception). |
-| `workflow-usecase-plan` | Questions with a recommendation take it. Questions that need values only the user knows (web·api URL, server start command and health URL, login procedure, account role when the plan·code do not settle it) stop. |
-| `workflow-usecase-do` | These rows of `비대화형 대체 동작` change: `Server is not up` with `start` → `기동` (without `start`, stop); `확인 필요` during a run → the recommendation the main conversation decides (no recommendation → the table's handling); `Whether to reflect in the source plan` → the recommended option (`[V]`로 반영 for items verified in this run, `반영하지 않음` for items relying on an earlier run that is `다시 확인 필요`); `Commit` → follow the recommendation (default branch → stop per **3**; branch mismatch → as the table says). Every other row stays as in the table (**4**). |
+| `workflow-usecase-plan` | Questions with a recommendation take it. Questions that need values only the user knows (web·api URL, server start command and health URL, login procedure, account role when the plan·code do not settle it) stop. After the document is committed, check the account values as in **7**. |
+| `workflow-usecase-do` | These rows of `비대화형 대체 동작` change: `Whether to run hard-to-undo steps` → run the ones that qualify as `자기 데이터 삭제` (**4**), the rest as in the table; `Server is not up` with `start` → `기동` (without `start`, stop); `확인 필요` during a run → the recommendation the main conversation decides (no recommendation → the table's handling); `Whether to reflect in the source plan` → the recommended option (`[V]`로 반영 for items verified in this run, `반영하지 않음` for items relying on an earlier run that is `다시 확인 필요`); `Commit` → follow the recommendation (default branch → stop per **3**; branch mismatch → as the table says). Every other row stays as in the table (**4**). |
 
 ## 6. The next line
 
@@ -66,3 +73,15 @@ Write the last line `` 다음: `<커맨드>` `` as the command says, with this c
 - **None**: this section changes nothing. Write the last line exactly as the command says (including no line when everything is done, and `/workflow:workflow-roadmap …` for a roadmap task plan). Do not write `자동 진행 멈춤: 사용자 확인 필요`.
 - **One or more**: go through the command's list from the top without counting them as remaining. (Otherwise they would send the chain back to `workflow-do` forever.) If an entry then gives a `다음:` line because something else remains (work items, other criteria, failed or unfinished UCs), write that line and do not write the stop line for these criteria.
 - **One or more, and nothing else gives a next command** (the list reaches the all-done entry, or only `(미결)` remains): do not write a `다음:` line. Write `자동 진행 멈춤: 사용자 확인 필요 (<DoD ID>, …)` as the last line instead, and list those criteria in the report with how to judge them: `/workflow:workflow-do @<계획서 경로>` in an interactive session.
+
+## 7. Account values after `workflow-usecase-plan`
+
+So that a missing account is reported here, not after starting one more session. Do this only when the last line would be `` 다음: `/workflow:workflow-usecase-do …` ``.
+
+- Collect the account roles the UCs use (`계정 역할`, `login` steps, `{account.<역할>.…}`). If there are none, skip this.
+- Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/usecase-accounts.sh" --env <환경> --roles <역할,역할>` from the directory containing `ai-work/` (without the Bash tool, through `run-bash.ps1` like the progress script). It prints only key names, never values; do not open `accounts.yaml` yourself.
+- Exit 0: nothing to do. Exit 3 (`계정 값 없음 (<환경>): <키, …>`):
+  - If `accounts.yaml` does not exist and `git check-ignore -q ai-work/usecase-env/accounts.yaml` succeeds, create the skeleton as `workflow-usecase-do` Preparation step 3 describes (role keys with `<채워 넣기>`). If the file exists, do not edit it; name the missing keys in the report.
+  - In the completion report, write the file path, the missing keys, and what each test account must be (permissions, groups, other conditions from `1. 사전 조건`).
+  - Write `자동 진행 멈춤: accounts.yaml 값 없음 (<키, …>)` right before the `다음:` line.
+- Any other exit code: continue; `workflow-usecase-do` checks again.

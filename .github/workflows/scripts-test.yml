@@ -16,6 +16,7 @@ on:
       - 'plugins/workflow/hooks/**'
       - 'tools/notify-test/**'
       - 'tools/auto-test/**'
+      - 'tools/usecase-accounts-test/**'
       - 'plugins/report/**'
       - 'tools/report-test/**'
       - 'plugins/was/**'
@@ -64,6 +65,10 @@ jobs:
       - name: plan-progress.sh
         if: success() || failure()
         run: bash tools/ci-run.sh tools/plan-progress-test/test.sh
+
+      - name: usecase-accounts.sh
+        if: success() || failure()
+        run: bash tools/ci-run.sh tools/usecase-accounts-test/test.sh
 
       - name: init 템플릿
         if: success() || failure()
