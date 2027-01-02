@@ -427,6 +427,79 @@ else
   eq "$?" 0 "상대 경로 실행: 완료 0"
 fi
 
+# 17. 비용 한도를 실행 중인 단계에도 넘기고, 거기서 끊기면 한도로 멈춤
+init() { printf '{"type":"system","subtype":"init","session_id":"sess-A","model":"%s"}\n' "$1"; }
+# err <세션> <누적 비용> <api_error_status> <글>
+err() { printf '{"type":"result","subtype":"success","is_error":true,"api_error_status":%s,"result":"%s","session_id":"%s","total_cost_usd":%s}\n' "$3" "$4" "$1" "$2"; }
+after() { grep -A1 -xF -- "$2" "$1" | tail -n 1; }
+scen stepbudget
+out 1 "하나${NL}다음: \`/workflow:workflow-do @ai-work/plans/q.md 1\`" 1.5
+{ init m; echo '{"type":"result","subtype":"error_max_budget_usd","is_error":true,"session_id":"s","total_cost_usd":3.6,"errors":["Reached maximum budget"]}'; } > "$FAKE_DIR/out-2"
+run stepbudget --budget 5 "/workflow:workflow-do @ai-work/plans/q.md"
+eq "$code" 3 "단계 비용 한도: 종료 코드 3"
+eq "$(after "$FAKE_DIR/args-1" --max-budget-usd)" 5.0000 "단계 비용 한도: 첫 단계에 전체 한도"
+eq "$(after "$FAKE_DIR/args-2" --max-budget-usd)" 3.5000 "단계 비용 한도: 다음 단계에 남은 금액"
+has "$sum" '멈춤 — 비용 한도 $5 (누적 $5.10, 단계 2 실행 중 끊김' "단계 비용 한도: 사유"
+
+# 18. 모델: 첫 단계가 쓴 모델을 다음 단계에 넘김. --model이면 처음부터
+scen model
+{ init claude-first; out 1 "하나${NL}다음: \`/workflow:workflow-do @ai-work/plans/p.md\`"; cat "$FAKE_DIR/out-1"; } > "$FAKE_DIR/o" && mv "$FAKE_DIR/o" "$FAKE_DIR/out-1"
+out 2 "끝"
+run model "/workflow:workflow-plan 요구"
+lacks "$FAKE_DIR/args-1" "--model" "모델: 첫 단계는 기본 모델"
+eq "$(after "$FAKE_DIR/args-2" --model)" claude-first "모델: 다음 단계는 첫 단계의 모델"
+scen modelopt
+out 1 "끝"
+run modelopt --model sonnet "/workflow:workflow-do @ai-work/plans/p.md"
+eq "$(after "$FAKE_DIR/args-1" --model)" sonnet "모델: --model"
+
+# 19. push·PR 생성 차단
+has "$FAKE_DIR/args-1" "Bash(git push:*)" "차단: git push"
+has "$FAKE_DIR/args-1" "Bash(git -C * push *)" "차단: git -C … push"
+has "$FAKE_DIR/args-1" "Bash(gh pr create:*)" "차단: gh pr create"
+
+# 20. 일시 오류: 같은 세션을 이어 감, 누적 비용은 차액만 더함
+scen retry
+err sess-A 2.0 529 "API Error: 529 overloaded" > "$FAKE_DIR/out-1"
+{ err sess-A 3.0 null "끝" | sed 's/"is_error":true/"is_error":false/'; } > "$FAKE_DIR/out-2"
+WORKFLOW_AUTO_RETRY_WAITS="0 0" run retry "/workflow:workflow-do @ai-work/plans/p.md"
+eq "$code" 0 "재시도: 이어서 완료"
+eq "$(after "$FAKE_DIR/args-2" --resume)" sess-A "재시도: 같은 세션을 이음"
+lacks "$FAKE_DIR/args-2" "/workflow:workflow-do" "재시도: 프롬프트를 다시 보내지 않음"
+has "$sum" "비용 합계: 3.00" "재시도: 누적 비용을 두 번 세지 않음"
+has "$sum" "일시 오류 → 이어서 재시도" "재시도: 요약에 남음"
+scen retrymax
+for i in 1 2 3; do err sess-A 1.0 500 "API Error: 500" > "$FAKE_DIR/out-$i"; done
+WORKFLOW_AUTO_RETRY_WAITS="0 0" run retrymax "/workflow:workflow-do @ai-work/plans/p.md"
+eq "$code" 3 "재시도: 다 쓰면 멈춤"
+eq "$(calls)" 3 "재시도: 처음 + 2번"
+scen noretry
+err sess-A 1.0 400 "API Error: 400 invalid" > "$FAKE_DIR/out-1"
+WORKFLOW_AUTO_RETRY_WAITS="0 0" run noretry "/workflow:workflow-do @ai-work/plans/p.md"
+eq "$(calls)" 1 "재시도: 일시 오류가 아니면 하지 않음"
+
+# 21. 사용량 한도: 초기화까지 기다렸다 이어 감. 너무 멀면 멈춤
+limit() { printf '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":%s,"rateLimitType":"five_hour","unifiedWindows":{"five_hour":{"utilization":1,"resetsAt":1}}}}\n' "$1"; err sess-A 1.0 429 "You have hit your limit"; }
+scen limit
+limit $(($(date +%s) - 59)) > "$FAKE_DIR/out-1"
+{ err sess-A 1.5 null "끝" | sed 's/"is_error":true/"is_error":false/'; } > "$FAKE_DIR/out-2"
+WORKFLOW_AUTO_RETRY_WAITS="" run limit "/workflow:workflow-do @ai-work/plans/p.md"
+eq "$code" 0 "사용량 한도: 초기화 뒤 이어서 완료"
+has "$log" "사용량 한도: " "사용량 한도: 기다림 알림"
+scen limitfar
+limit $(($(date +%s) + 90000)) > "$FAKE_DIR/out-1"
+run limitfar "/workflow:workflow-do @ai-work/plans/p.md"
+eq "$code" 3 "사용량 한도: 너무 멀면 멈춤"
+has "$sum" "멈춤 — 사용량 한도 (단계 1" "사용량 한도: 사유"
+
+# 22. 진행 줄
+scen progress
+echo 3 > "$FAKE_DIR/pre-1"; out 1 "끝"
+plan_md 진행 '~' > "$repo/ai-work/plans/r.md"
+WORKFLOW_AUTO_PROGRESS_S=1 run progress "/workflow:workflow-do @ai-work/plans/r.md"
+has "$log" " · 66% (2/3) · 진행 중 1.2" "진행 줄: 진행률과 진행 중 항목"
+rm -f "$repo/ai-work/plans/r.md"
+
 # 16. 인자 오류·실행 오류
 scen errs
 run noarg

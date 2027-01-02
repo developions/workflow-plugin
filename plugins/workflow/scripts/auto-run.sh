@@ -2,28 +2,39 @@
 # auto-run.sh — workflow-auto의 드라이버. workflow 커맨드를 단계마다 새 `claude -p` 세션으로 실행하고,
 # 각 단계 완료 보고의 마지막 `다음: `<커맨드>`` 줄로 다음 단계를 정해 끝까지(또는 멈출 때까지) 잇는다.
 #
-# 사용: bash auto-run.sh [--budget USD] [--max-steps N] [--fix-rounds N] [--plugin-dir DIR] <첫 프롬프트>
+# 사용: bash auto-run.sh [--budget USD] [--max-steps N] [--fix-rounds N] [--model 모델] [--plugin-dir DIR] <첫 프롬프트>
 #   첫 프롬프트: `/workflow:workflow-plan …`(새 작업) 또는 `/workflow:workflow-status @<계획서>`(재개) 등 체인 커맨드
-#   --budget      누적 비용(USD)이 이 값 이상이면 다음 단계를 시작하지 않는다. 기본 100
+#   --budget      누적 비용(USD) 한도. 이 값 이상이면 다음 단계를 시작하지 않고, 남은 금액을 단계 세션에 `--max-budget-usd`로 넘겨
+#                 실행 중인 단계도 한도에서 끊는다. 기본 100
 #   --max-steps   실행할 단계 수 한도. 기본 12
 #   --fix-rounds  usecase-do → do(코드 쪽 실패 수정) 전환을 허용하는 횟수. 기본 2 (수정 지시가 붙은 do만 센다)
+#   --model       모든 단계의 모델. 없으면 첫 단계가 실제로 쓴 모델을 다음 단계부터 그대로 넘긴다(도중에 기본 모델 설정이 바뀌어도 섞이지 않게)
 #   --plugin-dir  자식 세션에 이 플러그인 디렉토리를 넘기고, 설치본 `workflow@workflow-tools`는 끈다
 #
-# 단계마다: claude -p --permission-mode acceptEdits --allowedTools "…" --disallowedTools AskUserQuestion --append-system-prompt "WORKFLOW_AUTO=recommend …"
+# 단계마다: claude -p --permission-mode acceptEdits --allowedTools "…" --disallowedTools AskUserQuestion "Bash(git push:*)" … --append-system-prompt "WORKFLOW_AUTO=recommend …"
 #   --output-format stream-json --verbose <프롬프트>  (env WORKFLOW_AUTO=recommend, WORKFLOW_NOTIFY=off, MSYS_NO_PATHCONV=1)
 #   커맨드는 시스템 프롬프트의 `WORKFLOW_AUTO=recommend` 줄을 보고 질문을 추천안으로 정한다. (references/auto-mode.md)
 # 결과 줄(`"type":"result"`)에서 읽는 것: 결과 글의 마지막 줄(빈 줄 제외)인 `다음: `/workflow:…``, `자동 진행 멈춤: <사유>` 줄,
-#   `total_cost_usd`, `is_error`. (jq·node 없이 grep/sed/awk로 읽는다)
+#   `total_cost_usd`, `is_error`, `subtype`, `api_error_status`. (jq·node 없이 grep/sed/awk로 읽는다)
+#
+# 오류 재시도: is_error인 단계는 같은 세션을 `--resume`으로 이어 간다. (프롬프트를 처음부터 다시 보내면 계획서가 두 개 생길 수 있다)
+#   일시 오류(408·429·5xx·연결 끊김): 기다린 뒤 이어 간다. 단계마다 최대 3번 (30초·120초·300초)
+#   사용량 한도(마지막 rate_limit_event가 rejected): 초기화 시각 + 60초까지 기다렸다가 이어 간다. 단계마다 최대 2번
+#   재시도한 시도의 로그는 step-N-rM.*로 따로 남는다. `--resume`한 세션의 total_cost_usd는 앞 시도까지 누적이라 차액만 더한다.
+# 진행 줄: 단계가 도는 동안 WORKFLOW_AUTO_PROGRESS_S마다 `[N] 진행 <경과> · <진행률> · <진행 중 항목>`을 출력한다.
 #
 # 멈춤 조건 (종료 코드 3, summary.txt에 사유):
-#   결과 줄 없음·is_error / 단계 최대 시간 초과(앞선 결과 줄이 있어도) / `자동 진행 멈춤:` 줄 / 다음 줄이 마지막 줄이 아님
+#   결과 줄 없음 / is_error(재시도할 수 없거나 재시도를 다 씀, 한도 초기화가 너무 멂) / 단계 최대 시간 초과(앞선 결과 줄이 있어도) / `자동 진행 멈춤:` 줄 / 다음 줄이 마지막 줄이 아님
 #   / 다음 줄이 없는데 계획서 작업상태가 `완료`가 아님(계획서 경로를 모름 포함) / 다음 단계가 다른 계획서를 가리킴
 #   / 체인 밖 커맨드 / 직전과 같은 프롬프트 / usecase-do → do 전환이 --fix-rounds 초과 / --max-steps 도달
-#   / 누적 비용 ≥ --budget / 단계 비용을 읽지 못함(한도를 지킬 수 없음)
+#   / 누적 비용 ≥ --budget(실행 중인 단계가 한도에서 끊긴 경우 포함) / 단계 비용을 읽지 못함(한도를 지킬 수 없음)
 #   다음 줄이 없고 계획서(처음 나온 `@ai-work/plans/…`. workflow-plan의 입력에 든 것은 참고 문서라 빼고, usecase 계획서면 그 원본)가 `완료`면 완료(0).
 # 환경 변수: WORKFLOW_AUTO_WAIT_S(결과 줄 뒤 출력 없이 세션이 끝나기를 기다리는 초, 기본 60. 넘으면 끝내고 마지막 결과 줄을 쓴다.
 #           결과 줄 뒤에도 출력이 이어지면 백그라운드 agent를 기다려 다음 턴이 이어지는 것이므로 다시 센다)
 #           WORKFLOW_AUTO_STEP_MAX_S(단계 최대 초, 기본 7200)
+#           WORKFLOW_AUTO_PROGRESS_S(진행 줄 간격 초, 기본 300. 0이면 끔)
+#           WORKFLOW_AUTO_RETRY_WAITS(일시 오류 재시도 대기 초 목록, 기본 "30 120 300". 개수가 재시도 횟수다)
+#           WORKFLOW_AUTO_LIMIT_MAX_S(사용량 한도 초기화를 기다리는 최대 초, 기본 21600. 더 멀면 멈춘다. 0이면 기다리지 않음)
 #           WORKFLOW_AUTO_POLL_S(세션이 끝났는지 보는 간격 초, 기본 1. 시험에서 줄인다)
 # 로그: ${TMPDIR:-/tmp}/workflow-auto/<저장소 이름>-<YYMMDD_HHMMSS>/ (step-N.jsonl·step-N.err·step-N.txt, summary.txt)
 #   저장소 안에 두면 각 커맨드가 미커밋 변경으로 잡으므로 밖에 둔다. 첫 출력 줄이 `로그: <경로>`다.
@@ -40,16 +51,17 @@ export WORKFLOW_AUTO=recommend
 export WORKFLOW_NOTIFY=off
 
 usage() {
-  echo "사용: bash auto-run.sh [--budget USD] [--max-steps N] [--fix-rounds N] [--plugin-dir DIR] <첫 프롬프트>" >&2
+  echo "사용: bash auto-run.sh [--budget USD] [--max-steps N] [--fix-rounds N] [--model 모델] [--plugin-dir DIR] <첫 프롬프트>" >&2
   exit 2
 }
 
-budget=100; max_steps=12; fix_rounds=2; plugin_dir=""; first=""
+budget=100; max_steps=12; fix_rounds=2; model=""; plugin_dir=""; first=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --budget) [ $# -ge 2 ] || usage; budget=$2; shift 2 ;;
     --max-steps) [ $# -ge 2 ] || usage; max_steps=$2; shift 2 ;;
     --fix-rounds) [ $# -ge 2 ] || usage; fix_rounds=$2; shift 2 ;;
+    --model) [ $# -ge 2 ] || usage; model=$2; shift 2 ;;
     --plugin-dir) [ $# -ge 2 ] || usage; plugin_dir=$2; shift 2 ;;
     --) shift; first="$*"; break ;;
     --*) echo "모르는 옵션: $1" >&2; usage ;;
@@ -60,9 +72,13 @@ done
 case $budget in ''|.*|*.|*[!0-9.]*|*.*.*) echo "--budget은 숫자여야 한다: $budget" >&2; usage ;; esac
 case $max_steps in ''|0*|*[!0-9]*) echo "--max-steps는 1 이상의 정수여야 한다: $max_steps" >&2; usage ;; esac
 case $fix_rounds in ''|*[!0-9]*) echo "--fix-rounds는 0 이상의 정수여야 한다: $fix_rounds" >&2; usage ;; esac
+case $model in -*|*[[:space:]]*) echo "--model 값이 잘못됐다: $model" >&2; usage ;; esac
 wait_s=${WORKFLOW_AUTO_WAIT_S:-60}
 step_max_s=${WORKFLOW_AUTO_STEP_MAX_S:-7200}
 poll_s=${WORKFLOW_AUTO_POLL_S:-1}
+progress_s=${WORKFLOW_AUTO_PROGRESS_S:-300}
+retry_waits=${WORKFLOW_AUTO_RETRY_WAITS-30 120 300}
+limit_max_s=${WORKFLOW_AUTO_LIMIT_MAX_S:-21600}
 
 # 체인 커맨드: 이 목록 밖의 커맨드로 이어지면 멈춘다
 chain_cmd() {
@@ -97,7 +113,7 @@ take_lock() { ( set -C; echo $$ > "$lock" ) 2> /dev/null; }
 if ! take_lock; then
   old=$(tr -dc '0-9' < "$lock" 2> /dev/null)
   if lock_alive "$old"; then
-    echo "실행 오류: 이 저장소에서 workflow-auto가 이미 실행 중이다 (PID $old, 잠금 $lock)" >&2
+    echo "실행 오류: 이 저장소에서 workflow-auto가 이미 실행 중이다 (PID $old, 잠금 $lock). 그 실행을 끝내려면: kill $old" >&2
     exit 1
   fi
   echo "죽은 잠금을 이어받는다 (PID ${old:-없음})"
@@ -156,7 +172,7 @@ finish() {
     echo "시작: $started"
     echo "끝: $(date '+%Y-%m-%d %H:%M:%S')"
     echo "첫 프롬프트: $first"
-    echo "옵션: --budget $budget --max-steps $max_steps --fix-rounds $fix_rounds${plugin_dir:+ --plugin-dir $plugin_dir}"
+    echo "옵션: --budget $budget --max-steps $max_steps --fix-rounds $fix_rounds${model:+ --model $model}${plugin_dir:+ --plugin-dir $plugin_dir}"
     echo
     echo "| 단계 | 프롬프트 | 결과 | 시간(초) | 비용(USD) | 세션 |"
     echo "|---|---|---|---|---|---|"
@@ -238,7 +254,41 @@ add_row() {
   echo "| $step | $p | $1 | $secs | $c2 | $sid |" >> "$rows"
 }
 
+# 경과 시간을 사람이 읽는 글로
+elapsed() { if [ "$1" -lt 60 ]; then echo "$1초"; else echo "$(($1 / 60))분"; fi; }
+
+# 진행 줄에 붙일 진행률과 진행 중 항목. 이 단계가 usecase-do면 usecase 계획서를, 아니면 작업계획서를 본다. 아직 계획서가 없으면 빈 출력
+progress_of() {
+  local f=$plan p=$prompt pct now
+  if [ "$cmd" = /workflow:workflow-usecase-do ]; then p=${p#*@}; f=${p%% *}; fi
+  [ -n "$f" ] && [ -f "$f" ] || return 0
+  pct=$(bash "$progress_sh" "$f" 2> /dev/null | LC_ALL=C sed -n 's/.*전체진행률 \([0-9]*% ([0-9]*\/[0-9]*)\).*/\1/p' | head -n 1)
+  # 작업계획서 `- [~] 1.2 …` / usecase 계획서 `| [~] | 02-03 | …`
+  now=$(LC_ALL=C sed -n -e 's/^- \[~\] \([^ ]*\) .*/\1/p' -e 's/^| \[~\] | *\([^ |]*\).*/\1/p' "$f" | head -n 3 | paste -sd, - | sed 's/,/, /g')
+  echo "${pct:+ · $pct}${now:+ · 진행 중 $now}"
+}
+
+# $1초 기다린다. 신호를 바로 처리하도록 짧게 나눠 자고, 절전에서 깨어나도 맞게 벽시계로 잰다
+wait_for() {
+  local end=$(($(date +%s) + $1))
+  while [ "$(date +%s)" -lt "$end" ]; do sleep "$poll_s"; done
+}
+
+# 사용량 한도에 걸린 시도면 초기화 시각(epoch 초)을 출력한다
+limit_reset() {
+  LC_ALL=C grep '"type":"rate_limit_event"' "$1" 2> /dev/null | tail -n 1 | LC_ALL=C grep '"rate_limit_info":{"status":"rejected"' \
+    | LC_ALL=C sed -n 's/.*"rate_limit_info":{"status":"rejected"[^{}]*"resetsAt":\([0-9]*\).*/\1/p'
+}
+
+# 일시 오류면 0. 결과 줄의 api_error_status를 먼저 보고, 없으면 오류 문구로 본다
+transient() {
+  LC_ALL=C grep -qE '"api_error_status":(408|429|5[0-9][0-9])[,}]' "$1" && return 0
+  LC_ALL=C grep -qiE '"result":"[^"]*(API Error: (408|429|5[0-9][0-9])|overloaded|connection error|request timed out|ECONNRESET|ETIMEDOUT|internal server error)' "$1"
+}
+
 allowed="Bash PowerShell Read Write Edit Glob Grep Skill Agent TodoWrite mcp__plugin_playwright_playwright"
+# push·PR 생성은 지시문만 믿지 않고 권한으로도 막는다. (스크립트 안에서 부르는 것까지 막지는 못한다)
+denied=(AskUserQuestion "Bash(git push:*)" "Bash(git -C * push)" "Bash(git -C * push *)" "Bash(gh pr create:*)" "PowerShell(git push:*)" "PowerShell(git -C * push)" "PowerShell(git -C * push *)" "PowerShell(gh pr create:*)")
 sysline="WORKFLOW_AUTO=recommend
 This session is one unattended step of workflow-auto. AskUserQuestion is not available: follow references/auto-mode.md of the workflow plugin (decide by the recommended option, or stop with a \`자동 진행 멈춤:\` line). Never push."
 extra=()
@@ -250,19 +300,28 @@ plugin_keys() {
 }
 [ -n "$plugin_dir" ] && extra=(--plugin-dir "$plugin_dir" --settings "{\"enabledPlugins\":{$(plugin_keys)}}")
 
+resume_msg="일시 오류나 사용량 한도로 끊겼다. 끊긴 지점부터 이 커맨드를 이어서 끝까지 진행한다. 이미 만든 파일·커밋은 다시 만들지 말고 현재 상태를 확인한 뒤 계속한다. 완료 보고와 마지막 줄 형식은 커맨드 문서대로 쓴다."
 prompt=$first; fixes=0
+try=0; resume=""; spent=0; errs=0; limits=0   # 이 단계의 시도 번호, 이어 갈 세션, 그 세션에서 이미 센 비용, 일시 오류·한도 횟수
 while :; do
-  step=$((step+1))
   [ -n "$plan" ] || plan=$(plan_of "$prompt")
   cmd=${prompt%% *}
-  base="$logdir/step-$step"
-  echo "[$step] 시작: $prompt"
+  if [ "$try" = 0 ]; then
+    step=$((step+1)); base="$logdir/step-$step"; send=$prompt
+    echo "[$step] 시작: $prompt"
+  else
+    base="$logdir/step-$step-r$try"; send=$resume_msg
+    echo "[$step] 이어서 실행 (재시도 $try)"
+  fi
   t0=$SECONDS
-  claude -p ${extra[@]+"${extra[@]}"} --permission-mode acceptEdits --allowedTools "$allowed" --disallowedTools AskUserQuestion \
-    --append-system-prompt "$sysline" --output-format stream-json --verbose "$prompt" \
+  # 남은 금액. (이 한도는 이어 간 세션에서도 이번 실행에서 쓴 만큼만 센다. 누적인 total_cost_usd와 다르다)
+  left=$(awk -v b="$budget" -v c="$cost" 'BEGIN { v = b - c; if (v < 0.01) v = 0.01; printf "%.4f", v }')
+  claude -p ${extra[@]+"${extra[@]}"} ${model:+--model "$model"} ${resume:+--resume "$resume"} --max-budget-usd "$left" \
+    --permission-mode acceptEdits --allowedTools "$allowed" --disallowedTools "${denied[@]}" \
+    --append-system-prompt "$sysline" --output-format stream-json --verbose "$send" \
     > "$base.jsonl" 2> "$base.err" < /dev/null &
   child=$!
-  seen=0; why=""; size=0; timed_out=0
+  seen=0; why=""; size=0; timed_out=0; shown=$SECONDS
   while kill -0 "$child" 2> /dev/null; do
     # 결과 줄 뒤에도 출력이 이어지면(백그라운드 agent를 기다리다 다음 턴이 이어지는 경우) 기다림을 다시 센다
     now=$(wc -c 2> /dev/null < "$base.jsonl" | tr -d ' ')
@@ -276,6 +335,9 @@ while :; do
     if [ $((SECONDS - t0)) -ge "$step_max_s" ]; then
       echo "[$step] 단계 최대 시간 ${step_max_s}초를 넘겨 세션을 끝낸다"
       timed_out=1; why="결과 없음 (단계 최대 시간 ${step_max_s}초 초과)"; kill_child; break
+    fi
+    if [ "$progress_s" != 0 ] && [ $((SECONDS - shown)) -ge "$progress_s" ]; then
+      shown=$SECONDS; echo "[$step] 진행 $(elapsed $((SECONDS - t0)))$(progress_of)"
     fi
     sleep "$poll_s"
   done
@@ -291,13 +353,49 @@ while :; do
   fi
   c=$(sed -n 's/.*"total_cost_usd":\([0-9.eE+-]*\).*/\1/p' "$base.result")
   no_cost=0; [ -n "$c" ] || { c=0; no_cost=1; cost_unknown=$((cost_unknown+1)); }
+  total=$c
+  # 이어 간 세션이면 앞 시도에서 센 비용을 뺀다
+  [ "$no_cost" = 1 ] || c=$(awk -v t="$c" -v p="$spent" 'BEGIN { v = t - p; if (v < 0) v = t; printf "%.6f", v }')
   cost=$(awk -v a="$cost" -v b="$c" 'BEGIN { printf "%.6f", a + b }')
   c2=$(fmt2 "$c"); [ "$no_cost" = 0 ] || c2="-"
   sid=$(sed -n 's/.*"session_id":"\([^"]*\)".*/\1/p' "$base.result")
   sid=${sid:--}
   result_text "$base.result" | tr -d '\r' > "$base.txt"
 
-  if grep -q '"is_error":true' "$base.result"; then
+  # 첫 단계가 실제로 쓴 모델을 나머지 단계에도 쓴다
+  if [ -z "$model" ]; then
+    model=$(grep -m 1 '"subtype":"init"' "$base.jsonl" | sed -n 's/.*"model":"\([^"]*\)".*/\1/p')
+    [ -z "$model" ] || echo "[$step] 모델: $model (다음 단계도 같은 모델로 실행한다)"
+  fi
+
+  if grep -q '"subtype":"error_max_budget_usd"' "$base.result"; then
+    add_row "비용 한도에서 끊김"
+    finish 3 "멈춤 — 비용 한도 \$$budget (누적 \$$(fmt2 "$cost"), 단계 ${step} 실행 중 끊김: $prompt)"
+  fi
+  if [ "$timed_out" = 0 ] && grep -q '"is_error":true' "$base.result"; then
+    # 다시 이어 갈 수 있는 오류면 기다렸다가 같은 세션을 잇는다
+    pause=""; reset=$(limit_reset "$base.jsonl")
+    if [ "$sid" != - ] && [ "$cost_unknown" = 0 ]; then
+      if [ -n "$reset" ]; then
+        pause=$((reset + 60 - $(date +%s))); [ "$pause" -ge 0 ] || pause=0
+        kind="사용량 한도"; limits=$((limits+1))
+        if [ "$limits" -gt 2 ] || [ "$pause" -gt "$limit_max_s" ]; then
+          add_row "오류 (사용량 한도)"
+          finish 3 "멈춤 — 사용량 한도 (단계 $step, 약 $(elapsed "$pause") 뒤 초기화)"
+        fi
+      elif transient "$base.result"; then
+        errs=$((errs+1)); kind="일시 오류"
+        pause=$(echo "$retry_waits" | awk -v n="$errs" '{ print $n }')
+      fi
+    fi
+    if [ -n "$pause" ]; then
+      add_row "$kind → 이어서 재시도"
+      awk -v a="$cost" -v b="$budget" 'BEGIN { exit !(a >= b) }' && finish 3 "멈춤 — 비용 한도 \$$budget (누적 \$$(fmt2 "$cost"), 단계 $step 재시도 전)"
+      echo "[$step] $kind: $(elapsed "$pause") 기다렸다가 같은 세션을 잇는다"
+      wait_for "$pause"
+      try=$((try+1)); resume=$sid; spent=$total
+      continue
+    fi
     add_row "오류 (is_error)"
     finish 3 "멈춤 — 단계 오류 (is_error, 단계 $step)"
   fi
@@ -348,4 +446,5 @@ while :; do
   awk -v a="$cost" -v b="$budget" 'BEGIN { exit !(a >= b) }' && finish 3 "멈춤 — 비용 한도 \$$budget (누적 \$$(fmt2 "$cost"), 다음: $next)"
 
   prompt=$next
+  try=0; resume=""; spent=0; errs=0; limits=0
 done
