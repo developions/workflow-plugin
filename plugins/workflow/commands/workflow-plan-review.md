@@ -1,7 +1,6 @@
 ---
-description: workflow-plan으로 생성한 작업계획서를 리뷰하여 누락/리스크/작업분해를 보완한다 (범위가 크거나 복잡한 업무용)
+description: workflow-plan으로 생성한 작업계획서를 리뷰하여 누락/리스크/작업분해를 보완한다 (범위가 크거나 복잡한 업무용). 사용자가 작업계획서를 리뷰·보완해 달라고 하면 Claude도 이 커맨드를 부른다. 코드·diff·PR 리뷰나 계획서 내용을 묻기만 하는 질문에는 부르지 않는다.
 argument-hint: "@ai-work/plans/YYMMDD/HHMISS_xxx.md (생략 시 최신 계획서)"
-disable-model-invocation: true
 ---
 
 # workflow-plan-review
@@ -33,6 +32,7 @@ $ARGUMENTS
 
 ## Absolute rules
 
+- **No chaining** (`다음 커맨드 직접 호출 금지`): never start another `workflow:workflow-*` command with the Skill tool, even when the conversation asks for the whole flow. Only name it in the completion report (the `다음:` line); the user starts it.
 - **Do not decide ambiguous matters yourself.** Matters found during the review that need judgment — scope changes, technology choices, priority adjustments, splitting/merging work items, etc. — are reflected only after getting a definite answer with AskUserQuestion.
   - In an environment where AskUserQuestion cannot be used (non-interactive run, etc.), do not edit the plan; print the findings and the list of questions, then stop. Do not send the Codex cross-review (step 2) in this run. (Sending externally was not confirmed.)
     - If Codex can be sent in this environment (none of step 2's skip conditions apply: the `codex` command exists, `WORKFLOW_CODEX` is not `off`, `run.sh` can be run with bash), add `Codex 교차 리뷰도 보낼지 (외부 전송)` to the question list. Its text is the question text of the skill's `1. 보낼지 묻기` (Ask whether to send) (what is sent, model, usage, time, what you get), and the options are `보내지 않음 (추천)` / `Codex에도 보냄`.

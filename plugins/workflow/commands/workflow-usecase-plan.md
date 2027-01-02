@@ -1,7 +1,6 @@
 ---
-description: workflow-plan 작업계획서를 기반으로 Playwright MCP에서 실행 가능한 usecase 계획서(ai-work/usecases)를 생성한다
+description: workflow-plan 작업계획서를 기반으로 Playwright MCP에서 실행 가능한 usecase 계획서(ai-work/usecases)를 생성한다. 사용자가 작업계획서의 usecase(화면 테스트 시나리오) 계획서를 만들어 달라고 하면 Claude도 이 커맨드를 부른다. 단위 테스트 작성이나 화면을 바로 확인해 달라는 요청에는 부르지 않는다.
 argument-hint: "@ai-work/plans/YYMMDD/HHMISS_xxx.md [추가 요청사항]"
-disable-model-invocation: true
 ---
 
 # workflow-usecase-plan
@@ -31,6 +30,7 @@ $ARGUMENTS
 
 ## Absolute rules
 
+- **No chaining** (`다음 커맨드 직접 호출 금지`): never start another `workflow:workflow-*` command with the Skill tool, even when the conversation asks for the whole flow. Only name it in the completion report (the `다음:` line); the user starts it.
 - **Do not decide ambiguous matters yourself.** If information like the following is not settled in the plan/code, confirm it with AskUserQuestion.
   - When the execution environment settings file (`Execution environment setup` below) is missing or lacks values: web·api URL, how to start the server and its health URL, the common login procedure
   - Preconditions such as the account role (permissions) to use
